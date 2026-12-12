@@ -1,0 +1,16 @@
+{
+  "testedCommit": "67dedd328fa0281041583c2d0c8fbc6ad318c912",
+  "environment": "Disposable Coolify Dockerfile Application, Node 24.24.0",
+  "commands": [
+    "npm ci --no-audit --no-fund",
+    "npm run build"
+  ],
+  "exit": 0,
+  "log": "67dedd328fa0281041583c2d0c8fbc6ad318c912\nv24.24.0\n\n> evolution-manager@2.4.0 build\n> tsc -b && vite build\n\nvite v7.1.6 building for production...\ntransforming...\n✓ 3779 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                     0.50 kB │ gzip:   0.32 kB\ndist/assets/index-D2cXtPRt.css    187.15 kB │ gzip:  29.70 kB\ndist/assets/index-7lrcAaFj.js   1,418.05 kB │ gzip: 374.02 kB\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n✓ built in 4.31s\nMANAGER_BUILD_EXIT=0",
+  "excluded": [
+    "browser interaction",
+    "API compatibility with connected instance",
+    "embedded bundle synchronization"
+  ],
+  "releaseApproved": false
+}
