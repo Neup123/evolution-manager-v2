@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGlobal } from "./api";
 import { useManageMutation } from "./mutateQuery";
+import type { MistakesGeneratorSettings } from "@/types/evolution.types";
 
-export type TemplateSettings = { localReadTtlSeconds?: number | null; localReadTtlOverrides?: Record<string, number> | null; automationSafety?: Record<string, unknown> | null };
+export type TemplateSettings = { localReadTtlSeconds?: number | null; localReadTtlOverrides?: Record<string, number> | null; automationSafety?: Record<string, unknown> | null; mistakesGenerator?: MistakesGeneratorSettings | null };
 export type SettingsTemplate = { id: string; name: string; settings: TemplateSettings; createdAt: string; updatedAt: string; bindings?: Array<{ id: string }> };
 export type TemplateBinding = { id: string; instanceId: string; templateId: string; scope: "instance" | "group" | "contact"; target: string; Template?: SettingsTemplate };
 const key = ["settings-templates"];
