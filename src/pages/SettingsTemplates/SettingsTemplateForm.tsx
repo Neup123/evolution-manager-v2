@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { SettingsTemplate, TemplateSettings } from "@/lib/queries/settingsTemplates";
 
-import { templateTimeZones } from "@/lib/template-targets";
+import { isTemplateTimeZone, templateTimeZones } from "@/lib/template-targets";
 import { MistakesGeneratorFields } from "@/components/settings/MistakesGeneratorFields";
 import { mistakesFields, mistakesBounds, mistakesBoundsError, readMistakesFields, serializeMistakesFields } from "@/lib/mistakes-settings";
 
@@ -45,7 +45,7 @@ const schema = z
     quietHoursEnabled: z.boolean(),
     quietHoursStart: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
     quietHoursEnd: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-    quietHoursTimeZone: z.string().min(1).max(100),
+    quietHoursTimeZone: z.string().min(1).max(100).refine(isTemplateTimeZone, "Choose a valid IANA time zone"),
     duplicateEnabled: z.boolean(),
     duplicateWindowSeconds: z.coerce.number().int().min(1).max(86400),
     duplicateSimilarityThresholdPercent: z.coerce.number().int().min(1).max(100),

@@ -30,6 +30,11 @@ test("actual settings form preserves saved values and instance fallback", { time
     assert.deepEqual(first.settings.mistakesGenerator, { enabled: false, minLetters: 2, maxLetters: 3, probability: 0 });
     assert.equal(first.settings.automationSafety.enabled, true);
     assert.equal(first.settings.automationSafety.rateLimit.maxConcurrentSends, 1);
+    await input("quietHoursTimeZone").fill("not/a-zone");
+    await page.getByRole("button", { name: "Save template" }).click();
+    await page.getByText("Choose a valid IANA time zone", { exact: true }).waitFor();
+    assert.deepEqual(await read(), first);
+    await input("quietHoursTimeZone").fill("Europe/Athens");
     await input("mistakesMinLetters").fill("4");
     await page.getByRole("button", { name: "Save template" }).click();
     await page.getByText("Maximum must be at least minimum", { exact: true }).waitFor();

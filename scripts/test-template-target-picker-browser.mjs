@@ -18,13 +18,17 @@ test("actual target picker searches names and phones, preserves exact IDs, suppo
   await search.fill("Alice");
   const select=page.getByRole("combobox",{name:"Choose contact"});
   assert.equal(await select.locator("option").count(),3);
+  assert.equal(await select.locator('option[value="123@s.whatsapp.net"]').textContent(),"Alice · +123");
+  assert.equal(await select.locator('option[value="456@lid"]').textContent(),"Alice · 456@lid");
   await search.fill("+1 23");
   assert.equal(await select.locator("option").count(),2);
   await select.selectOption("123@s.whatsapp.net");
   assert.equal(await page.getByTestId("selected").textContent(),"123@s.whatsapp.net");
   await page.getByRole("button",{name:"Group mode"}).click();
   await page.getByRole("searchbox",{name:"Search saved groups"}).fill("comm");
-  await page.getByRole("combobox",{name:"Choose group"}).selectOption("789@g.us");
+  const groups=page.getByRole("combobox",{name:"Choose group"});
+  assert.equal(await groups.locator('option[value="789@g.us"]').textContent(),"Community");
+  await groups.selectOption("789@g.us");
   assert.equal(await page.getByTestId("selected").textContent(),"789@g.us");
   await page.getByRole("button",{name:"Simulate load failure"}).click();
   await page.getByRole("status").getByText("Saved contacts could not be loaded.",{exact:false}).waitFor();

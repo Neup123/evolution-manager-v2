@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button } from "@evoapi/design-system/button";
 import { TemplateTargetPicker } from "./TemplateTargetPicker";
-import { targetLabel, targetScope } from "@/lib/template-targets";
+import { targetDisplayLabel, targetScope } from "@/lib/template-targets";
 import type { Instance } from "@/types/evolution.types";
 import { useInstance } from "@/contexts/InstanceContext";
 import { useManageSettingsTemplates, useSettingsTemplates, useTemplateBindings, useTemplateTargetOptions } from "@/lib/queries/settingsTemplates";
@@ -78,7 +78,7 @@ function InstanceTemplateAssignments({ instance }: { instance: Instance }) {
           <div key={b.id} className="flex items-center justify-between rounded bg-muted p-3 text-sm">
             <span>
               <strong>{b.Template?.name ?? b.templateId}</strong> · {b.scope}
-              {b.target && <> · <span title={b.target}>{options.find(option => option.id === b.target.toLowerCase())?.label ?? targetLabel(b.target)} <span className="text-xs text-muted-foreground">({b.target})</span></span></>}
+              {b.target && <> · <span title={b.target}>{targetDisplayLabel(b.target, options)}</span></>}
             </span>
             <Button type="button" size="sm" variant="outline" onClick={() => unassign(b)}>
               Unassign
