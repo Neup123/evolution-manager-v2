@@ -8,6 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { SettingsTemplate, TemplateSettings } from "@/lib/queries/settingsTemplates";
 
+import { MistakesGeneratorFields } from "@/components/settings/MistakesGeneratorFields";
+import { mistakesFields, mistakesBounds, mistakesBoundsError, readMistakesFields, serializeMistakesFields } from "@/lib/mistakes-settings";
+
 const schema = z
   .object({
     name: z.string().trim().min(1).max(255),
@@ -20,6 +23,8 @@ const schema = z
         return false;
       }
     }, "Enter a JSON object with TTL seconds"),
+    ...mistakesFields,
+    mistakesOverride: z.boolean(),
     automationEnabled: z.boolean(),
     typingEnabled: z.boolean(),
     typingMinMs: z.coerce.number().int().min(0).max(20000),
@@ -51,12 +56,15 @@ const schema = z
     failurePauseSeconds: z.coerce.number().int().min(1).max(86400),
     auditRetentionDays: z.coerce.number().int().min(1).max(3650),
   })
-  .refine((v) => v.typingMinMs <= v.typingMaxMs, { path: ["typingMaxMs"], message: "Maximum must be at least minimum" });
+  .refine((v) => v.typingMinMs <= v.typingMaxMs, { path: ["typingMaxMs"], message: "Maximum must be at least minimum" })
+  .refine((v) => !v.mistakesOverride || mistakesBounds(v), mistakesBoundsError);
 type Values = z.infer<typeof schema>;
 const defaults: Values = {
   name: "",
   localReadTtlSeconds: 300,
   localReadTtlOverrides: "{}",
+  ...readMistakesFields(),
+  mistakesOverride: false,
   automationEnabled: false,
   typingEnabled: true,
   typingMinMs: 500,
@@ -112,6 +120,8 @@ export function SettingsTemplateForm({
       name: template?.name ?? "",
       localReadTtlSeconds: template?.settings.localReadTtlSeconds ?? 300,
       localReadTtlOverrides: JSON.stringify(template?.settings.localReadTtlOverrides ?? {}, null, 2),
+      ...readMistakesFields(template?.settings.mistakesGenerator),
+      mistakesOverride: template?.settings.mistakesGenerator != null,
       automationEnabled: a.enabled ?? false,
       typingEnabled: a.typing?.enabled ?? true,
       typingMinMs: a.typing?.minMs ?? 500,
@@ -150,6 +160,7 @@ export function SettingsTemplateForm({
       settings: {
         localReadTtlSeconds: v.localReadTtlSeconds,
         localReadTtlOverrides: JSON.parse(v.localReadTtlOverrides || "{}"),
+        ...(v.mistakesOverride ? { mistakesGenerator: serializeMistakesFields(v) } : {}),
         automationSafety: {
           enabled: v.automationEnabled,
           typing: {
@@ -197,6 +208,11 @@ export function SettingsTemplateForm({
               <Textarea rows={3} placeholder={'{"groupMetadata": 3600}'} />
             </FormInput>
           </div>
+        </section>
+        <section className="space-y-4 rounded-md border p-4">
+          <h4 className="font-medium">Mistakes generator</h4>
+          <FormSwitch name="mistakesOverride" label="Use template-specific settings" helper="When off, the instance setting applies." />
+          {form.watch("mistakesOverride") && <MistakesGeneratorFields />}
         </section>
         <section className="space-y-5 rounded-md border p-4">
           <div>
