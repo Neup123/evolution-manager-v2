@@ -200,6 +200,14 @@ export function SettingsTemplateForm({
         <FormInput name="name" label="Template name">
           <Input placeholder="Careful outreach" />
         </FormInput>
+        {lookup && <div className="space-y-2">
+          <label htmlFor="template-lookup-instance" className="text-sm font-medium">Find recipients and cache methods in an instance</label>
+          <select id="template-lookup-instance" className="h-10 w-full rounded-md border bg-background px-3" value={lookup.instanceId} onChange={event => lookup.onInstanceChange(event.target.value)}>
+            <option value="">Choose instance</option>
+            {lookup.instances.map(instance => <option key={instance.id} value={instance.id}>{instance.name}</option>)}
+          </select>
+          <p className="text-xs text-muted-foreground">The instance is only a lookup source. This shared template stores the exact recipient IDs.</p>
+        </div>}
         <section className="space-y-4 rounded-md border p-4">
           <div>
             <h4 className="font-medium">Local data cache</h4>
@@ -279,18 +287,10 @@ export function SettingsTemplateForm({
                 {templateTimeZones(form.watch("quietHoursTimeZone")).map(zone => <option key={zone} value={zone} />)}
               </datalist>
             </Grid>
-            {lookup && <div className="space-y-2">
-              <label htmlFor="template-lookup-instance" className="text-sm font-medium">Find recipients and cache methods in an instance</label>
-              <select id="template-lookup-instance" className="h-10 w-full rounded-md border bg-background px-3" value={lookup.instanceId} onChange={event => lookup.onInstanceChange(event.target.value)}>
-                <option value="">Choose instance</option>
-                {lookup.instances.map(instance => <option key={instance.id} value={instance.id}>{instance.name}</option>)}
-              </select>
-              <p className="text-xs text-muted-foreground">The instance is only a lookup source. This shared template stores the exact recipient IDs.</p>
-            </div>}
-            <RecipientListField label="Blocked recipients" value={form.watch("suppressedRecipients")} onChange={value => form.setValue("suppressedRecipients", value, { shouldDirty: true })} lookup={lookup} />
+            <RecipientListField key={"blocked:" + (lookup?.instanceId ?? "")} label="Blocked recipients" value={form.watch("suppressedRecipients")} onChange={value => form.setValue("suppressedRecipients", value, { shouldDirty: true })} lookup={lookup} />
             <details className="text-sm"><summary className="cursor-pointer text-muted-foreground">Advanced: edit blocked recipient IDs</summary><FormInput name="suppressedRecipients" label="Suppressed recipient JIDs"><Textarea rows={3} /></FormInput></details>
             <FormSwitch name="allowlistEnabled" label="Require an allowed recipient" />
-            <RecipientListField label="Allowed recipients" value={form.watch("allowedRecipients")} onChange={value => form.setValue("allowedRecipients", value, { shouldDirty: true })} lookup={lookup} />
+            <RecipientListField key={"allowed:" + (lookup?.instanceId ?? "")} label="Allowed recipients" value={form.watch("allowedRecipients")} onChange={value => form.setValue("allowedRecipients", value, { shouldDirty: true })} lookup={lookup} />
             <details className="text-sm"><summary className="cursor-pointer text-muted-foreground">Advanced: edit allowed recipient IDs</summary><FormInput name="allowedRecipients" label="Allowed recipient JIDs"><Textarea rows={3} /></FormInput></details>
           </Group>
           <Group title="Duplicate and failure protection">
