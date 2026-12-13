@@ -27,4 +27,5 @@ test("time zone suggestions preserve UTC and current legacy aliases", () => {
   assert.ok(zones.includes("UTC"));
   assert.ok(zones.includes("US/Eastern"));
   assert.equal(new Set(zones).size, zones.length);
+  assert.ok(!templateTimeZones("not/a-zone").includes("not/a-zone"));
 });
