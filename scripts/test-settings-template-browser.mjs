@@ -64,11 +64,11 @@ test("lookup controls persist exact recipient IDs and cache keys, without crossi
     await blocked.getByRole("searchbox", { name: "Search saved contacts" }).fill("Alice");
     await blocked.getByRole("combobox", { name: "Choose contact" }).selectOption("123@s.whatsapp.net");
     await blocked.getByRole("button", { name: "Add recipient" }).click();
-    await blocked.getByText("Alice · +123", { exact: true }).waitFor();
+    assert.equal(await blocked.locator('span[title="123@s.whatsapp.net"]').textContent(), "Alice · +123");
     await allowed.getByLabel("Recipient type").selectOption("group");
     await allowed.getByRole("combobox", { name: "Choose group" }).selectOption("789@g.us");
     await allowed.getByRole("button", { name: "Add recipient" }).click();
-    await allowed.getByText("Community", { exact: true }).waitFor();
+    assert.equal(await allowed.locator('span[title="789@g.us"]').textContent(), "Community");
     const cache = page.getByRole("group", { name: "Custom cache times" });
     await cache.getByLabel("Cached operation").selectOption("groupMetadata");
     await cache.getByLabel("Cache time in seconds").fill("120");
