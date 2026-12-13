@@ -1,5 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGlobal } from "./api";
+import { getToken, TOKEN_ID } from "./token";
+import { templateTargetOptions } from "@/lib/template-targets";
 import { useManageMutation } from "./mutateQuery";
 import type { MistakesGeneratorSettings } from "@/types/evolution.types";
 
@@ -14,6 +16,16 @@ export const useTemplateBindings = (instanceName?: string) =>
     queryFn: async () => (await apiGlobal.get(`/settings-template/bindings/${instanceName}`)).data,
     enabled: !!instanceName,
   });
+export function useTemplateTargetOptions(instanceId?: string, instanceName?: string) {
+  return useQuery({
+    queryKey: ["settings-template-targets", getToken(TOKEN_ID.API_URL), instanceId, instanceName],
+    enabled: !!instanceId && !!instanceName,
+    queryFn: async () => {
+      const response = await apiGlobal.post("/chat/findContacts/" + encodeURIComponent(instanceName!), { where: {} });
+      return templateTargetOptions(response.data, instanceId!);
+    },
+  });
+}
 export function useManageSettingsTemplates() {
   const client = useQueryClient();
   const invalidate = () => client.invalidateQueries({ queryKey: key });

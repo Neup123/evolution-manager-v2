@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@evoapi/design-system/button";
@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { SettingsTemplate, TemplateSettings } from "@/lib/queries/settingsTemplates";
 
+import { templateTimeZones } from "@/lib/template-targets";
 import { MistakesGeneratorFields } from "@/components/settings/MistakesGeneratorFields";
 import { mistakesFields, mistakesBounds, mistakesBoundsError, readMistakesFields, serializeMistakesFields } from "@/lib/mistakes-settings";
 
@@ -112,6 +113,7 @@ export function SettingsTemplateForm({
   onCancel: () => void;
   onSave: (value: { name: string; settings: TemplateSettings }) => Promise<void>;
 }) {
+  const timeZoneList = useId();
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: defaults });
   useEffect(() => {
     const a = (template?.settings.automationSafety ?? {}) as any;
@@ -265,8 +267,11 @@ export function SettingsTemplateForm({
                 <Input type="time" />
               </FormInput>
               <FormInput name="quietHoursTimeZone" label="IANA time zone">
-                <Input placeholder="Europe/Athens" />
+                <Input list={timeZoneList} placeholder="Search city or IANA time zone" />
               </FormInput>
+              <datalist id={timeZoneList}>
+                {templateTimeZones(form.watch("quietHoursTimeZone")).map(zone => <option key={zone} value={zone} />)}
+              </datalist>
             </Grid>
             <FormInput name="suppressedRecipients" label="Suppressed recipient JIDs">
               <Textarea rows={3} />
