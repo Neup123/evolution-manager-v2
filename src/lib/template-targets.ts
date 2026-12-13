@@ -43,6 +43,6 @@ export function filterTemplateTargets(options: TemplateTargetOption[], scope: Te
 export function templateTimeZones(current: string) {
   const supported = (Intl as typeof Intl & { supportedValuesOf?: (key: "timeZone") => string[] }).supportedValuesOf?.("timeZone") ?? [];
   let alias = "";
-  try { if (current) { new Intl.DateTimeFormat("en", { timeZone: current }); alias = current; } } catch { /* Invalid input is not a suggestion. */ }
+  try { if (current) { const formatter = new Intl.DateTimeFormat("en", { timeZone: current }); if (formatter.resolvedOptions().timeZone) alias = current; } } catch { /* Invalid input is not a suggestion. */ }
   return [...new Set(["UTC", Intl.DateTimeFormat().resolvedOptions().timeZone, ...supported, alias].filter(Boolean))].sort();
 }
