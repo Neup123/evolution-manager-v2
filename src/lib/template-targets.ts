@@ -42,5 +42,7 @@ export function filterTemplateTargets(options: TemplateTargetOption[], scope: Te
 // Keep the browser's real IANA list and any existing valid alias; never guess a zone.
 export function templateTimeZones(current: string) {
   const supported = (Intl as typeof Intl & { supportedValuesOf?: (key: "timeZone") => string[] }).supportedValuesOf?.("timeZone") ?? [];
-  return [...new Set(["UTC", Intl.DateTimeFormat().resolvedOptions().timeZone, ...supported, current].filter(Boolean))].sort();
+  let alias = "";
+  try { if (current) { new Intl.DateTimeFormat("en", { timeZone: current }); alias = current; } } catch { /* Invalid input is not a suggestion. */ }
+  return [...new Set(["UTC", Intl.DateTimeFormat().resolvedOptions().timeZone, ...supported, alias].filter(Boolean))].sort();
 }
