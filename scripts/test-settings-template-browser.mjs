@@ -48,3 +48,49 @@ test("actual settings form preserves saved values and instance fallback", { time
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
+
+test("lookup controls persist exact recipient IDs and cache keys, without crossing instance scope", { timeout: 60000 }, async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.route("**/*", route => route.request().url().startsWith(base + "/") ? route.continue() : route.abort());
+    await page.goto(url, { waitUntil: "networkidle" });
+    const instance = page.getByLabel("Find recipients and cache methods in an instance");
+    await instance.selectOption("a");
+    const blocked = page.getByRole("group", { name: "Blocked recipients" });
+    const allowed = page.getByRole("group", { name: "Allowed recipients" });
+    await blocked.getByRole("searchbox", { name: "Search saved contacts" }).fill("Alice");
+    await blocked.getByRole("combobox", { name: "Choose contact" }).selectOption("123@s.whatsapp.net");
+    await blocked.getByRole("button", { name: "Add recipient" }).click();
+    await blocked.getByText("Alice · +123", { exact: true }).waitFor();
+    await allowed.getByLabel("Recipient type").selectOption("group");
+    await allowed.getByRole("combobox", { name: "Choose group" }).selectOption("789@g.us");
+    await allowed.getByRole("button", { name: "Add recipient" }).click();
+    await allowed.getByText("Community", { exact: true }).waitFor();
+    const cache = page.getByRole("group", { name: "Custom cache times" });
+    await cache.getByLabel("Cached operation").selectOption("groupMetadata");
+    await cache.getByLabel("Cache time in seconds").fill("120");
+    await cache.getByRole("button", { name: "Add rule" }).click();
+    await cache.getByText("group Metadata · 120 s", { exact: true }).waitFor();
+    await instance.selectOption("b");
+    assert.equal(await blocked.getByRole("combobox", { name: "Choose contact" }).locator('option[value="123@s.whatsapp.net"]').count(), 0);
+    assert.equal(await blocked.getByRole("combobox", { name: "Choose contact" }).locator('option[value="999@lid"]').count(), 1);
+    assert.equal(await cache.getByLabel("Cached operation").locator('option[value="groupMetadata"]').count(), 0);
+    await page.getByRole("button", { name: "Save template" }).click();
+    await page.waitForFunction(() => document.querySelector('[data-testid="saved"]')?.textContent?.includes("groupMetadata"));
+    const saved = JSON.parse(await page.getByTestId("saved").textContent());
+    assert.deepEqual(saved.settings.automationSafety.suppression.recipients, ["123@s.whatsapp.net"]);
+    assert.deepEqual(saved.settings.automationSafety.suppression.allowedRecipients, ["789@g.us"]);
+    assert.deepEqual(saved.settings.localReadTtlOverrides, { groupMetadata: 120 });
+    await blocked.getByRole("button", { name: "Remove 123@s.whatsapp.net" }).click();
+    await cache.getByRole("button", { name: "Remove groupMetadata" }).click();
+    await page.getByRole("button", { name: "Save template" }).click();
+    await page.waitForFunction(() => !document.querySelector('[data-testid="saved"]')?.textContent?.includes("groupMetadata"));
+    const changed = JSON.parse(await page.getByTestId("saved").textContent());
+    assert.deepEqual(changed.settings.automationSafety.suppression.recipients, []);
+    assert.deepEqual(changed.settings.localReadTtlOverrides, {});
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
