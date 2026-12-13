@@ -4,8 +4,9 @@ import { Copy, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@evoapi/design-system/button";
 import { BaseHeader } from "@/components/base-header";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { SettingsTemplate, useManageSettingsTemplates, useSettingsTemplates } from "@/lib/queries/settingsTemplates";
+import { SettingsTemplate, useManageSettingsTemplates, useSettingsTemplates, useTemplateCacheMethods, useTemplateTargetOptions } from "@/lib/queries/settingsTemplates";
 import { SettingsTemplateForm } from "./SettingsTemplateForm";
+import { useFetchInstances } from "@/lib/queries/instance/fetchInstances";
 
 export default function SettingsTemplates() {
   const { data = [], isLoading } = useSettingsTemplates();
@@ -14,6 +15,11 @@ export default function SettingsTemplates() {
   const [editing, setEditing] = useState<SettingsTemplate | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [sourceId, setSourceId] = useState("");
+  const { data: instances = [] } = useFetchInstances({ enabled: open });
+  const source = instances.find(instance => instance.id === sourceId) ?? (instances.length === 1 ? instances[0] : undefined);
+  const targets = useTemplateTargetOptions(open ? source?.id : undefined, open ? source?.name : undefined);
+  const cacheMethods = useTemplateCacheMethods(open ? source?.name : undefined);
   const shown = useMemo(() => data.filter((x) => x.name.toLowerCase().includes(query.toLowerCase())), [data, query]);
   const begin = (item?: SettingsTemplate) => {
     setEditing(item ?? null);
@@ -90,7 +96,12 @@ export default function SettingsTemplates() {
                   </Button>
                 </div>
               </div>
-              <pre className="mt-4 max-h-48 overflow-auto rounded bg-muted p-3 text-xs">{JSON.stringify(item.settings, null, 2)}</pre>
+              <dl className="mt-4 space-y-1 text-sm">
+                <div className="flex justify-between gap-2"><dt>Cached data</dt><dd>{item.settings.localReadTtlSeconds ?? "Instance default"}{item.settings.localReadTtlSeconds != null ? " s" : ""}</dd></div>
+                <div className="flex justify-between gap-2"><dt>Sending safety</dt><dd>{item.settings.automationSafety == null ? "Instance default" : item.settings.automationSafety.enabled === true ? "On" : "Off"}</dd></div>
+                <div className="flex justify-between gap-2"><dt>Custom cache rules</dt><dd>{Object.keys(item.settings.localReadTtlOverrides ?? {}).length}</dd></div>
+              </dl>
+              <details className="mt-3 text-xs text-muted-foreground"><summary className="cursor-pointer">Advanced configuration</summary><pre className="mt-2 max-h-48 overflow-auto rounded bg-muted p-3">{JSON.stringify(item.settings, null, 2)}</pre></details>
             </article>
           ))}
         </div>
@@ -101,7 +112,14 @@ export default function SettingsTemplates() {
             <DialogTitle>{editing ? "Edit template" : "New template"}</DialogTitle>
             <DialogDescription>Configure shared local cache and Automation Safety settings visually.</DialogDescription>
           </DialogHeader>
-          <SettingsTemplateForm template={editing} busy={busy} onCancel={() => setOpen(false)} onSave={save} />
+          <SettingsTemplateForm template={editing} busy={busy} onCancel={() => setOpen(false)} onSave={save}
+            lookup={{
+              instances: instances.map(instance => ({ id: instance.id, name: instance.profileName ? instance.profileName + " (" + instance.name + ")" : instance.name })),
+              instanceId: source?.id ?? "", onInstanceChange: setSourceId,
+              targets: targets.data ?? [], loading: targets.isLoading, failed: targets.isError,
+              methods: cacheMethods.data ?? [],
+            }}
+          />
         </DialogContent>
       </Dialog>
     </div>

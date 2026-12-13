@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { SettingsTemplate, TemplateSettings } from "@/lib/queries/settingsTemplates";
 
 import { isTemplateTimeZone, templateTimeZones } from "@/lib/template-targets";
+import { TemplateLookup, CacheOverridesField, RecipientListField } from "./TemplateLookupFields";
 import { MistakesGeneratorFields } from "@/components/settings/MistakesGeneratorFields";
 import { mistakesFields, mistakesBounds, mistakesBoundsError, readMistakesFields, serializeMistakesFields } from "@/lib/mistakes-settings";
 
@@ -107,9 +108,11 @@ export function SettingsTemplateForm({
   busy,
   onCancel,
   onSave,
+  lookup,
 }: {
   template: SettingsTemplate | null;
   busy: boolean;
+  lookup?: TemplateLookup;
   onCancel: () => void;
   onSave: (value: { name: string; settings: TemplateSettings }) => Promise<void>;
 }) {
@@ -206,9 +209,12 @@ export function SettingsTemplateForm({
             <FormInput name="localReadTtlSeconds" label="Default TTL (seconds)">
               <Input type="number" min={0} max={2592000} />
             </FormInput>
-            <FormInput name="localReadTtlOverrides" label="Method TTL overrides (JSON)">
-              <Textarea rows={3} placeholder={'{"groupMetadata": 3600}'} />
-            </FormInput>
+            <CacheOverridesField value={form.watch("localReadTtlOverrides")} onChange={value => form.setValue("localReadTtlOverrides", value, { shouldDirty: true, shouldValidate: true })} methods={lookup?.methods ?? []} />
+            <details className="md:col-span-2 text-sm"><summary className="cursor-pointer text-muted-foreground">Advanced: edit cache rules as JSON</summary>
+              <FormInput name="localReadTtlOverrides" label="Method TTL overrides (JSON)">
+                <Textarea rows={3} placeholder={'{"groupMetadata": 3600}'} />
+              </FormInput>
+            </details>
           </div>
         </section>
         <section className="space-y-4 rounded-md border p-4">
@@ -273,13 +279,19 @@ export function SettingsTemplateForm({
                 {templateTimeZones(form.watch("quietHoursTimeZone")).map(zone => <option key={zone} value={zone} />)}
               </datalist>
             </Grid>
-            <FormInput name="suppressedRecipients" label="Suppressed recipient JIDs">
-              <Textarea rows={3} />
-            </FormInput>
+            {lookup && <div className="space-y-2">
+              <label htmlFor="template-lookup-instance" className="text-sm font-medium">Find recipients and cache methods in an instance</label>
+              <select id="template-lookup-instance" className="h-10 w-full rounded-md border bg-background px-3" value={lookup.instanceId} onChange={event => lookup.onInstanceChange(event.target.value)}>
+                <option value="">Choose instance</option>
+                {lookup.instances.map(instance => <option key={instance.id} value={instance.id}>{instance.name}</option>)}
+              </select>
+              <p className="text-xs text-muted-foreground">The instance is only a lookup source. This shared template stores the exact recipient IDs.</p>
+            </div>}
+            <RecipientListField label="Blocked recipients" value={form.watch("suppressedRecipients")} onChange={value => form.setValue("suppressedRecipients", value, { shouldDirty: true })} lookup={lookup} />
+            <details className="text-sm"><summary className="cursor-pointer text-muted-foreground">Advanced: edit blocked recipient IDs</summary><FormInput name="suppressedRecipients" label="Suppressed recipient JIDs"><Textarea rows={3} /></FormInput></details>
             <FormSwitch name="allowlistEnabled" label="Require an allowed recipient" />
-            <FormInput name="allowedRecipients" label="Allowed recipient JIDs">
-              <Textarea rows={3} />
-            </FormInput>
+            <RecipientListField label="Allowed recipients" value={form.watch("allowedRecipients")} onChange={value => form.setValue("allowedRecipients", value, { shouldDirty: true })} lookup={lookup} />
+            <details className="text-sm"><summary className="cursor-pointer text-muted-foreground">Advanced: edit allowed recipient IDs</summary><FormInput name="allowedRecipients" label="Allowed recipient JIDs"><Textarea rows={3} /></FormInput></details>
           </Group>
           <Group title="Duplicate and failure protection">
             <FormSwitch name="duplicateEnabled" label="Block duplicate or similar text" />

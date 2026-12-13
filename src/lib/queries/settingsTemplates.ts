@@ -74,3 +74,17 @@ export function useManageSettingsTemplates() {
     },
   };
 }
+
+export function useTemplateCacheMethods(instanceName?: string) {
+  return useQuery({
+    queryKey: ["settings-template-cache-methods", getToken(TOKEN_ID.API_URL), instanceName],
+    enabled: !!instanceName,
+    queryFn: async () => {
+      const { data } = await apiGlobal.get("/baileys/methods/" + encodeURIComponent(instanceName!));
+      const methods = Array.isArray(data?.localReadMethods)
+        ? data.localReadMethods
+        : Object.entries(data?.execution ?? {}).filter(([, mode]) => mode === "local-first").map(([name]) => name);
+      return [...new Set<string>(methods.filter((name: unknown): name is string => typeof name === "string"))].sort();
+    },
+  });
+}
