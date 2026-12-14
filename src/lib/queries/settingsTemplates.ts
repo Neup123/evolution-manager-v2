@@ -1,8 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGlobal } from "./api";
+import { getToken, TOKEN_ID } from "./token";
+import { templateTargetOptions } from "@/lib/template-targets";
 import { useManageMutation } from "./mutateQuery";
+import type { MistakesGeneratorSettings } from "@/types/evolution.types";
 
-export type TemplateSettings = { localReadTtlSeconds?: number | null; localReadTtlOverrides?: Record<string, number> | null; automationSafety?: Record<string, unknown> | null };
+export type TemplateSettings = { localReadTtlSeconds?: number | null; localReadTtlOverrides?: Record<string, number> | null; automationSafety?: Record<string, unknown> | null; mistakesGenerator?: MistakesGeneratorSettings | null };
 export type SettingsTemplate = { id: string; name: string; settings: TemplateSettings; createdAt: string; updatedAt: string; bindings?: Array<{ id: string }> };
 export type TemplateBinding = { id: string; instanceId: string; templateId: string; scope: "instance" | "group" | "contact"; target: string; Template?: SettingsTemplate };
 const key = ["settings-templates"];
@@ -13,6 +16,16 @@ export const useTemplateBindings = (instanceName?: string) =>
     queryFn: async () => (await apiGlobal.get(`/settings-template/bindings/${instanceName}`)).data,
     enabled: !!instanceName,
   });
+export function useTemplateTargetOptions(instanceId?: string, instanceName?: string) {
+  return useQuery({
+    queryKey: ["settings-template-targets", getToken(TOKEN_ID.API_URL), instanceId, instanceName],
+    enabled: !!instanceId && !!instanceName,
+    queryFn: async () => {
+      const response = await apiGlobal.post("/chat/findContacts/" + encodeURIComponent(instanceName!), { where: {} });
+      return templateTargetOptions(response.data, instanceId!);
+    },
+  });
+}
 export function useManageSettingsTemplates() {
   const client = useQueryClient();
   const invalidate = () => client.invalidateQueries({ queryKey: key });
@@ -60,4 +73,18 @@ export function useManageSettingsTemplates() {
       return r;
     },
   };
+}
+
+export function useTemplateCacheMethods(instanceName?: string) {
+  return useQuery({
+    queryKey: ["settings-template-cache-methods", getToken(TOKEN_ID.API_URL), instanceName],
+    enabled: !!instanceName,
+    queryFn: async () => {
+      const { data } = await apiGlobal.get("/baileys/methods/" + encodeURIComponent(instanceName!));
+      const methods = Array.isArray(data?.localReadMethods)
+        ? data.localReadMethods
+        : Object.entries(data?.execution ?? {}).filter(([, mode]) => mode === "local-first").map(([name]) => name);
+      return [...new Set<string>(methods.filter((name: unknown): name is string => typeof name === "string"))].sort();
+    },
+  });
 }

@@ -25,6 +25,13 @@ export type AutomationSafetySettings = {
   audit: { retentionDays: number };
 };
 
+export type MistakesGeneratorSettings = {
+  enabled: boolean;
+  minLetters: number;
+  maxLetters: number;
+  probability: number;
+};
+
 export type Settings = {
   id?: string;
   rejectCall: boolean;
@@ -37,6 +44,7 @@ export type Settings = {
   localReadTtlSeconds?: number | null;
   localReadTtlOverrides?: Record<string, number> | null;
   automationSafety?: AutomationSafetySettings | null;
+  mistakesGenerator?: MistakesGeneratorSettings | null;
   createdAt?: string;
   updatedAt?: string;
   instanceId?: string;

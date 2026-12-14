@@ -20,6 +20,9 @@ import { useFetchSettings } from "@/lib/queries/instance/settingsFind";
 
 import { Settings as SettingsType } from "@/types/evolution.types";
 
+import { MistakesGeneratorFields } from "@/components/settings/MistakesGeneratorFields";
+import { mistakesFields, mistakesBounds, mistakesBoundsError, readMistakesFields, serializeMistakesFields } from "@/lib/mistakes-settings";
+
 const FormSchema = z.object({
   rejectCall: z.boolean(),
   msgCall: z.string().optional(),
@@ -28,7 +31,8 @@ const FormSchema = z.object({
   readMessages: z.boolean(),
   syncFullHistory: z.boolean(),
   readStatus: z.boolean(),
-});
+  ...mistakesFields,
+}).refine(mistakesBounds, mistakesBoundsError);
 
 function Settings() {
   const { t } = useTranslation();
@@ -51,6 +55,7 @@ function Settings() {
       readMessages: false,
       syncFullHistory: false,
       readStatus: false,
+      ...readMistakesFields(),
     },
   });
 
@@ -64,6 +69,7 @@ function Settings() {
         readMessages: settings.readMessages,
         syncFullHistory: settings.syncFullHistory,
         readStatus: settings.readStatus,
+        ...readMistakesFields(settings.mistakesGenerator),
       });
     }
   }, [form, settings]);
@@ -83,6 +89,10 @@ function Settings() {
         readMessages: data.readMessages,
         syncFullHistory: data.syncFullHistory,
         readStatus: data.readStatus,
+        ...(settings?.automationSafety != null ? { automationSafety: settings.automationSafety } : {}),
+        ...(settings?.localReadTtlSeconds !== undefined ? { localReadTtlSeconds: settings.localReadTtlSeconds } : {}),
+        ...(settings?.localReadTtlOverrides !== undefined ? { localReadTtlOverrides: settings.localReadTtlOverrides } : {}),
+        mistakesGenerator: serializeMistakesFields(data),
       };
       await updateSettings({
         instanceName: instance.name,
@@ -157,6 +167,10 @@ function Settings() {
                   <FormSwitch name={field.name} label={field.label} className="w-full justify-between" helper={field.description} />
                 </div>
               ))}
+              <div className="space-y-4 p-4">
+                <h4 className="font-medium">Mistakes generator</h4>
+                <MistakesGeneratorFields />
+              </div>
               <div className="flex justify-end pt-6">
                 <Button type="submit" disabled={updating}>
                   {updating ? t("settings.button.saving") : t("settings.button.save")}

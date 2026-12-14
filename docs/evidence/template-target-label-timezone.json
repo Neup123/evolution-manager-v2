@@ -1,0 +1,36 @@
+{
+  "source": "9c0d476dd3eb44a5ab65f7964d395dcce3bd675a",
+  "deployment": "ber5qk53iuldtvc3sjstijau",
+  "node": "24.24.0",
+  "terminal": [
+    "SOURCE=9c0d476dd3eb44a5ab65f7964d395dcce3bd675a",
+    "✔ missing settings are disabled with zero chance (1.572031ms)",
+    "✔ existing settings survive a read-edit-save round trip (0.18964ms)",
+    "✔ invalid bounds and probabilities are rejected (0.696139ms)",
+    "✔ saved target options are scoped, deduplicated and retain exact identifiers (6.429907ms)",
+    "✔ time zone suggestions preserve UTC and current legacy aliases (7.53874ms)",
+    "ℹ tests 5",
+    "ℹ pass 5",
+    "ℹ fail 0",
+    "ℹ skipped 0",
+    "UNIT_EXIT=0",
+    "✓ built in 4.03s",
+    "BUILD_EXIT=0",
+    "✖ 11 problems (0 errors, 11 warnings)",
+    "LINT_EXIT=0",
+    "✔ actual settings form preserves saved values and instance fallback (1605.553365ms)",
+    "✔ actual target picker searches names and phones, preserves exact IDs, supports manual fallback (744.238955ms)",
+    "ℹ tests 2",
+    "ℹ pass 2",
+    "ℹ fail 0",
+    "ℹ skipped 0",
+    "BROWSER_EXIT=0",
+    "TRACKED_TREE_EXIT=0",
+    "MANAGER_GATE_END=0"
+  ],
+  "limitations": [
+    "synthetic React component browser fixtures; no production data or full assignment API",
+    "11 preexisting lint warnings and Vite chunk-size warning",
+    "not yet embedded in API candidate"
+  ]
+}

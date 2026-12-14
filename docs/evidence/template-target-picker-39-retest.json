@@ -1,0 +1,35 @@
+{
+  "revision": "c28b43a86952f417765fce9e24db9c4a54e54109",
+  "application": "rnbqgbz7muoupy3sjwunlldl",
+  "unit": "5/5",
+  "browser": "2/2",
+  "buildExit": 0,
+  "lintExit": 0,
+  "lintWarnings": 11,
+  "trackedTreeExit": 0,
+  "log": [
+    "ok 1 - missing settings are disabled with zero chance",
+    "ok 2 - existing settings survive a read-edit-save round trip",
+    "ok 3 - invalid bounds and probabilities are rejected",
+    "ok 4 - saved target options are scoped, deduplicated and retain exact identifiers",
+    "ok 5 - time zone suggestions preserve UTC and current legacy aliases",
+    "# tests 5",
+    "# pass 5",
+    "# fail 0",
+    "UNIT_EXIT=0",
+    "BUILD_EXIT=0",
+    "✖ 11 problems (0 errors, 11 warnings)",
+    "LINT_EXIT=0",
+    "ok 1 - actual settings form preserves saved values and instance fallback",
+    "ok 2 - actual target picker searches names and phones, preserves exact IDs, supports manual fallback",
+    "# tests 2",
+    "# pass 2",
+    "# fail 0",
+    "BROWSER_EXIT=0",
+    "TRACKED_TREE_EXIT=0"
+  ],
+  "limitations": [
+    "Synthetic React fixtures only",
+    "No real contact data or production deployment"
+  ]
+}

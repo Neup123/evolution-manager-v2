@@ -1,0 +1,9 @@
+# Isolated UI test fixture. No external API or deployment.
+FROM node:24-bookworm
+WORKDIR /manager-test
+COPY . .
+RUN npm ci --no-audit --no-fund && \
+    mkdir /tmp/ui-fixture && cd /tmp/ui-fixture && npm init -y && \
+    npm install --no-audit --no-fund --save-exact playwright@1.58.2 && \
+    npx playwright install --with-deps chromium
+ENTRYPOINT ["/bin/bash", "/manager-test/scripts/run-disposable-ui-gate.sh"]

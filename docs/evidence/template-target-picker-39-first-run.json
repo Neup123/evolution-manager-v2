@@ -1,0 +1,37 @@
+{
+  "revision": "d7749376758477e7666b9247dcc43774b18f2ea2",
+  "application": "mq68wr55ro4zyydsaf5gzo2m",
+  "unit": "5/5",
+  "browser": "2/2",
+  "buildExit": 0,
+  "lintExit": 1,
+  "lintFinding": "no-new in timezone validation",
+  "correctedRevision": "c28b43a86952f417765fce9e24db9c4a54e54109",
+  "limitations": [
+    "Synthetic React fixtures only",
+    "No real contact data or production deployment",
+    "Retest of correction required"
+  ],
+  "log": [
+    "ok 1 - missing settings are disabled with zero chance",
+    "ok 2 - existing settings survive a read-edit-save round trip",
+    "ok 3 - invalid bounds and probabilities are rejected",
+    "ok 4 - saved target options are scoped, deduplicated and retain exact identifiers",
+    "ok 5 - time zone suggestions preserve UTC and current legacy aliases",
+    "# tests 5",
+    "# pass 5",
+    "# fail 0",
+    "UNIT_EXIT=0",
+    "(!) Some chunks are larger than 500 kB after minification. Consider:",
+    "BUILD_EXIT=0",
+    "  46:24  error  Do not use 'new' for side effects  no-new",
+    "LINT_EXIT=1",
+    "ok 1 - actual settings form preserves saved values and instance fallback",
+    "ok 2 - actual target picker searches names and phones, preserves exact IDs, supports manual fallback",
+    "# tests 2",
+    "# pass 2",
+    "# fail 0",
+    "BROWSER_EXIT=0",
+    "TRACKED_TREE_EXIT=0"
+  ]
+}

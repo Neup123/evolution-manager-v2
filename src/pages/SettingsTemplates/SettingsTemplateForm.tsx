@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@evoapi/design-system/button";
@@ -7,6 +7,11 @@ import { Form, FormInput, FormSelect, FormSwitch } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { SettingsTemplate, TemplateSettings } from "@/lib/queries/settingsTemplates";
+
+import { isTemplateTimeZone, templateTimeZones } from "@/lib/template-targets";
+import { TemplateLookup, CacheOverridesField, RecipientListField } from "./TemplateLookupFields";
+import { MistakesGeneratorFields } from "@/components/settings/MistakesGeneratorFields";
+import { mistakesFields, mistakesBounds, mistakesBoundsError, readMistakesFields, serializeMistakesFields } from "@/lib/mistakes-settings";
 
 const schema = z
   .object({
@@ -20,6 +25,8 @@ const schema = z
         return false;
       }
     }, "Enter a JSON object with TTL seconds"),
+    ...mistakesFields,
+    mistakesOverride: z.boolean(),
     automationEnabled: z.boolean(),
     typingEnabled: z.boolean(),
     typingMinMs: z.coerce.number().int().min(0).max(20000),
@@ -33,14 +40,13 @@ const schema = z
     recipientPerMinute: z.coerce.number().int().min(1).max(1000),
     recipientPerDay: z.coerce.number().int().min(1).max(100000),
     minimumIntervalMs: z.coerce.number().int().min(0).max(600000),
-    maxConcurrentSends: z.coerce.number().int().min(1).max(100),
     outreachEnabled: z.boolean(),
     newOrDormantRecipientsPerDay: z.coerce.number().int().min(1).max(100000),
     dormantAfterDays: z.coerce.number().int().min(1).max(3650),
     quietHoursEnabled: z.boolean(),
     quietHoursStart: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
     quietHoursEnd: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-    quietHoursTimeZone: z.string().min(1).max(100),
+    quietHoursTimeZone: z.string().min(1).max(100).refine(isTemplateTimeZone, "Choose a valid IANA time zone"),
     duplicateEnabled: z.boolean(),
     duplicateWindowSeconds: z.coerce.number().int().min(1).max(86400),
     duplicateSimilarityThresholdPercent: z.coerce.number().int().min(1).max(100),
@@ -52,12 +58,15 @@ const schema = z
     failurePauseSeconds: z.coerce.number().int().min(1).max(86400),
     auditRetentionDays: z.coerce.number().int().min(1).max(3650),
   })
-  .refine((v) => v.typingMinMs <= v.typingMaxMs, { path: ["typingMaxMs"], message: "Maximum must be at least minimum" });
+  .refine((v) => v.typingMinMs <= v.typingMaxMs, { path: ["typingMaxMs"], message: "Maximum must be at least minimum" })
+  .refine((v) => !v.mistakesOverride || mistakesBounds(v), mistakesBoundsError);
 type Values = z.infer<typeof schema>;
 const defaults: Values = {
   name: "",
   localReadTtlSeconds: 300,
   localReadTtlOverrides: "{}",
+  ...readMistakesFields(),
+  mistakesOverride: false,
   automationEnabled: false,
   typingEnabled: true,
   typingMinMs: 500,
@@ -71,7 +80,6 @@ const defaults: Values = {
   recipientPerMinute: 10,
   recipientPerDay: 250,
   minimumIntervalMs: 750,
-  maxConcurrentSends: 4,
   outreachEnabled: true,
   newOrDormantRecipientsPerDay: 50,
   dormantAfterDays: 180,
@@ -100,12 +108,15 @@ export function SettingsTemplateForm({
   busy,
   onCancel,
   onSave,
+  lookup,
 }: {
   template: SettingsTemplate | null;
   busy: boolean;
+  lookup?: TemplateLookup;
   onCancel: () => void;
   onSave: (value: { name: string; settings: TemplateSettings }) => Promise<void>;
 }) {
+  const timeZoneList = useId();
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: defaults });
   useEffect(() => {
     const a = (template?.settings.automationSafety ?? {}) as any;
@@ -114,6 +125,8 @@ export function SettingsTemplateForm({
       name: template?.name ?? "",
       localReadTtlSeconds: template?.settings.localReadTtlSeconds ?? 300,
       localReadTtlOverrides: JSON.stringify(template?.settings.localReadTtlOverrides ?? {}, null, 2),
+      ...readMistakesFields(template?.settings.mistakesGenerator),
+      mistakesOverride: template?.settings.mistakesGenerator != null,
       automationEnabled: a.enabled ?? false,
       typingEnabled: a.typing?.enabled ?? true,
       typingMinMs: a.typing?.minMs ?? 500,
@@ -127,7 +140,6 @@ export function SettingsTemplateForm({
       recipientPerMinute: a.rateLimit?.recipientPerMinute ?? 10,
       recipientPerDay: a.rateLimit?.recipientPerDay ?? 250,
       minimumIntervalMs: a.rateLimit?.minimumIntervalMs ?? 750,
-      maxConcurrentSends: a.rateLimit?.maxConcurrentSends ?? 4,
       outreachEnabled: a.outreach?.enabled ?? true,
       newOrDormantRecipientsPerDay: a.outreach?.newOrDormantRecipientsPerDay ?? 50,
       dormantAfterDays: a.outreach?.dormantAfterDays ?? 180,
@@ -153,6 +165,7 @@ export function SettingsTemplateForm({
       settings: {
         localReadTtlSeconds: v.localReadTtlSeconds,
         localReadTtlOverrides: JSON.parse(v.localReadTtlOverrides || "{}"),
+        ...(v.mistakesOverride ? { mistakesGenerator: serializeMistakesFields(v) } : {}),
         automationSafety: {
           enabled: v.automationEnabled,
           typing: {
@@ -170,7 +183,7 @@ export function SettingsTemplateForm({
             recipientPerMinute: v.recipientPerMinute,
             recipientPerDay: v.recipientPerDay,
             minimumIntervalMs: v.minimumIntervalMs,
-            maxConcurrentSends: v.maxConcurrentSends,
+            maxConcurrentSends: 1,
           },
           outreach: { enabled: v.outreachEnabled, newOrDormantRecipientsPerDay: v.newOrDormantRecipientsPerDay, dormantAfterDays: v.dormantAfterDays },
           quietHours: { enabled: v.quietHoursEnabled, start: v.quietHoursStart, end: v.quietHoursEnd, timeZone: v.quietHoursTimeZone },
@@ -187,6 +200,14 @@ export function SettingsTemplateForm({
         <FormInput name="name" label="Template name">
           <Input placeholder="Careful outreach" />
         </FormInput>
+        {lookup && <div className="space-y-2">
+          <label htmlFor="template-lookup-instance" className="text-sm font-medium">Find recipients and cache methods in an instance</label>
+          <select id="template-lookup-instance" className="h-10 w-full rounded-md border bg-background px-3" value={lookup.instanceId} onChange={event => lookup.onInstanceChange(event.target.value)}>
+            <option value="">Choose instance</option>
+            {lookup.instances.map(instance => <option key={instance.id} value={instance.id}>{instance.name}</option>)}
+          </select>
+          <p className="text-xs text-muted-foreground">The instance is only a lookup source. This shared template stores the exact recipient IDs.</p>
+        </div>}
         <section className="space-y-4 rounded-md border p-4">
           <div>
             <h4 className="font-medium">Local data cache</h4>
@@ -196,10 +217,18 @@ export function SettingsTemplateForm({
             <FormInput name="localReadTtlSeconds" label="Default TTL (seconds)">
               <Input type="number" min={0} max={2592000} />
             </FormInput>
-            <FormInput name="localReadTtlOverrides" label="Method TTL overrides (JSON)">
-              <Textarea rows={3} placeholder={'{"groupMetadata": 3600}'} />
-            </FormInput>
+            <CacheOverridesField value={form.watch("localReadTtlOverrides")} onChange={value => form.setValue("localReadTtlOverrides", value, { shouldDirty: true, shouldValidate: true })} methods={lookup?.methods ?? []} />
+            <details className="md:col-span-2 text-sm"><summary className="cursor-pointer text-muted-foreground">Advanced: edit cache rules as JSON</summary>
+              <FormInput name="localReadTtlOverrides" label="Method TTL overrides (JSON)">
+                <Textarea rows={3} placeholder={'{"groupMetadata": 3600}'} />
+              </FormInput>
+            </details>
           </div>
+        </section>
+        <section className="space-y-4 rounded-md border p-4">
+          <h4 className="font-medium">Mistakes generator</h4>
+          <FormSwitch name="mistakesOverride" label="Use template-specific settings" helper="When off, the instance setting applies." />
+          {form.watch("mistakesOverride") && <MistakesGeneratorFields />}
         </section>
         <section className="space-y-5 rounded-md border p-4">
           <div>
@@ -207,39 +236,39 @@ export function SettingsTemplateForm({
             <p className="text-sm text-muted-foreground">Shared controls for automated API, n8n, and chatbot sends.</p>
           </div>
           <FormSwitch name="automationEnabled" label="Enable outbound safety policy" />
-          <Group title="Typing indicator">
-            <FormSwitch name="typingEnabled" label="Show a bounded typing indicator" />
-            <FormSwitch name="typingApplyToMediaCaptions" label="Include media captions" />
+          <Group title="Typing indicator duration">
+            <FormSwitch name="typingEnabled" label="Show typing status before sending" />
+            <FormSwitch name="typingApplyToMediaCaptions" label="Calculate typing duration for photo and video captions too" />
             <Grid>
-              <Num name="typingMinMs" label="Minimum (ms)" />
-              <Num name="typingMaxMs" label="Maximum (ms)" />
-              <Num name="typingCharactersPerSecond" label="Characters / second" />
-              <Num name="typingJitterPercent" label="Bounded jitter (%)" />
+              <Num name="typingMinMs" label="Shortest typing indicator (ms)" helper="The indicator stays visible for at least this long when enabled." />
+              <Num name="typingMaxMs" label="Longest typing indicator (ms)" helper="The indicator never lasts longer than this setting unless an explicit longer delay is supplied." />
+              <Num name="typingCharactersPerSecond" label="Typing speed (characters per second)" helper="Used with message length to calculate typing duration. Lower values mean longer waits." />
+              <Num name="typingJitterPercent" label="Random variation in typing time (%)" helper="For example, 20% varies a calculated 10-second wait between 8 and 12 seconds, before applying the minimum and maximum. This changes duration, not typing speed." />
               <FormSelect
                 name="typingPresence"
-                label="Presence"
+                label="Status shown to the recipient"
                 options={[
-                  { value: "composing", label: "Composing" },
-                  { value: "recording", label: "Recording" },
+                  { value: "composing", label: "Typing…" },
+                  { value: "recording", label: "Recording…" },
                 ]}
               />
             </Grid>
           </Group>
-          <Group title="Rate and concurrency limits">
+          <Group title="Sending limits">
             <Grid>
-              <Num name="instancePerMinute" label="Instance sends / minute" />
-              <Num name="instancePerDay" label="Instance sends / day" />
-              <Num name="recipientPerMinute" label="Recipient sends / minute" />
-              <Num name="recipientPerDay" label="Recipient sends / day" />
-              <Num name="minimumIntervalMs" label="Recipient interval (ms)" />
-              <Num name="maxConcurrentSends" label="Concurrent sends" />
+              <Num name="instancePerMinute" label="Maximum messages per minute (whole instance)" helper="Counts messages to all recipients together." />
+              <Num name="instancePerDay" label="Maximum messages per 24 hours (whole instance)" helper="Counts messages to all recipients together in a rolling 24-hour window." />
+              <Num name="recipientPerMinute" label="Maximum messages per minute to one recipient" helper="Counts messages to each recipient separately." />
+              <Num name="recipientPerDay" label="Maximum messages per 24 hours to one recipient" helper="Counts messages to each recipient separately in a rolling 24-hour window." />
+              <Num name="minimumIntervalMs" label="Minimum time between messages to the same recipient (ms)" helper="This gap applies only to repeated messages to the same recipient, not different recipients." />
+              <p className="text-sm text-muted-foreground">The server allows one send at a time per instance. The instance-wide gap is configured on the server, not in this template.</p>
             </Grid>
           </Group>
-          <Group title="New and dormant recipient outreach">
-            <FormSwitch name="outreachEnabled" label="Limit new or dormant recipients" />
+          <Group title="Limits for new or inactive contacts">
+            <FormSwitch name="outreachEnabled" label="Limit messages to new or inactive contacts" />
             <Grid>
-              <Num name="newOrDormantRecipientsPerDay" label="Unique recipients / 24h" />
-              <Num name="dormantAfterDays" label="Dormant after days" />
+              <Num name="newOrDormantRecipientsPerDay" label="Maximum new or inactive recipients per 24 hours" helper="Limits distinct new or inactive direct contacts in a rolling 24-hour window." />
+              <Num name="dormantAfterDays" label="Days without an incoming message before a contact is inactive" helper="Measured from the most recent incoming message." />
             </Grid>
           </Group>
           <Group title="Quiet hours and suppression">
@@ -252,26 +281,27 @@ export function SettingsTemplateForm({
                 <Input type="time" />
               </FormInput>
               <FormInput name="quietHoursTimeZone" label="IANA time zone">
-                <Input placeholder="Europe/Athens" />
+                <Input list={timeZoneList} placeholder="Search city or IANA time zone" />
               </FormInput>
+              <datalist id={timeZoneList}>
+                {templateTimeZones(form.watch("quietHoursTimeZone")).map(zone => <option key={zone} value={zone} />)}
+              </datalist>
             </Grid>
-            <FormInput name="suppressedRecipients" label="Suppressed recipient JIDs">
-              <Textarea rows={3} />
-            </FormInput>
+            <RecipientListField key={"blocked:" + (lookup?.instanceId ?? "")} label="Blocked recipients" value={form.watch("suppressedRecipients")} onChange={value => form.setValue("suppressedRecipients", value, { shouldDirty: true })} lookup={lookup} />
+            <details className="text-sm"><summary className="cursor-pointer text-muted-foreground">Advanced: edit blocked recipient IDs</summary><FormInput name="suppressedRecipients" label="Suppressed recipient JIDs"><Textarea rows={3} /></FormInput></details>
             <FormSwitch name="allowlistEnabled" label="Require an allowed recipient" />
-            <FormInput name="allowedRecipients" label="Allowed recipient JIDs">
-              <Textarea rows={3} />
-            </FormInput>
+            <RecipientListField key={"allowed:" + (lookup?.instanceId ?? "")} label="Allowed recipients" value={form.watch("allowedRecipients")} onChange={value => form.setValue("allowedRecipients", value, { shouldDirty: true })} lookup={lookup} />
+            <details className="text-sm"><summary className="cursor-pointer text-muted-foreground">Advanced: edit allowed recipient IDs</summary><FormInput name="allowedRecipients" label="Allowed recipient JIDs"><Textarea rows={3} /></FormInput></details>
           </Group>
           <Group title="Duplicate and failure protection">
             <FormSwitch name="duplicateEnabled" label="Block duplicate or similar text" />
             <FormSwitch name="failurePauseEnabled" label="Pause after consecutive failures" />
             <Grid>
-              <Num name="duplicateWindowSeconds" label="Duplicate window (seconds)" />
-              <Num name="duplicateSimilarityThresholdPercent" label="Similarity threshold (%)" />
-              <Num name="failurePauseThreshold" label="Failure threshold" />
-              <Num name="failurePauseSeconds" label="Pause duration (seconds)" />
-              <Num name="auditRetentionDays" label="Audit retention (days)" />
+              <Num name="duplicateWindowSeconds" label="Check for duplicate messages sent in the last (seconds)" helper="Only recent messages to the same recipient are checked." />
+              <Num name="duplicateSimilarityThresholdPercent" label="Text similarity required to block a repeat (%)" helper="100% blocks exact repeats; lower values can also block similar text." />
+              <Num name="failurePauseThreshold" label="Consecutive failed sends before pausing" helper="A successful send breaks the consecutive-failure sequence." />
+              <Num name="failurePauseSeconds" label="How long to pause after repeated failures (seconds)" helper="The time to wait before resuming after the configured failure limit." />
+              <Num name="auditRetentionDays" label="Keep sending history for (days)" helper="Older sending audit records are removed during cleanup." />
             </Grid>
           </Group>
         </section>
@@ -298,9 +328,9 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 function Grid({ children }: { children: React.ReactNode }) {
   return <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">{children}</div>;
 }
-function Num({ name, label }: { name: string; label: string }) {
+function Num({ name, label, helper }: { name: string; label: string; helper?: string }) {
   return (
-    <FormInput name={name} label={label}>
+    <FormInput name={name} label={label} help={helper}>
       <Input type="number" />
     </FormInput>
   );
