@@ -6,7 +6,7 @@ test("manager campaigns route loads authenticated replies and historical context
   await page.route("**/campaigns/demo/**",async r=>{
     if(r.request().url().endsWith("/replies")){
       if(r.request().method()==="POST"){expect(r.request().postDataJSON()).toEqual({phone:"+972501234567",instanceId:"sender-id",text:"Answer"});await r.fulfill({status:201,json:{}});return;}
-      await r.fulfill({json:{conversations:[{campaignId:"demo",phone:"+972501234567",instanceId:"sender-id",language:"he",optedOut:false,campaignMessageId:"campaign",replies:[{id:"reply",direction:"inbound",text:"שלום",createdAt:"2026-12-23T12:05:00Z"}]}]}});return;
+      await r.fulfill({json:{conversations:[{campaignId:"demo",phone:"+972501234567",instanceId:"sender-id",language:"he",optedOut:false,campaignMessageId:"campaign",replies:[{id:"reply",direction:"inbound",text:"שלום, אפשר להתקשר למספר +972501234567 היום?",createdAt:"2026-12-23T12:05:00Z"}]}]}});return;
     }
     await r.fulfill({status:404,json:{message:"Not available"}});
   });
@@ -17,7 +17,10 @@ test("manager campaigns route loads authenticated replies and historical context
   await page.getByRole("button",{name:/972501234567/}).click();
   const log=page.getByRole("log");
   await expect(log).toContainText("Earlier message");
-  await expect(log).toContainText("Campaign started");
+  await expect(log).toContainText("תחילת הקמפיין");
+  await expect(log.locator("bdi[dir=ltr]").filter({hasText:"+972501234567"})).toHaveCount(1);
+  expect(await log.innerText()).toMatch(/Earlier message[\s\S]*תחילת הקמפיין[\s\S]*Campaign message/);
+  await expect(page.getByRole("button",{name:"תשובות",exact:true})).toBeVisible();
   await expect(log).toContainText("שלום");
   await expect(page.getByText("Unavailable until the campaign results API is supported.")).toBeVisible();
   await page.screenshot({path:"screenshots/manager-rtl-history.png",fullPage:true});
@@ -25,7 +28,7 @@ test("manager campaigns route loads authenticated replies and historical context
   const sent=page.waitForRequest(r=>r.method()==="POST"&&r.url().endsWith("/replies"));
   await page.getByRole("textbox",{name:"Write a reply"}).press("Enter");
   await sent;
-  await page.getByRole("button",{name:"Statistics",exact:true}).click();
+  await page.getByRole("button",{name:"סטטיסטיקה",exact:true}).click();
   await expect(page.getByRole("alert")).toContainText("Unavailable");
   await page.screenshot({path:"screenshots/manager-statistics-unavailable.png",fullPage:true});
 });
@@ -65,6 +68,14 @@ test("configured outcome and results controls render and download in the manager
   await page.getByLabel("Marked by").fill("Test operator");
   await page.getByRole("button",{name:"Save outcome"}).click();
   await expect(page.getByText("Test operator",{exact:false}).last()).toBeVisible();
+  await expect(page.getByText("24 Dec 2026, 10:00",{exact:true})).toBeVisible();
+  await expect(page.getByText("2026-12-24T10:00:00Z",{exact:true})).toHaveCount(0);
+  await page.setViewportSize({width:390,height:844});
+  const save=await page.getByRole("button",{name:"Save outcome"}).boundingBox();
+  const actor=await page.getByLabel("Marked by").boundingBox();
+  expect(Math.abs(save!.y-actor!.y)).toBeLessThan(12);
+  await page.screenshot({path:"screenshots/manager-mobile-outcome.png",fullPage:true});
+  await page.setViewportSize({width:1440,height:1000});
   await page.screenshot({path:"screenshots/manager-outcome-picker.png",fullPage:true});
   await page.getByRole("button",{name:"Statistics",exact:true}).click();
   await expect(page.getByText("Confirmed appointment: 1 · 100%")).toBeVisible();
@@ -74,7 +85,9 @@ test("configured outcome and results controls render and download in the manager
     await page.getByRole("button",{name:"Export "+format}).click();
     expect((await download).suggestedFilename()).toBe("campaign-demo."+format.toLowerCase());
   }
-  await page.screenshot({path:"screenshots/manager-export.png",fullPage:true});
+  await page.getByRole("button",{name:"Export CSV"}).focus();
+  await page.getByRole("button",{name:"Export CSV"}).scrollIntoViewIfNeeded();
+  await page.screenshot({path:"screenshots/manager-export.png",fullPage:false});
 });
 
 
