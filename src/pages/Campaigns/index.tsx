@@ -45,7 +45,7 @@ export default function Campaigns() {
   }
   async function loadOlder(){
     if(!active||!instanceName||busy)return;
-    const key=selected,page=(pages[key]??1)+1;setBusy(true);setError("");
+    const key=selected;const page=(pages[key]??1)+1;setBusy(true);setError("");
     try{const result=await campaignHistory(instanceName,active.phone,page);setOlder(o=>({...o,[key]:[...(o[key]??[]),...result.messages]}));setPages(p=>({...p,[key]:page}));setFinished(f=>({...f,[key]:!result.more}));}
     catch{setError("Could not load older messages.");}finally{setBusy(false);}
   }
@@ -73,33 +73,33 @@ export default function Campaigns() {
           <label className="col-span-2 text-sm"><input type="checkbox" checked={waiting} onChange={e=>{setWaiting(e.target.checked);setSelected("");}}/> Waiting for reply</label>
         </div>
         <p className="my-2 text-xs text-muted-foreground">Unread counts are not provided by the API.</p>
-        {replies.isFetching?<p role="status">Loading conversations…</p>:replies.isError?<><p role="alert">Could not load conversations.</p><Button onClick={()=>void replies.refetch()}>Retry</Button></>:!visible.length?<p>No campaign conversations.</p>:visible.map(r=><button key={threadKey(r)} className="block w-full rounded border p-3 text-start" aria-pressed={selected===threadKey(r)} onClick={()=>setSelected(threadKey(r))}><bdi dir="ltr">{r.phone}</bdi><p className="text-xs">{label(r)} · {r.language} · {r.campaignId}</p><p dir="auto">{r.replies.at(-1)?.text}</p>{r.optedOut&&<p>Opted out</p>}</button>)}
+        {replies.isFetching?<p role="status">Loading conversations…</p>:replies.isError?<><p role="alert">Could not load conversations.</p><Button onClick={()=>replies.refetch()}>Retry</Button></>:!visible.length?<p>No campaign conversations.</p>:visible.map(r=><button key={threadKey(r)} className="block w-full rounded border p-3 text-start" aria-pressed={selected===threadKey(r)} onClick={()=>setSelected(threadKey(r))}><bdi dir="ltr">{r.phone}</bdi><p className="text-xs">{label(r)} · {r.language} · {r.campaignId}</p><p dir="auto">{r.replies.at(-1)?.text}</p>{r.optedOut&&<p>Opted out</p>}</button>)}
       </aside>
       <article className={active?"min-w-0 space-y-3 rounded border p-3":"hidden rounded border p-3 md:block"} aria-label="Selected conversation" onKeyDown={e=>{if(e.key==="Escape"&&!e.nativeEvent.isComposing)setSelected("");}}>
         {!active?<p>{replies.isFetching?"Loading conversations…":replies.isError?"Conversations unavailable.":!visible.length?"No conversations to display.":"Choose a conversation."}</p>:<>
           <header className="flex flex-wrap items-center gap-2"><Button variant="outline" onClick={()=>setSelected("")}>Back</Button><bdi dir="ltr" className="font-semibold">{active.phone}</bdi><span>{label(active)}</span>{current&&<span>{statuses.data?.find(s=>s.id===current.outcomeStatusId)?.name??"Outcome unavailable"}</span>}</header>
           {statuses.isFetching||outcomes.isFetching?<p role="status">Loading outcomes…</p>:statuses.isError||outcomes.isError?<p>{unavailable}</p>:current&&Array.isArray(statuses.data)?<div className="flex flex-wrap gap-2">
             <select className={field} aria-label="Outcome status" value={edit.statusId} onChange={e=>setEdits(v=>({...v,[selected]:{...edit,statusId:e.target.value}}))}>{statuses.data.map(s=><option key={s.id} value={s.id} style={{color:s.color}}>{s.name}</option>)}</select>
-            <input className={field} aria-label="Outcome note" placeholder="Optional note" value={edit.note} onChange={e=>setEdits(v=>({...v,[selected]:{...edit,note:e.target.value}}))}/><Button disabled={busy||!edit.statusId} onClick={()=>void mark()}>Save outcome</Button>
+            <input className={field} aria-label="Outcome note" placeholder="Optional note" value={edit.note} onChange={e=>setEdits(v=>({...v,[selected]:{...edit,note:e.target.value}}))}/><Button disabled={busy||!edit.statusId} onClick={()=>mark()}>Save outcome</Button>
             <small>{current.markedBy} {current.markedAt&&<bdi dir="ltr">{timestamp(current.markedAt)}</bdi>}</small>
           </div>:<p>{unavailable}</p>}
-          {!instanceName?<p>History unavailable: sending instance not resolved.</p>:history.isFetching?<p role="status">Loading history…</p>:history.isError?<><p role="alert">Could not load history.</p><Button onClick={()=>void history.refetch()}>Retry history</Button></>:null}
-          {(history.data?.more&&!finished[selected])&&<Button variant="outline" disabled={busy} onClick={()=>void loadOlder()}>Load older messages</Button>}
+          {!instanceName?<p>History unavailable: sending instance not resolved.</p>:history.isFetching?<p role="status">Loading history…</p>:history.isError?<><p role="alert">Could not load history.</p><Button onClick={()=>history.refetch()}>Retry history</Button></>:null}
+          {(history.data?.more&&!finished[selected])&&<Button variant="outline" disabled={busy} onClick={()=>loadOlder()}>Load older messages</Button>}
           {!active.campaignMessageId&&!active.sentAt&&<p className="text-xs text-muted-foreground">Campaign start reference unavailable; history is shown without an inferred marker.</p>}
           <div role="log" className="max-h-[50vh] space-y-2 overflow-auto rounded bg-muted/30 p-3">{messages.map((m,i)=>{
             const marker=active.campaignMessageId?m.id===active.campaignMessageId:!!active.sentAt&&m.createdAt>=active.sentAt&&(i===0||messages[i-1].createdAt<active.sentAt);
             return <div key={m.id}>{marker&&<p className="my-2 border-y py-1 text-center text-xs">Campaign started · {active.campaignId}</p>}<div className={"max-w-[85%] rounded border bg-card p-2 "+(m.direction==="outbound"?"ms-auto":"me-auto")}><p dir="auto" className="whitespace-pre-wrap break-words">{m.text}</p><small><bdi dir="ltr">{timestamp(m.createdAt)}</bdi></small></div></div>;
           })}</div>
-          {active.optedOut?<p>Opted out · Replies disabled</p>:<div className="flex gap-2"><textarea aria-label="Write a reply" dir="auto" className={field+" flex-1"} value={drafts[selected]??""} disabled={busy} onChange={e=>setDrafts(d=>({...d,[selected]:e.target.value}))} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void send();}}}/><Button disabled={busy||!(drafts[selected]??"").trim()} onClick={()=>void send()}>Send from {label(active)}</Button></div>}
+          {active.optedOut?<p>Opted out · Replies disabled</p>:<div className="flex gap-2"><textarea aria-label="Write a reply" dir="auto" className={field+" flex-1"} value={drafts[selected]??""} disabled={busy} onChange={e=>setDrafts(d=>({...d,[selected]:e.target.value}))} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send();}}}/><Button disabled={busy||!(drafts[selected]??"").trim()} onClick={()=>send()}>Send from {label(active)}</Button></div>}
         </>}
       </article>
     </div>:<section className="space-y-3" aria-label="Campaign statistics">
       <select className={field} aria-label="Statistics campaign" value={statsId} onChange={e=>setStatsId(e.target.value)}>{ids.map(id=><option key={id}>{id}</option>)}</select>
-      {stats.isFetching?<p role="status">Loading statistics…</p>:stats.isError?<><p role="alert">{unavailable}</p><Button onClick={()=>void stats.refetch()}>Retry statistics</Button></>:stats.data?.totals?<><div className="flex flex-wrap gap-2">{Object.entries(stats.data.totals).map(([name,value])=><div key={name} className="rounded border p-3"><p>{name}</p><strong>{value}</strong>{["replied","optedOut","successes"].includes(name)&&<p>{stats.data!.totals.recipients?(100*value/stats.data!.totals.recipients).toFixed(1):"0.0"}%</p>}</div>)}</div>
+      {stats.isFetching?<p role="status">Loading statistics…</p>:stats.isError?<><p role="alert">{unavailable}</p><Button onClick={()=>stats.refetch()}>Retry statistics</Button></>:stats.data?.totals?<><div className="flex flex-wrap gap-2">{Object.entries(stats.data.totals).map(([name,value])=><div key={name} className="rounded border p-3"><p>{name}</p><strong>{value}</strong>{["replied","optedOut","successes"].includes(name)&&<p>{stats.data!.totals.recipients?(100*value/stats.data!.totals.recipients).toFixed(1):"0.0"}%</p>}</div>)}</div>
       <h2>Outcomes by status</h2>{stats.data.byStatus?.map(s=><p key={s.status.id} style={{borderInlineStart:"4px solid "+s.status.color,paddingInlineStart:8}}>{s.status.name}: {s.count} · {s.rate}%</p>)}
       {(["bySender","byLanguage"] as const).map(key=><section key={key}><h2>{key==="bySender"?"By sending number":"By language"}</h2>{stats.data?.[key]?.map(g=><p key={g.label}>{g.label}: {Object.entries(g.totals).map(([k,v])=>k+" "+v).join(" · ")}</p>)}</section>)}
       <h2>Activity over time</h2>{stats.data.timeline?.map(day=><div key={day.day}><bdi>{day.day}</bdi>{(["sent","replied","optedOut","successes"] as const).map(k=><div key={k}>{k} <progress aria-label={k+" "+day.day} max={Math.max(1,...stats.data!.timeline.map(d=>d[k]))} value={day[k]}/> {day[k]}</div>)}</div>)}
-      <div className="flex gap-2"><Button onClick={()=>void download("csv")}>Export CSV</Button><Button onClick={()=>void download("json")}>Export JSON</Button></div></>:<p>{statsId?unavailable:"No campaign selected."}</p>}
+      <div className="flex gap-2"><Button onClick={()=>download("csv")}>Export CSV</Button><Button onClick={()=>download("json")}>Export JSON</Button></div></>:<p>{statsId?unavailable:"No campaign selected."}</p>}
     </section>}
   </section>;
 }
