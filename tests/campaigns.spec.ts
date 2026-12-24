@@ -1,7 +1,7 @@
 import {test,expect} from "@playwright/test";
 
 test("manager campaigns route loads authenticated replies and historical context",async({page})=>{
-  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");document.documentElement.dir="rtl";});
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","he");});
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"sender-id",name:"Number A"}]}));
   await page.route("**/campaigns/demo/**",async r=>{
     if(r.request().url().endsWith("/replies")){
@@ -13,7 +13,7 @@ test("manager campaigns route loads authenticated replies and historical context
   await page.route("**/chat/findMessages/**",r=>r.fulfill({json:{messages:{records:[{key:{id:"campaign",remoteJid:"972501234567@s.whatsapp.net",fromMe:true},messageTimestamp:1798027200,message:{conversation:"Campaign message"}},{key:{id:"old",remoteJid:"972501234567@s.whatsapp.net",fromMe:false},messageTimestamp:1797940800,message:{conversation:"Earlier message"}}]}}}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo campaign"}]}}));
   await page.goto("/manager/campaigns");
-  await page.getByRole("button",{name:"עברית",exact:true}).click();
+  await expect(page.locator("section[dir=rtl]")).toBeVisible();
   await expect(page.getByRole("button",{name:/972501234567/})).toBeVisible();
   await page.getByRole("button",{name:/972501234567/}).click();
   const log=page.getByRole("log");
