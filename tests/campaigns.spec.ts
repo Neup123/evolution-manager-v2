@@ -108,3 +108,25 @@ test("empty campaign catalog shows a genuine empty state",async({page})=>{
   await expect(page.getByRole("textbox",{name:"Write a reply"})).toHaveCount(0);
   await page.screenshot({path:"screenshots/manager-empty.png",fullPage:true});
 });
+
+
+test("Hebrew reply board renders a localized empty state without a composer",async({page})=>{
+  await page.addInitScript(()=>{
+    localStorage.setItem("apiUrl",location.origin);
+    localStorage.setItem("token","test-only");
+    localStorage.setItem("version","2.4.0");
+    localStorage.setItem("provider","api");
+    localStorage.setItem("i18nextLng","he");
+  });
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
+  await page.goto("/manager/campaigns");
+  await expect(page.locator("section[dir=rtl]")).toBeVisible();
+  await expect(page.getByText("אין קמפיינים זמינים.",{exact:true})).toBeVisible();
+  await expect(page.getByText("אין שיחות בקמפיינים.",{exact:true})).toBeVisible();
+  await expect(page.getByText("אין שיחות להצגה.",{exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"תשובות",exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"סטטיסטיקה",exact:true})).toBeVisible();
+  await expect(page.getByRole("textbox",{name:"Write a reply"})).toHaveCount(0);
+  await page.screenshot({path:"screenshots/manager-rtl-empty.png",fullPage:true});
+});
