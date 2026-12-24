@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@evoapi/design-system/button";
 import { useFetchInstances } from "@/lib/queries/instance/fetchInstances";
@@ -8,7 +9,9 @@ const timestamp = (value:string) => new Date(value).toLocaleString("en-GB",{date
 const unavailable = "Unavailable until the campaign results API is supported.";
 const field = "min-w-0 rounded border bg-background p-2 text-sm";
 export default function Campaigns() {
-  const rtl = document.documentElement.dir === "rtl";
+  const {i18n}=useTranslation();
+  const [rtlOverride,setRtlOverride]=useState<boolean|null>(null);
+  const rtl = rtlOverride ?? (i18n.language.startsWith("he") || document.documentElement.dir === "rtl");
   const tr = (en:string,he:string) => rtl?he:en;
   const [input,setInput]=useState("");
   const [manualIds,setIds]=useState<string[]>([]);
@@ -63,8 +66,8 @@ export default function Campaigns() {
   async function download(format:"csv"|"json"){
     setError("");try{await campaignResults.download(statsId,format);}catch{setError("Export unavailable. Try again when the results API is supported.");}
   }
-  return <section className="mx-auto max-w-6xl space-y-4">
-    <h1 className="text-xl font-semibold">Campaigns</h1>
+  return <section dir={rtl?"rtl":"ltr"} className="mx-auto max-w-6xl space-y-4">
+    <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="text-xl font-semibold">{tr("Campaigns","קמפיינים")}</h1><Button variant="outline" onClick={()=>setRtlOverride(!rtl)}>{rtl?"English":"עברית"}</Button></div>
     {catalog.isFetching?<p role="status">Loading campaigns…</p>:catalog.isError?<form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();const next=[...new Set(input.split(",").map(s=>s.trim()).filter(Boolean))];setIds(next);setStatsId(next[0]??"");setSelected("");}}>
       <label className="grid gap-1 text-sm">Campaign IDs<input className={field} value={input} onChange={e=>setInput(e.target.value)} placeholder="ID, ID…" /></label><Button type="submit">Load campaigns</Button>
       <p className="text-xs text-muted-foreground">Campaign discovery unavailable. Enter known campaign IDs.</p>
@@ -105,7 +108,7 @@ export default function Campaigns() {
       <h2>Outcomes by status</h2>{stats.data.byStatus?.map(s=><p key={s.status.id} style={{borderInlineStart:"4px solid "+s.status.color,paddingInlineStart:8}}>{s.status.name}: {s.count} · {s.rate}%</p>)}
       {(["bySender","byLanguage"] as const).map(key=><section key={key}><h2>{key==="bySender"?"By sending number":"By language"}</h2>{stats.data?.[key]?.map(g=><p key={g.label}>{key==="bySender"?(instances.data?.find(i=>i.id===g.label)?.name??g.label):g.label}: {Object.entries(g.totals).map(([k,v])=>k+" "+v).join(" · ")}</p>)}</section>)}
       <h2>Activity over time</h2>{stats.data.timeline?.map(day=><div key={day.day}><bdi>{day.day}</bdi>{(["sent","replied","optedOut","successes"] as const).map(k=><div key={k}>{k} <progress aria-label={k+" "+day.day} max={Math.max(1,...stats.data!.timeline.map(d=>d[k]))} value={day[k]}/> {day[k]}</div>)}</div>)}
-      <div className="flex gap-2"><Button onClick={()=>download("csv")}>Export CSV</Button><Button onClick={()=>download("json")}>Export JSON</Button></div></>:<p>{statsId?unavailable:"No campaign selected."}</p>}
+      <div aria-label="Results exports" role="group" className="flex flex-wrap gap-2"><Button onClick={()=>download("csv")}>Export CSV</Button><Button onClick={()=>download("json")}>Export JSON</Button></div></>:<p>{statsId?unavailable:"No campaign selected."}</p>}
     </section>}
   </section>;
 }
