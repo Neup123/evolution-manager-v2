@@ -29,11 +29,12 @@ export default function Campaigns() {
   const instanceName=instances.data?.find(i=>i.id===active?.instanceId)?.name;
   const history=useQuery({queryKey:["campaign-history",selected,instanceName],enabled:!!active&&!!instanceName,retry:false,queryFn:()=>campaignHistory(instanceName!,active!.phone,1)});
   const statuses=useQuery({queryKey:["campaign-statuses",active?.campaignId],enabled:!!active,retry:false,queryFn:()=>campaignResults.statuses(active!.campaignId)});
-  const outcomes=useQuery({queryKey:["campaign-outcomes",active?.campaignId],enabled:!!active,retry:false,queryFn:()=>campaignResults.rows(active!.campaignId)});
+  const outcomes=useQuery({queryKey:["campaign-outcomes",active?.campaignId,active?.phone],enabled:!!active,retry:false,queryFn:()=>campaignResults.outcome(active!.campaignId,active!.phone)});
   const stats=useQuery({queryKey:["campaign-stats",statsId],enabled:view==="statistics"&&!!statsId,retry:false,queryFn:()=>campaignResults.stats(statsId)});
-  const current=outcomes.data?.find(r=>r.phone===active?.phone);
+  const current=outcomes.data?.current;
+  const [actor,setActor]=useState("");
   const [edits,setEdits]=useState<Record<string,{statusId:string;note:string}>>({});
-  const edit=edits[selected]??{statusId:current?.outcomeStatusId??"",note:current?.note??""};
+  const edit=edits[selected]??{statusId:current?.statusId??"",note:current?.note??""};
   const visible=rows.filter(r=>(!sender||r.instanceId===sender)&&(!language||r.language===language)&&(!waiting||r.replies.at(-1)?.direction==="inbound"));
   const label=(r:CampaignThread)=>instances.data?.find(i=>i.id===r.instanceId)?.name??r.instanceId;
   const messages=mergeHistory([...(older[selected]??[]),...(history.data?.messages??[])],active?.replies??[]);
@@ -50,9 +51,9 @@ export default function Campaigns() {
     catch{setError("Could not load older messages.");}finally{setBusy(false);}
   }
   async function mark(){
-    if(!active||!edit.statusId||busy)return;
+    if(!active||!edit.statusId||!actor.trim()||busy)return;
     setBusy(true);setError("");
-    try{await campaignResults.mark(active.campaignId,active.phone,edit.statusId,edit.note);await outcomes.refetch();await stats.refetch();}catch{setError("Could not save outcome.");}finally{setBusy(false);}
+    try{await campaignResults.mark(active.campaignId,active.phone,edit.statusId,edit.note,actor.trim());await outcomes.refetch();await stats.refetch();}catch{setError("Could not save outcome.");}finally{setBusy(false);}
   }
   async function download(format:"csv"|"json"){
     setError("");try{await campaignResults.download(statsId,format);}catch{setError("Export unavailable. Try again when the results API is supported.");}
@@ -77,11 +78,11 @@ export default function Campaigns() {
       </aside>
       <article className={active?"min-w-0 space-y-3 rounded border p-3":"hidden rounded border p-3 md:block"} aria-label="Selected conversation" onKeyDown={e=>{if(e.key==="Escape"&&!e.nativeEvent.isComposing)setSelected("");}}>
         {!active?<p>{replies.isFetching?"Loading conversations…":replies.isError?"Conversations unavailable.":!visible.length?"No conversations to display.":"Choose a conversation."}</p>:<>
-          <header className="flex flex-wrap items-center gap-2"><Button variant="outline" onClick={()=>setSelected("")}>Back</Button><bdi dir="ltr" className="font-semibold">{active.phone}</bdi><span>{label(active)}</span>{current&&<span>{statuses.data?.find(s=>s.id===current.outcomeStatusId)?.name??"Outcome unavailable"}</span>}</header>
-          {statuses.isFetching||outcomes.isFetching?<p role="status">Loading outcomes…</p>:statuses.isError||outcomes.isError?<p>{unavailable}</p>:current&&Array.isArray(statuses.data)?<div className="flex flex-wrap gap-2">
-            <select className={field} aria-label="Outcome status" value={edit.statusId} onChange={e=>setEdits(v=>({...v,[selected]:{...edit,statusId:e.target.value}}))}>{statuses.data.map(s=><option key={s.id} value={s.id} style={{color:s.color}}>{s.name}</option>)}</select>
-            <input className={field} aria-label="Outcome note" placeholder="Optional note" value={edit.note} onChange={e=>setEdits(v=>({...v,[selected]:{...edit,note:e.target.value}}))}/><Button disabled={busy||!edit.statusId} onClick={()=>mark()}>Save outcome</Button>
-            <small>{current.markedBy} {current.markedAt&&<bdi dir="ltr">{timestamp(current.markedAt)}</bdi>}</small>
+          <header className="flex flex-wrap items-center gap-2"><Button variant="outline" onClick={()=>setSelected("")}>Back</Button><bdi dir="ltr" className="font-semibold">{active.phone}</bdi><span>{label(active)}</span>{current&&<span>{statuses.data?.find(s=>s.id===current.statusId)?.name??"Outcome unavailable"}</span>}</header>
+          {statuses.isFetching||outcomes.isFetching?<p role="status">Loading outcomes…</p>:statuses.isError||outcomes.isError?<p>{unavailable}</p>:outcomes.data&&Array.isArray(statuses.data)?<div className="flex flex-wrap gap-2">
+            <select className={field} aria-label="Outcome status" value={edit.statusId} onChange={e=>setEdits(v=>({...v,[selected]:{...edit,statusId:e.target.value}}))}><option value="">Select status</option>{statuses.data.map(s=><option key={s.id} value={s.id} style={{color:s.color}}>{s.name}</option>)}</select>
+            <input className={field} aria-label="Outcome note" placeholder="Optional note" value={edit.note} onChange={e=>setEdits(v=>({...v,[selected]:{...edit,note:e.target.value}}))}/><input className={field} aria-label="Marked by" placeholder="Your name" value={actor} onChange={e=>setActor(e.target.value)}/><Button disabled={busy||!edit.statusId||!actor.trim()} onClick={()=>mark()}>Save outcome</Button>
+            <small>{current?.markedBy} {current?.markedAt&&<bdi dir="ltr">{timestamp(current.markedAt)}</bdi>}</small>
           </div>:<p>{unavailable}</p>}
           {!instanceName?<p>History unavailable: sending instance not resolved.</p>:history.isFetching?<p role="status">Loading history…</p>:history.isError?<><p role="alert">Could not load history.</p><Button onClick={()=>history.refetch()}>Retry history</Button></>:null}
           {(history.data?.more&&!finished[selected])&&<Button variant="outline" disabled={busy} onClick={()=>loadOlder()}>Load older messages</Button>}
