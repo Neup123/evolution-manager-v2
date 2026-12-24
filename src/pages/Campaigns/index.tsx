@@ -8,6 +8,40 @@ import { campaignHistory, campaignResults, discoverCampaigns, listCampaignReplie
 const timestamp = (value:string) => new Date(value).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"});
 const unavailable = "Unavailable until the campaign results API is supported.";
 const field = "min-w-0 rounded border bg-background p-2 text-sm";
+
+// The server has variableDefaults, but no database field discovery contract yet.
+// Keep catalog availability distinct from an empty successful catalog.
+type CampaignVariableField = { key: string; label: string };
+type VariableCatalog = { available: false } | { available: true; fields: readonly CampaignVariableField[] };
+type CampaignTemplateDraft = { text: string; variableDefaults: Record<string, string> };
+function CampaignVariablePicker({catalog,draft,onChange}:{catalog:VariableCatalog;draft:CampaignTemplateDraft;onChange:(draft:CampaignTemplateDraft)=>void}) {
+  const [choice,setChoice]=useState("new");
+  const [name,setName]=useState("");
+  const [fallback,setFallback]=useState("");
+  const fields=catalog.available?catalog.fields:[];
+  const key=choice==="new"?name.trim():choice.slice(6);
+  const valid=/^[\w.-]+$/.test(key)&&!["__proto__","constructor","prototype"].includes(key);
+  function insert(){
+    if(!valid)return;
+    const token="{{"+key+"}}";
+    onChange({text:draft.text+token,variableDefaults:{...draft.variableDefaults,[key]:fallback}});
+    setName("");setFallback("");
+  }
+  return <section aria-label="Campaign variables" className="max-w-xl space-y-3 rounded-lg border p-4">
+    <h3 className="font-semibold">Insert a variable</h3>
+    {!catalog.available&&<p role="status" className="text-sm text-muted-foreground">Database fields unavailable: the server does not expose a variable-field catalog yet.</p>}
+    <label className="grid gap-1 text-sm">Variable source<select className={field} value={choice} onChange={e=>{setChoice(e.target.value);setFallback("");}}>
+      <optgroup label="Database fields">{fields.map(item=><option key={item.key} value={"field:"+item.key}>{item.label}</option>)}{!fields.length&&<option disabled>No fields available</option>}</optgroup>
+      <option value="new">New variable</option>
+    </select></label>
+    {choice==="new"&&<label className="grid gap-1 text-sm">Variable name<input dir="ltr" className={field} value={name} onChange={e=>setName(e.target.value)} placeholder="first_name"/></label>}
+    <label className="grid gap-1 text-sm">Default value<input className={field} dir="auto" value={fallback} onChange={e=>setFallback(e.target.value)}/></label>
+    <p className="text-xs text-muted-foreground">Used when the recipient has no value for this variable.</p>
+    <Button type="button" disabled={!valid} onClick={insert}>Insert variable</Button>
+    {Object.entries(draft.variableDefaults).length>0&&<dl className="space-y-1 text-sm">{Object.entries(draft.variableDefaults).map(([k,v])=><div key={k} className="flex flex-wrap gap-2"><dt><bdi dir="ltr">{k}</bdi></dt><dd dir="auto">{v||"(empty)"}</dd></div>)}</dl>}
+  </section>;
+}
+
 export default function Campaigns() {
   const {i18n}=useTranslation();
   const rtl = i18n.dir(i18n.language) === "rtl";
@@ -23,7 +57,8 @@ export default function Campaigns() {
   const [drafts,setDrafts]=useState<Record<string,string>>({});
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
-  const [view,setView]=useState<"replies"|"statistics">("replies");
+  const [view,setView]=useState<"replies"|"statistics"|"create">("replies");
+  const [creationDraft,setCreationDraft]=useState<CampaignTemplateDraft>({text:"",variableDefaults:{}});
   const [chosenStatsId,setStatsId]=useState("");
   const statsId=ids.includes(chosenStatsId)?chosenStatsId:ids[0]??"";
   const [older,setOlder]=useState<Record<string,CampaignMessage[]>>({});
@@ -71,9 +106,9 @@ export default function Campaigns() {
       <label className="grid gap-1 text-sm">Campaign IDs<input className={field} value={input} onChange={e=>setInput(e.target.value)} placeholder="ID, ID…" /></label><Button type="submit">Load campaigns</Button>
       <p className="text-xs text-muted-foreground">Campaign discovery unavailable. Enter known campaign IDs.</p>
     </form>:catalog.data?.length===0?<p>No campaigns available.</p>:null}
-    <nav className="flex flex-wrap gap-2" aria-label="Campaign views"><Button variant={view==="replies"?"default":"outline"} onClick={()=>setView("replies")}>{tr("Replies","תשובות")}</Button><Button variant={view==="statistics"?"default":"outline"} onClick={()=>setView("statistics")}>{tr("Statistics","סטטיסטיקה")}</Button></nav>
+    <nav className="flex flex-wrap gap-2" aria-label="Campaign views"><Button variant={view==="replies"?"default":"outline"} onClick={()=>setView("replies")}>{tr("Replies","תשובות")}</Button><Button variant={view==="statistics"?"default":"outline"} onClick={()=>setView("statistics")}>{tr("Statistics","סטטיסטיקה")}</Button><Button variant={view==="create"?"default":"outline"} onClick={()=>setView("create")}>{tr("Create campaign","יצירת קמפיין")}</Button></nav>
     {error&&<p role="alert">{error}</p>}
-    {view==="replies"?<div className="grid gap-4 md:grid-cols-[minmax(240px,320px)_minmax(0,1fr)]">
+    {view==="create"?<section className="max-w-2xl space-y-4" aria-label="Campaign creation draft"><h2 className="font-semibold">Campaign template draft</h2><p className="text-sm text-muted-foreground">Draft only. Campaign submission is not connected in this slice.</p><label className="grid gap-1 text-sm">Message template<textarea className={field} dir="auto" rows={4} value={creationDraft.text} onChange={e=>setCreationDraft(d=>({...d,text:e.target.value}))}/></label><CampaignVariablePicker catalog={{available:false}} draft={creationDraft} onChange={setCreationDraft}/></section>:view==="replies"?<div className="grid gap-4 md:grid-cols-[minmax(240px,320px)_minmax(0,1fr)]">
       <aside className={selected?"hidden md:block":"block"} aria-label="Campaign conversations">
         <div className="grid min-w-0 grid-cols-1 gap-2">
           <label className="grid min-w-0 gap-1 text-sm">{tr("Sending number","מספר שולח")}<select aria-label="Sending number" className={field+" w-full"} value={sender} onChange={e=>{setSender(e.target.value);setSelected("");}}><option value="">{tr("All numbers","כל המספרים")}</option>{[...new Set(rows.map(r=>r.instanceId))].map(id=><option key={id} value={id}>{instances.data?.find(i=>i.id===id)?.name??id}</option>)}</select></label>
