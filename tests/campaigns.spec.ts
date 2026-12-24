@@ -11,9 +11,9 @@ test("manager campaigns route loads authenticated replies and historical context
     await r.fulfill({status:404,json:{message:"Not available"}});
   });
   await page.route("**/chat/findMessages/**",r=>r.fulfill({json:{messages:{records:[{key:{id:"campaign",remoteJid:"972501234567@s.whatsapp.net",fromMe:true},messageTimestamp:1798027200,message:{conversation:"Campaign message"}},{key:{id:"old",remoteJid:"972501234567@s.whatsapp.net",fromMe:false},messageTimestamp:1797940800,message:{conversation:"Earlier message"}}]}}}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo campaign"}]}}));
   await page.goto("/manager/campaigns");
-  await page.getByLabel("Campaign IDs").fill("demo");
-  await page.getByRole("button",{name:"Load campaigns"}).click();
+  await expect(page.getByRole("button",{name:/972501234567/})).toBeVisible();
   await page.getByRole("button",{name:/972501234567/}).click();
   const log=page.getByRole("log");
   await expect(log).toContainText("Earlier message");
@@ -51,14 +51,14 @@ test("configured outcome and results controls render and download in the manager
       }
       return r.fulfill({json:{current,history:current?[current]:[]}});
     }
-    const totals={recipients:1,sent:1,failed:0,replied:1,optedOut:0,successes:current?1:0};
-    if(url.pathname.endsWith("/stats"))return r.fulfill({json:{totals,byStatus:[{status,count:totals.successes,rate:100*totals.successes}],bySender:[{label:"Number A",totals}],byLanguage:[{label:"he",totals}],timeline:[{day:"2026-12-24",sent:1,replied:1,optedOut:0,successes:totals.successes}]}});
-    if(url.pathname.endsWith("/export"))return r.fulfill({contentType:url.searchParams.get("format")==="csv"?"text/csv":"application/json",body:url.searchParams.get("format")==="csv"?"phone,statusId\n"+phone+",custom":JSON.stringify([current])});
+    const totals={recipients:1,sent:1,failed:0,replied:1,optOuts:0,successes:current?1:0,replyRate:1,optOutRate:0,successRate:current?1:0};
+    if(url.pathname.endsWith("/stats"))return r.fulfill({json:{totals,outcomes:[{statusId:status.id,name:status.name,color:status.color,count:totals.successes,rate:totals.successes}],byInstance:[{instanceId:"sender-id",...totals}],byLanguage:[{language:"he",...totals}],timeSeries:[{date:"2026-12-24",sent:1,replied:1,optOuts:0,successes:totals.successes}]}});
+    if(url.pathname.endsWith("/results"))return r.fulfill({contentType:url.searchParams.get("format")==="csv"?"text/csv":"application/json",body:url.searchParams.get("format")==="csv"?"phone,statusId\n"+phone+",custom":JSON.stringify([current])});
     return r.fulfill({status:404});
   });
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo campaign"}]}}));
   await page.goto("/manager/campaigns");
-  await page.getByLabel("Campaign IDs").fill("demo");
-  await page.getByRole("button",{name:"Load campaigns"}).click();
+  await expect(page.getByRole("button",{name:/972501234567/})).toBeVisible();
   await page.getByRole("button",{name:/972501234567/}).click();
   await page.getByLabel("Outcome status").selectOption("custom");
   await page.getByLabel("Outcome note").fill("Confirmed");
@@ -75,4 +75,16 @@ test("configured outcome and results controls render and download in the manager
     expect((await download).suggestedFilename()).toBe("campaign-demo."+format.toLowerCase());
   }
   await page.screenshot({path:"screenshots/manager-export.png",fullPage:true});
+});
+
+
+test("empty campaign catalog shows a genuine empty state",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");});
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
+  await page.goto("/manager/campaigns");
+  await expect(page.getByText("No campaigns available.",{exact:true})).toBeVisible();
+  await expect(page.getByText("No conversations to display.",{exact:true})).toBeVisible();
+  await expect(page.getByRole("textbox",{name:"Write a reply"})).toHaveCount(0);
+  await page.screenshot({path:"screenshots/manager-empty.png",fullPage:true});
 });
