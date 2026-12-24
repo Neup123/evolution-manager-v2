@@ -1,0 +1,105 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Button } from "@evoapi/design-system/button";
+import { useFetchInstances } from "@/lib/queries/instance/fetchInstances";
+import { campaignHistory, campaignResults, listCampaignReplies, mergeHistory, sendCampaignReply, threadKey, type CampaignThread, type CampaignMessage } from "@/lib/queries/campaigns";
+
+const timestamp = (value:string) => new Date(value).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"});
+const unavailable = "Unavailable until the campaign results API is supported.";
+const field = "min-w-0 rounded border bg-background p-2 text-sm";
+export default function Campaigns() {
+  const [input,setInput]=useState("");
+  const [ids,setIds]=useState<string[]>([]);
+  const [selected,setSelected]=useState("");
+  const [sender,setSender]=useState("");
+  const [language,setLanguage]=useState("");
+  const [waiting,setWaiting]=useState(false);
+  const [drafts,setDrafts]=useState<Record<string,string>>({});
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [view,setView]=useState<"replies"|"statistics">("replies");
+  const [statsId,setStatsId]=useState("");
+  const [older,setOlder]=useState<Record<string,CampaignMessage[]>>({});
+  const [pages,setPages]=useState<Record<string,number>>({});
+  const [finished,setFinished]=useState<Record<string,boolean>>({});
+  const instances=useFetchInstances();
+  const replies=useQuery({queryKey:["campaign-replies",ids],enabled:ids.length>0,retry:false,queryFn:async()=> (await Promise.all(ids.map(listCampaignReplies))).flat()});
+  const rows=replies.data??[];
+  const active=rows.find(r=>threadKey(r)===selected);
+  const instanceName=instances.data?.find(i=>i.id===active?.instanceId)?.name;
+  const history=useQuery({queryKey:["campaign-history",selected,instanceName],enabled:!!active&&!!instanceName,retry:false,queryFn:()=>campaignHistory(instanceName!,active!.phone,1)});
+  const statuses=useQuery({queryKey:["campaign-statuses",active?.campaignId],enabled:!!active,retry:false,queryFn:()=>campaignResults.statuses(active!.campaignId)});
+  const outcomes=useQuery({queryKey:["campaign-outcomes",active?.campaignId],enabled:!!active,retry:false,queryFn:()=>campaignResults.rows(active!.campaignId)});
+  const stats=useQuery({queryKey:["campaign-stats",statsId],enabled:view==="statistics"&&!!statsId,retry:false,queryFn:()=>campaignResults.stats(statsId)});
+  const current=outcomes.data?.find(r=>r.phone===active?.phone);
+  const [edits,setEdits]=useState<Record<string,{statusId:string;note:string}>>({});
+  const edit=edits[selected]??{statusId:current?.outcomeStatusId??"",note:current?.note??""};
+  const visible=rows.filter(r=>(!sender||r.instanceId===sender)&&(!language||r.language===language)&&(!waiting||r.replies.at(-1)?.direction==="inbound"));
+  const label=(r:CampaignThread)=>instances.data?.find(i=>i.id===r.instanceId)?.name??r.instanceId;
+  const messages=mergeHistory([...(older[selected]??[]),...(history.data?.messages??[])],active?.replies??[]);
+  async function send(){
+    if(!active||busy||!(drafts[selected]??"").trim())return;
+    const key=selected;setBusy(true);setError("");
+    try{await sendCampaignReply(active,drafts[key]);setDrafts(d=>({...d,[key]:""}));await replies.refetch();await history.refetch();}
+    catch{setError("Could not send reply. Check the conversation before retrying.");}finally{setBusy(false);}
+  }
+  async function loadOlder(){
+    if(!active||!instanceName||busy)return;
+    const key=selected,page=(pages[key]??1)+1;setBusy(true);setError("");
+    try{const result=await campaignHistory(instanceName,active.phone,page);setOlder(o=>({...o,[key]:[...(o[key]??[]),...result.messages]}));setPages(p=>({...p,[key]:page}));setFinished(f=>({...f,[key]:!result.more}));}
+    catch{setError("Could not load older messages.");}finally{setBusy(false);}
+  }
+  async function mark(){
+    if(!active||!edit.statusId||busy)return;
+    setBusy(true);setError("");
+    try{await campaignResults.mark(active.campaignId,active.phone,edit.statusId,edit.note);await outcomes.refetch();await stats.refetch();}catch{setError("Could not save outcome.");}finally{setBusy(false);}
+  }
+  async function download(format:"csv"|"json"){
+    setError("");try{await campaignResults.download(statsId,format);}catch{setError("Export unavailable. Try again when the results API is supported.");}
+  }
+  return <section className="mx-auto max-w-6xl space-y-4">
+    <h1 className="text-xl font-semibold">Campaigns</h1>
+    <form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();const next=[...new Set(input.split(",").map(s=>s.trim()).filter(Boolean))];setIds(next);setStatsId(next[0]??"");setSelected("");}}>
+      <label className="grid gap-1 text-sm">Campaign IDs<input className={field} value={input} onChange={e=>setInput(e.target.value)} placeholder="ID, ID…" /></label><Button type="submit">Load campaigns</Button>
+      <p className="text-xs text-muted-foreground">Campaign discovery is not available yet. Enter known campaign IDs.</p>
+    </form>
+    <nav className="flex gap-2" aria-label="Campaign views"><Button variant={view==="replies"?"default":"outline"} onClick={()=>setView("replies")}>Replies</Button><Button variant={view==="statistics"?"default":"outline"} onClick={()=>setView("statistics")}>Statistics</Button></nav>
+    {error&&<p role="alert">{error}</p>}
+    {view==="replies"?<div className="grid gap-4 md:grid-cols-[minmax(240px,320px)_minmax(0,1fr)]">
+      <aside className={selected?"hidden md:block":"block"} aria-label="Campaign conversations">
+        <div className="grid grid-cols-2 gap-2">
+          <select aria-label="Sending number" className={field} value={sender} onChange={e=>{setSender(e.target.value);setSelected("");}}><option value="">All numbers</option>{[...new Set(rows.map(r=>r.instanceId))].map(id=><option key={id} value={id}>{instances.data?.find(i=>i.id===id)?.name??id}</option>)}</select>
+          <select aria-label="Language" className={field} value={language} onChange={e=>{setLanguage(e.target.value);setSelected("");}}><option value="">All languages</option>{[...new Set(rows.map(r=>r.language))].map(l=><option key={l}>{l}</option>)}</select>
+          <label className="col-span-2 text-sm"><input type="checkbox" checked={waiting} onChange={e=>{setWaiting(e.target.checked);setSelected("");}}/> Waiting for reply</label>
+        </div>
+        <p className="my-2 text-xs text-muted-foreground">Unread counts are not provided by the API.</p>
+        {replies.isFetching?<p role="status">Loading conversations…</p>:replies.isError?<><p role="alert">Could not load conversations.</p><Button onClick={()=>void replies.refetch()}>Retry</Button></>:!visible.length?<p>No campaign conversations.</p>:visible.map(r=><button key={threadKey(r)} className="block w-full rounded border p-3 text-start" aria-pressed={selected===threadKey(r)} onClick={()=>setSelected(threadKey(r))}><bdi dir="ltr">{r.phone}</bdi><p className="text-xs">{label(r)} · {r.language} · {r.campaignId}</p><p dir="auto">{r.replies.at(-1)?.text}</p>{r.optedOut&&<p>Opted out</p>}</button>)}
+      </aside>
+      <article className={active?"min-w-0 space-y-3 rounded border p-3":"hidden rounded border p-3 md:block"} aria-label="Selected conversation" onKeyDown={e=>{if(e.key==="Escape"&&!e.nativeEvent.isComposing)setSelected("");}}>
+        {!active?<p>{replies.isFetching?"Loading conversations…":replies.isError?"Conversations unavailable.":!visible.length?"No conversations to display.":"Choose a conversation."}</p>:<>
+          <header className="flex flex-wrap items-center gap-2"><Button variant="outline" onClick={()=>setSelected("")}>Back</Button><bdi dir="ltr" className="font-semibold">{active.phone}</bdi><span>{label(active)}</span>{current&&<span>{statuses.data?.find(s=>s.id===current.outcomeStatusId)?.name??"Outcome unavailable"}</span>}</header>
+          {statuses.isFetching||outcomes.isFetching?<p role="status">Loading outcomes…</p>:statuses.isError||outcomes.isError?<p>{unavailable}</p>:current&&Array.isArray(statuses.data)?<div className="flex flex-wrap gap-2">
+            <select className={field} aria-label="Outcome status" value={edit.statusId} onChange={e=>setEdits(v=>({...v,[selected]:{...edit,statusId:e.target.value}}))}>{statuses.data.map(s=><option key={s.id} value={s.id} style={{color:s.color}}>{s.name}</option>)}</select>
+            <input className={field} aria-label="Outcome note" placeholder="Optional note" value={edit.note} onChange={e=>setEdits(v=>({...v,[selected]:{...edit,note:e.target.value}}))}/><Button disabled={busy||!edit.statusId} onClick={()=>void mark()}>Save outcome</Button>
+            <small>{current.markedBy} {current.markedAt&&<bdi dir="ltr">{timestamp(current.markedAt)}</bdi>}</small>
+          </div>:<p>{unavailable}</p>}
+          {!instanceName?<p>History unavailable: sending instance not resolved.</p>:history.isFetching?<p role="status">Loading history…</p>:history.isError?<><p role="alert">Could not load history.</p><Button onClick={()=>void history.refetch()}>Retry history</Button></>:null}
+          {(history.data?.more&&!finished[selected])&&<Button variant="outline" disabled={busy} onClick={()=>void loadOlder()}>Load older messages</Button>}
+          {!active.campaignMessageId&&!active.sentAt&&<p className="text-xs text-muted-foreground">Campaign start reference unavailable; history is shown without an inferred marker.</p>}
+          <div role="log" className="max-h-[50vh] space-y-2 overflow-auto rounded bg-muted/30 p-3">{messages.map((m,i)=>{
+            const marker=active.campaignMessageId?m.id===active.campaignMessageId:!!active.sentAt&&m.createdAt>=active.sentAt&&(i===0||messages[i-1].createdAt<active.sentAt);
+            return <div key={m.id}>{marker&&<p className="my-2 border-y py-1 text-center text-xs">Campaign started · {active.campaignId}</p>}<div className={"max-w-[85%] rounded border bg-card p-2 "+(m.direction==="outbound"?"ms-auto":"me-auto")}><p dir="auto" className="whitespace-pre-wrap break-words">{m.text}</p><small><bdi dir="ltr">{timestamp(m.createdAt)}</bdi></small></div></div>;
+          })}</div>
+          {active.optedOut?<p>Opted out · Replies disabled</p>:<div className="flex gap-2"><textarea aria-label="Write a reply" dir="auto" className={field+" flex-1"} value={drafts[selected]??""} disabled={busy} onChange={e=>setDrafts(d=>({...d,[selected]:e.target.value}))} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void send();}}}/><Button disabled={busy||!(drafts[selected]??"").trim()} onClick={()=>void send()}>Send from {label(active)}</Button></div>}
+        </>}
+      </article>
+    </div>:<section className="space-y-3" aria-label="Campaign statistics">
+      <select className={field} aria-label="Statistics campaign" value={statsId} onChange={e=>setStatsId(e.target.value)}>{ids.map(id=><option key={id}>{id}</option>)}</select>
+      {stats.isFetching?<p role="status">Loading statistics…</p>:stats.isError?<><p role="alert">{unavailable}</p><Button onClick={()=>void stats.refetch()}>Retry statistics</Button></>:stats.data?.totals?<><div className="flex flex-wrap gap-2">{Object.entries(stats.data.totals).map(([name,value])=><div key={name} className="rounded border p-3"><p>{name}</p><strong>{value}</strong>{["replied","optedOut","successes"].includes(name)&&<p>{stats.data!.totals.recipients?(100*value/stats.data!.totals.recipients).toFixed(1):"0.0"}%</p>}</div>)}</div>
+      <h2>Outcomes by status</h2>{stats.data.byStatus?.map(s=><p key={s.status.id} style={{borderInlineStart:"4px solid "+s.status.color,paddingInlineStart:8}}>{s.status.name}: {s.count} · {s.rate}%</p>)}
+      {(["bySender","byLanguage"] as const).map(key=><section key={key}><h2>{key==="bySender"?"By sending number":"By language"}</h2>{stats.data?.[key]?.map(g=><p key={g.label}>{g.label}: {Object.entries(g.totals).map(([k,v])=>k+" "+v).join(" · ")}</p>)}</section>)}
+      <h2>Activity over time</h2>{stats.data.timeline?.map(day=><div key={day.day}><bdi>{day.day}</bdi>{(["sent","replied","optedOut","successes"] as const).map(k=><div key={k}>{k} <progress aria-label={k+" "+day.day} max={Math.max(1,...stats.data!.timeline.map(d=>d[k]))} value={day[k]}/> {day[k]}</div>)}</div>)}
+      <div className="flex gap-2"><Button onClick={()=>void download("csv")}>Export CSV</Button><Button onClick={()=>void download("json")}>Export JSON</Button></div></>:<p>{statsId?unavailable:"No campaign selected."}</p>}
+    </section>}
+  </section>;
+}
