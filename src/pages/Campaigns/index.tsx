@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { StatisticsTotals } from "./StatisticsTotals";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@evoapi/design-system/button";
@@ -138,7 +139,7 @@ export default function Campaigns() {
       </article>
     </div>:<section className="space-y-3" aria-label="Campaign statistics">
       <select className={field} aria-label="Statistics campaign" value={statsId} onChange={e=>setStatsId(e.target.value)}>{ids.map(id=><option key={id} value={id}>{catalog.data?.find(c=>c.id===id)?.name??id}</option>)}</select>
-      {stats.isFetching?<p role="status">Loading statistics…</p>:stats.isError?<><p role="alert">{unavailable}</p><Button onClick={()=>stats.refetch()}>Retry statistics</Button></>:stats.data?.totals?<><div className="flex flex-wrap gap-2">{Object.entries(stats.data.totals).map(([name,value])=><div key={name} className="rounded border p-3"><p>{name}</p><strong>{value}</strong>{["replied","optedOut","successes"].includes(name)&&<p>{stats.data!.totals.recipients?(100*value/stats.data!.totals.recipients).toFixed(1):"0.0"}%</p>}</div>)}</div>
+      {stats.isFetching?<p role="status">Loading statistics…</p>:stats.isError?<><p role="alert">{unavailable}</p><Button onClick={()=>stats.refetch()}>Retry statistics</Button></>:stats.data?.totals?<><StatisticsTotals totals={stats.data.totals} rtl={rtl}/>
       <h2>Outcomes by status</h2>{stats.data.byStatus?.map(s=><p key={s.status.id} style={{borderInlineStart:"4px solid "+s.status.color,paddingInlineStart:8}}>{s.status.name}: {s.count} · {s.rate}%</p>)}
       {(["bySender","byLanguage"] as const).map(key=><section key={key}><h2>{key==="bySender"?"By sending number":"By language"}</h2>{stats.data?.[key]?.map(g=><p key={g.label}>{key==="bySender"?(instances.data?.find(i=>i.id===g.label)?.name??g.label):g.label}: {Object.entries(g.totals).map(([k,v])=>k+" "+v).join(" · ")}</p>)}</section>)}
       <h2>Activity over time</h2>{stats.data.timeline?.map(day=><div key={day.day}><bdi>{day.day}</bdi>{(["sent","replied","optedOut","successes"] as const).map(k=><div key={k}>{k} <progress aria-label={k+" "+day.day} max={Math.max(1,...stats.data!.timeline.map(d=>d[k]))} value={day[k]}/> {day[k]}</div>)}</div>)}
