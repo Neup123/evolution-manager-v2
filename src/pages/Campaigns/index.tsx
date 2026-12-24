@@ -93,10 +93,11 @@ export default function Campaigns() {
     try{const result=await campaignHistory(instanceName,active.phone,page);setOlder(o=>({...o,[key]:[...(o[key]??[]),...result.messages]}));setPages(p=>({...p,[key]:page}));setFinished(f=>({...f,[key]:!result.more}));}
     catch{setError("Could not load older messages.");}finally{setBusy(false);}
   }
+  const canMark=!!active&&!!statuses.data?.some(s=>s.id===edit.statusId)&&!!actor.trim()&&!busy&&(edit.statusId!==current?.statusId||edit.note!==(current?.note??""));
   async function mark(){
-    if(!active||!edit.statusId||!actor.trim()||busy)return;
+    if(!active||!canMark)return;
     setBusy(true);setError("");
-    try{await campaignResults.mark(active.campaignId,active.phone,edit.statusId,edit.note,actor.trim());await outcomes.refetch();await stats.refetch();}catch{setError("Could not save outcome.");}finally{setBusy(false);}
+    try{await campaignResults.mark(active.campaignId,active.phone,edit.statusId,edit.note,actor.trim());await outcomes.refetch();if(statsId===active.campaignId)await stats.refetch();}catch{setError("Could not save outcome.");}finally{setBusy(false);}
   }
   async function download(format:"csv"|"json"){
     setError("");try{await campaignResults.download(statsId,format);}catch{setError("Export unavailable. Try again when the results API is supported.");}
@@ -124,7 +125,7 @@ export default function Campaigns() {
           <header className="flex flex-wrap items-center gap-2"><Button variant="outline" onClick={()=>setSelected("")}>Back</Button><bdi dir="ltr" className="font-semibold">{active.phone}</bdi><span>{label(active)}</span>{current&&<span style={{borderInlineStart:"4px solid "+(statuses.data?.find(s=>s.id===current.statusId)?.color??"currentColor"),paddingInlineStart:6}}>{statuses.data?.find(s=>s.id===current.statusId)?.name??"Outcome unavailable"}</span>}</header>
           {statuses.isFetching||outcomes.isFetching?<p role="status">Loading outcomes…</p>:statuses.isError||outcomes.isError?<p>{unavailable}</p>:outcomes.data&&Array.isArray(statuses.data)?<div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
             <label className="grid min-w-0 gap-1 text-sm">{tr("Outcome status","סטטוס טיפול")}<select className={field+" w-full"} aria-label="Outcome status" value={edit.statusId} onChange={e=>setEdits(v=>({...v,[selected]:{...edit,statusId:e.target.value}}))}><option value="">{tr("Select status","בחירת סטטוס")}</option>{statuses.data.map(s=><option key={s.id} value={s.id} style={{color:s.color}}>{s.name}</option>)}</select></label>
-            <input className={field} aria-label="Outcome note" placeholder={tr("Optional note","הערה (לא חובה)")} value={edit.note} onChange={e=>setEdits(v=>({...v,[selected]:{...edit,note:e.target.value}}))}/><div className="flex min-w-0 items-center gap-2 sm:col-span-2"><input className={field+" flex-1"} aria-label="Marked by" placeholder={tr("Your name","שמך")} value={actor} onChange={e=>setActor(e.target.value)}/><Button disabled={busy||!edit.statusId||!actor.trim()} onClick={()=>mark()}>{tr("Save outcome","שמירה")}</Button></div>
+            <input className={field} aria-label="Outcome note" placeholder={tr("Optional note","הערה (לא חובה)")} value={edit.note} onChange={e=>setEdits(v=>({...v,[selected]:{...edit,note:e.target.value}}))}/><div className="flex min-w-0 items-center gap-2 sm:col-span-2"><input className={field+" flex-1"} aria-label="Marked by" placeholder={tr("Your name","שמך")} value={actor} onChange={e=>setActor(e.target.value)}/><Button disabled={!canMark} onClick={()=>mark()}>{tr("Save outcome","שמירה")}</Button></div>
             <small className="sm:col-span-2">{current?.markedBy} {current?.markedAt&&<bdi dir="ltr">{timestamp(current.markedAt)}</bdi>}</small>
           </div>:<p>{unavailable}</p>}
           {!instanceName?<p>History unavailable: sending instance not resolved.</p>:history.isFetching?<p role="status">Loading history…</p>:history.isError?<><p role="alert">Could not load history.</p><Button onClick={()=>history.refetch()}>Retry history</Button></>:null}

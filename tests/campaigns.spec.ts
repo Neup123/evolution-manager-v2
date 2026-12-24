@@ -71,6 +71,11 @@ test("configured outcome and results controls render and download in the manager
   await page.getByRole("button",{name:"Save outcome"}).click();
   await expect(page.getByText("Test operator",{exact:false}).last()).toBeVisible();
   await expect(page.getByText("24 Dec 2026, 10:00",{exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Save outcome"})).toBeDisabled();
+  await page.getByLabel("Outcome note").fill("Updated note");
+  await expect(page.getByRole("button",{name:"Save outcome"})).toBeEnabled();
+  await page.getByLabel("Outcome note").fill("Confirmed");
+  await expect(page.getByRole("button",{name:"Save outcome"})).toBeDisabled();
   await expect(page.getByText("2026-12-24T10:00:00Z",{exact:true})).toHaveCount(0);
   await page.setViewportSize({width:390,height:844});
   const save=await page.getByRole("button",{name:"Save outcome"}).boundingBox();
