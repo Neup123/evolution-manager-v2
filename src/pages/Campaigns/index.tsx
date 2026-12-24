@@ -10,8 +10,7 @@ const unavailable = "Unavailable until the campaign results API is supported.";
 const field = "min-w-0 rounded border bg-background p-2 text-sm";
 export default function Campaigns() {
   const {i18n}=useTranslation();
-  const [rtlOverride,setRtlOverride]=useState<boolean|null>(null);
-  const rtl = rtlOverride ?? (i18n.language.startsWith("he") || document.documentElement.dir === "rtl");
+  const rtl = i18n.dir(i18n.language) === "rtl";
   const tr = (en:string,he:string) => rtl?he:en;
   const [input,setInput]=useState("");
   const [manualIds,setIds]=useState<string[]>([]);
@@ -67,7 +66,7 @@ export default function Campaigns() {
     setError("");try{await campaignResults.download(statsId,format);}catch{setError("Export unavailable. Try again when the results API is supported.");}
   }
   return <section dir={rtl?"rtl":"ltr"} className="mx-auto max-w-6xl space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="text-xl font-semibold">{tr("Campaigns","קמפיינים")}</h1><Button variant="outline" onClick={()=>setRtlOverride(!rtl)}>{rtl?"English":"עברית"}</Button></div>
+    <h1 className="text-xl font-semibold">{tr("Campaigns","קמפיינים")}</h1>
     {catalog.isFetching?<p role="status">Loading campaigns…</p>:catalog.isError?<form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();const next=[...new Set(input.split(",").map(s=>s.trim()).filter(Boolean))];setIds(next);setStatsId(next[0]??"");setSelected("");}}>
       <label className="grid gap-1 text-sm">Campaign IDs<input className={field} value={input} onChange={e=>setInput(e.target.value)} placeholder="ID, ID…" /></label><Button type="submit">Load campaigns</Button>
       <p className="text-xs text-muted-foreground">Campaign discovery unavailable. Enter known campaign IDs.</p>
