@@ -29,3 +29,50 @@ test("manager campaigns route loads authenticated replies and historical context
   await expect(page.getByRole("alert")).toContainText("Unavailable");
   await page.screenshot({path:"screenshots/manager-statistics-unavailable.png",fullPage:true});
 });
+
+
+// Provisional results contract fixture: this is browser UI evidence, not a live API contract test.
+test("configured outcome and results controls render and download in the manager",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");});
+  const phone="+972501234567";
+  const status={id:"custom",name:"Confirmed appointment",color:"#16804b",countsAsSuccess:true};
+  let current:null|{phone:string;statusId:string;note:string;markedBy:string;markedAt:string}=null;
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"sender-id",name:"Number A"}]}));
+  await page.route("**/chat/findMessages/**",r=>r.fulfill({json:{messages:{records:[]}}}));
+  await page.route("**/campaigns/demo/**",async r=>{
+    const url=new URL(r.request().url());
+    if(url.pathname.endsWith("/replies"))return r.fulfill({json:{conversations:[{campaignId:"demo",phone,instanceId:"sender-id",language:"he",optedOut:false,replies:[{id:"reply",direction:"inbound",text:"שלום",createdAt:"2026-12-23T12:05:00Z"}]}]}});
+    if(url.pathname.endsWith("/outcome-statuses"))return r.fulfill({json:[{id:"pending",name:"Pending",color:"#64748b",countsAsSuccess:false},status]});
+    if(url.pathname.endsWith("/outcome")){
+      if(r.request().method()==="POST"){
+        expect(r.request().postDataJSON()).toEqual({statusId:"custom",note:"Confirmed",markedBy:"Test operator"});
+        current={phone,statusId:"custom",note:"Confirmed",markedBy:"Test operator",markedAt:"2026-12-24T10:00:00Z"};
+        return r.fulfill({status:201,json:current});
+      }
+      return r.fulfill({json:{current,history:current?[current]:[]}});
+    }
+    const totals={recipients:1,sent:1,failed:0,replied:1,optedOut:0,successes:current?1:0};
+    if(url.pathname.endsWith("/stats"))return r.fulfill({json:{totals,byStatus:[{status,count:totals.successes,rate:100*totals.successes}],bySender:[{label:"Number A",totals}],byLanguage:[{label:"he",totals}],timeline:[{day:"2026-12-24",sent:1,replied:1,optedOut:0,successes:totals.successes}]}});
+    if(url.pathname.endsWith("/export"))return r.fulfill({contentType:url.searchParams.get("format")==="csv"?"text/csv":"application/json",body:url.searchParams.get("format")==="csv"?"phone,statusId\n"+phone+",custom":JSON.stringify([current])});
+    return r.fulfill({status:404});
+  });
+  await page.goto("/manager/campaigns");
+  await page.getByLabel("Campaign IDs").fill("demo");
+  await page.getByRole("button",{name:"Load campaigns"}).click();
+  await page.getByRole("button",{name:/972501234567/}).click();
+  await page.getByLabel("Outcome status").selectOption("custom");
+  await page.getByLabel("Outcome note").fill("Confirmed");
+  await page.getByLabel("Marked by").fill("Test operator");
+  await page.getByRole("button",{name:"Save outcome"}).click();
+  await expect(page.getByText("Test operator",{exact:false}).last()).toBeVisible();
+  await page.screenshot({path:"screenshots/manager-outcome-picker.png",fullPage:true});
+  await page.getByRole("button",{name:"Statistics",exact:true}).click();
+  await expect(page.getByText("Confirmed appointment: 1 · 100%")).toBeVisible();
+  await page.screenshot({path:"screenshots/manager-statistics.png",fullPage:true});
+  for(const format of ["CSV","JSON"]){
+    const download=page.waitForEvent("download");
+    await page.getByRole("button",{name:"Export "+format}).click();
+    expect((await download).suggestedFilename()).toBe("campaign-demo."+format.toLowerCase());
+  }
+  await page.screenshot({path:"screenshots/manager-export.png",fullPage:true});
+});
