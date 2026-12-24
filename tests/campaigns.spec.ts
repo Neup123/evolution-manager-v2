@@ -13,6 +13,7 @@ test("manager campaigns route loads authenticated replies and historical context
   await page.route("**/chat/findMessages/**",r=>r.fulfill({json:{messages:{records:[{key:{id:"campaign",remoteJid:"972501234567@s.whatsapp.net",fromMe:true},messageTimestamp:1798027200,message:{conversation:"Campaign message"}},{key:{id:"old",remoteJid:"972501234567@s.whatsapp.net",fromMe:false},messageTimestamp:1797940800,message:{conversation:"Earlier message"}}]}}}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo campaign"}]}}));
   await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:"עברית",exact:true}).click();
   await expect(page.getByRole("button",{name:/972501234567/})).toBeVisible();
   await page.getByRole("button",{name:/972501234567/}).click();
   const log=page.getByRole("log");
@@ -87,7 +88,7 @@ test("configured outcome and results controls render and download in the manager
   }
   await page.getByRole("button",{name:"Export CSV"}).focus();
   await page.getByRole("button",{name:"Export CSV"}).scrollIntoViewIfNeeded();
-  await page.screenshot({path:"screenshots/manager-export.png",fullPage:false});
+  await page.getByRole("group",{name:"Results exports"}).screenshot({path:"screenshots/manager-export.png"});
 });
 
 
