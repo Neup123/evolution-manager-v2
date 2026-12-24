@@ -8,7 +8,7 @@ import { useTheme } from "@/components/theme-provider";
 import { useInstance } from "@/contexts/InstanceContext";
 
 import { FEATURES, FeatureKey, isFeatureEnabled } from "@/lib/provider/features";
-import { getToken, TOKEN_ID } from "@/lib/queries/token";
+import { getProvider, getToken, TOKEN_ID } from "@/lib/queries/token";
 import { cn } from "@/lib/utils";
 
 const GATED_IDS = new Set<string>(Object.keys(FEATURES));
@@ -101,6 +101,7 @@ function MainSidebar() {
   return (
     <SidebarShell footer={<ExternalLinks />}>
       <NavItem to="/manager" icon={LayoutDashboard} label={t("sidebar.dashboard")} />
+      {getProvider() === "api" && <NavItem to="/manager/campaigns" icon={MessageCircle} label="Campaigns" />}
       {shouldShow("settingsTemplates") && <NavItem to="/manager/settings-templates" icon={SlidersHorizontal} label="Settings templates" />}
     </SidebarShell>
   );
