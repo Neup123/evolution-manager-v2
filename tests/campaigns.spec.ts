@@ -404,6 +404,7 @@ test("campaign draft buttons are optional, author configured and per language",a
   await english.getByRole("button",{name:"Remove button interested"}).click();
   await expect(english.getByText("No buttons: text-only message.")).toBeVisible();
   await draft.getByLabel("Template language").selectOption("he");
+  await expect(hebrew.locator("li")).toHaveCount(1);
   await expect(hebrew.getByText("מעוניין")).toBeVisible();
   expect(writes).toEqual([]);
 });
