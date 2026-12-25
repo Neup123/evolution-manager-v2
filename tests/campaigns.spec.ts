@@ -190,3 +190,38 @@ test("language-specific quick replies preserve drafts and require explicit send"
   await expect(page.getByRole("button",{name:"שלום",exact:true})).toBeVisible();
   expect(sends).toHaveLength(1);
 });
+
+test("reply filters persist per server and recover from invalid storage",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const threads=[{phone:"+12025550101",instanceId:"a",language:"en",optedOut:false},{phone:"+972501234567",instanceId:"b",language:"he",optedOut:false},{phone:"+12025550102",instanceId:"a",language:"en",optedOut:true}].map(row=>({...row,campaignId:"demo",replies:[{id:row.phone,direction:"inbound",text:"Hello",createdAt:"2026-12-23T12:05:00Z"}]}));
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"},{id:"b",name:"Number B"}]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo campaign"}]}}));
+  await page.route("**/campaigns/demo/replies",r=>{expect(r.request().method()).toBe("GET");return r.fulfill({json:{conversations:threads}});});
+  await page.goto("/manager/campaigns");
+  await expect(page.getByRole("button",{name:/12025550101/})).toBeVisible();
+  await page.getByLabel("Sending number",{exact:true}).selectOption("a");
+  await page.getByLabel("Language",{exact:true}).selectOption("en");
+  await page.getByLabel("Waiting for reply").check();
+  await expect(page.getByRole("button",{name:/12025550102/})).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("button",{name:/12025550101/})).toBeVisible();
+  await expect(page.getByLabel("Sending number",{exact:true})).toHaveValue("a");
+  await expect(page.getByLabel("Language",{exact:true})).toHaveValue("en");
+  await expect(page.getByLabel("Waiting for reply")).toBeChecked();
+  await expect(page.getByRole("button",{name:/972501234567/})).toHaveCount(0);
+  await expect(page.getByRole("textbox",{name:"Write a reply"})).toHaveCount(0);
+  await page.getByRole("button",{name:"Clear filters",exact:true}).click();
+  await page.reload();
+  await expect(page.getByRole("button",{name:/972501234567/})).toBeVisible();
+  await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
+  await expect(page.getByLabel("Waiting for reply")).not.toBeChecked();
+  await page.evaluate(()=>localStorage.setItem("campaign.replyFilters.v1:"+location.origin,"{invalid"));
+  await page.reload();
+  await expect(page.getByRole("button",{name:/972501234567/})).toBeVisible();
+  await expect(page.getByLabel("Language",{exact:true})).toHaveValue("");
+  await page.evaluate(()=>localStorage.setItem("campaign.replyFilters.v1:"+location.origin,JSON.stringify({sender:42,language:[],waiting:"true"})));
+  await page.reload();
+  await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
+  await expect(page.getByLabel("Sending number",{exact:true})).toHaveValue("");
+  await expect(page.getByLabel("Waiting for reply")).not.toBeChecked();
+});

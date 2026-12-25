@@ -1,0 +1,14 @@
+export type ReplyFilters={sender:string;language:string;waiting:boolean};
+export const emptyReplyFilters:ReplyFilters={sender:"",language:"",waiting:false};
+const storageKey=()=> "campaign.replyFilters.v1:"+(localStorage.getItem("apiUrl")??"");
+export function readReplyFilters():ReplyFilters{
+  try{
+    const raw:unknown=JSON.parse(localStorage.getItem(storageKey())??"null");
+    if(!raw||typeof raw!=="object"||Array.isArray(raw))return {...emptyReplyFilters};
+    const value=raw as Record<string,unknown>;
+    return {sender:typeof value.sender==="string"?value.sender:"",language:typeof value.language==="string"?value.language:"",waiting:value.waiting===true};
+  }catch{return {...emptyReplyFilters};}
+}
+export function writeReplyFilters(filters:ReplyFilters):boolean{
+  try{localStorage.setItem(storageKey(),JSON.stringify(filters));return true;}catch{return false;}
+}
