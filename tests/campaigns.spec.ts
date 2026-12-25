@@ -131,3 +131,48 @@ test("Hebrew reply board renders a localized empty state without a composer",asy
   await expect(page.getByRole("textbox",{name:"Write a reply"})).toHaveCount(0);
   await page.screenshot({path:"screenshots/manager-rtl-empty.png",fullPage:true});
 });
+
+test("language-specific quick replies preserve drafts and require explicit send",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const threads=[{phone:"+12025550101",instanceId:"a",language:"en",optedOut:false},{phone:"+972501234567",instanceId:"b",language:"he",optedOut:false},{phone:"+12025550102",instanceId:"a",language:"en",optedOut:true}].map(row=>({...row,campaignId:"demo",replies:[]}));
+  const sends:unknown[]=[];
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"},{id:"b",name:"Number B"}]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo campaign"}]}}));
+  await page.route("**/campaigns/demo/**",r=>{
+    if(r.request().url().endsWith("/replies")){
+      if(r.request().method()==="POST"){sends.push(r.request().postDataJSON());return r.fulfill({status:201,json:{}});}
+      return r.fulfill({json:{conversations:threads}});
+    }
+    return r.fulfill({status:404,json:{}});
+  });
+  await page.route("**/chat/findMessages/**",r=>r.fulfill({json:{messages:{records:[]}}}));
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:/12025550101/}).click();
+  await page.getByText("Quick replies (en)",{exact:true}).click();
+  await page.getByLabel("New quick reply").fill("Thank you");
+  await page.getByRole("button",{name:"Add quick reply",exact:true}).click();
+  const draft=page.getByRole("textbox",{name:"Write a reply"});
+  await draft.fill("Existing draft");
+  await page.getByRole("button",{name:"Thank you",exact:true}).click();
+  await expect(draft).toHaveValue("Existing draft\nThank you");
+  expect(sends).toHaveLength(0);
+  await page.screenshot({path:"screenshots/manager-quick-replies.png",fullPage:true});
+  await page.getByRole("button",{name:/972501234567/}).click();
+  await page.getByText("Quick replies (he)",{exact:true}).click();
+  await expect(page.getByRole("button",{name:"Thank you",exact:true})).toHaveCount(0);
+  await expect(draft).toHaveValue("");
+  await page.getByLabel("New quick reply").fill("שלום");
+  await page.getByRole("button",{name:"Add quick reply",exact:true}).click();
+  await page.getByRole("button",{name:"שלום",exact:true}).click();
+  await expect(draft).toHaveValue("שלום");
+  expect(sends).toHaveLength(0);
+  await page.getByRole("button",{name:"Send from Number B"}).click();
+  await expect.poll(()=>sends).toEqual([{phone:"+972501234567",instanceId:"b",text:"שלום"}]);
+  await page.getByRole("button",{name:/12025550101/}).click();
+  await expect(draft).toHaveValue("Existing draft\nThank you");
+  await page.getByRole("button",{name:/12025550102/}).click();
+  await expect(draft).toHaveCount(0);
+  await expect(page.getByText("Quick replies (en)",{exact:true})).toHaveCount(0);
+  await expect(page.getByText("Opted out · Replies disabled")).toBeVisible();
+  expect(sends).toHaveLength(1);
+});
