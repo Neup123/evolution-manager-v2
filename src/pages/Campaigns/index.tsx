@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@evoapi/design-system/button";
 import { useFetchInstances } from "@/lib/queries/instance/fetchInstances";
-import { campaignHistory, campaignResults, discoverCampaigns, listCampaignReplies, mergeHistory, sendCampaignReply, threadKey, type CampaignThread, type CampaignMessage } from "@/lib/queries/campaigns";
+import { campaignHistory, campaignResults, campaignUnreadCounts, discoverCampaigns, listCampaignReplies, mergeHistory, sendCampaignReply, threadKey, type CampaignThread, type CampaignMessage } from "@/lib/queries/campaigns";
 
 const timestamp = (value:string) => new Date(value).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"});
 const unavailable = "Unavailable until the campaign results API is supported.";
@@ -57,7 +57,7 @@ export default function Campaigns() {
   const ids=catalog.data?.map(c=>c.id)??manualIds;
   const [selected,setSelected]=useState("");
   const [filters,setFilters]=useState<ReplyFilters>(readReplyFilters);
-  const {campaign,sender,language,waiting}=filters;
+  const {campaign,sender,language,waiting,unread}=filters;
   function updateFilters(next:ReplyFilters){
     setFilters(next);
     setSelected("");
@@ -102,6 +102,9 @@ export default function Campaigns() {
   const instances=useFetchInstances();
   const replies=useQuery({queryKey:["campaign-replies",ids],enabled:ids.length>0,retry:false,queryFn:async()=> (await Promise.all(ids.map(listCampaignReplies))).flat()});
   const rows=replies.data??[];
+  const unreadInstances=(instances.data??[]).filter(i=>rows.some(r=>r.instanceId===i.id)).map(i=>({id:i.id,name:i.name})).sort((a,b)=>a.id.localeCompare(b.id));
+  const unreadQuery=useQuery({queryKey:["campaign-unread",unreadInstances],enabled:unread&&unreadInstances.length>0,retry:false,queryFn:()=>campaignUnreadCounts(unreadInstances)});
+  const unreadCount=(row:CampaignThread)=>/^\+[1-9]\d+$/.test(row.phone)?unreadQuery.data?.[row.instanceId]?.[row.phone.slice(1)+"@s.whatsapp.net"]:undefined;
   const active=rows.find(r=>threadKey(r)===selected);
   const instanceName=instances.data?.find(i=>i.id===active?.instanceId)?.name;
   const history=useQuery({queryKey:["campaign-history",selected,instanceName],enabled:!!active&&!!instanceName,retry:false,queryFn:()=>campaignHistory(instanceName!,active!.phone,1)});
@@ -112,7 +115,7 @@ export default function Campaigns() {
   const [actor,setActor]=useState("");
   const [edits,setEdits]=useState<Record<string,{statusId:string;note:string}>>({});
   const edit=edits[selected]??{statusId:current?.statusId??"",note:current?.note??""};
-  const visible=rows.filter(r=>(!campaign||r.campaignId===campaign)&&(!sender||r.instanceId===sender)&&(!language||r.language===language)&&(!waiting||(!r.optedOut&&r.replies.at(-1)?.direction==="inbound")));
+  const visible=rows.filter(r=>(!campaign||r.campaignId===campaign)&&(!sender||r.instanceId===sender)&&(!language||r.language===language)&&(!waiting||(!r.optedOut&&r.replies.at(-1)?.direction==="inbound"))&&(!unread||(unreadCount(r)??0)>0));
   const label=(r:CampaignThread)=>instances.data?.find(i=>i.id===r.instanceId)?.name??r.instanceId;
   const messages=mergeHistory([...(older[selected]??[]),...(history.data?.messages??[])],active?.replies??[]);
   async function send(){
@@ -150,10 +153,15 @@ export default function Campaigns() {
           <label className="grid min-w-0 gap-1 text-sm">{tr("Campaign","קמפיין")}<select aria-label="Campaign" className={field+" w-full"} value={campaign} onChange={e=>updateFilters({...filters,campaign:e.target.value})}><option value="">{tr("All campaigns","כל הקמפיינים")}</option>{campaign&&!ids.includes(campaign)&&<option value={campaign}>{campaign} (unavailable)</option>}{ids.map(id=><option key={id} value={id}>{catalog.data?.find(c=>c.id===id)?.name??id}</option>)}</select></label>
           <label className="grid min-w-0 gap-1 text-sm">{tr("Sending number","מספר שולח")}<select aria-label="Sending number" className={field+" w-full"} value={sender} onChange={e=>updateFilters({...filters,sender:e.target.value})}><option value="">{tr("All numbers","כל המספרים")}</option>{sender&&!rows.some(r=>r.instanceId===sender)&&<option value={sender}>{sender} (unavailable)</option>}{[...new Set(rows.map(r=>r.instanceId))].map(id=><option key={id} value={id}>{instances.data?.find(i=>i.id===id)?.name??id}</option>)}</select></label>
           <label className="grid min-w-0 gap-1 text-sm">{tr("Language","שפה")}<select aria-label="Language" className={field+" w-full"} value={language} onChange={e=>updateFilters({...filters,language:e.target.value})}><option value="">{tr("All languages","כל השפות")}</option>{language&&!rows.some(r=>r.language===language)&&<option value={language}>{language} (unavailable)</option>}{[...new Set(rows.map(r=>r.language))].map(l=><option key={l}>{l}</option>)}</select></label>
+          <label className="text-sm"><input type="checkbox" checked={unread} onChange={e=>updateFilters({...filters,unread:e.target.checked})}/> {tr("Unread","לא נקראו")}</label>
           <label className="text-sm"><input type="checkbox" checked={waiting} onChange={e=>updateFilters({...filters,waiting:e.target.checked})}/> {tr("Waiting for reply","ממתין לתשובה")}</label>
         </div>
-        {(campaign||sender||language||waiting)&&visible.length>0&&<Button variant="outline" onClick={()=>updateFilters({...emptyReplyFilters})}>{tr("Clear filters","ניקוי סינון")}</Button>}
-        <p className="my-2 text-xs text-muted-foreground">{tr("Unread counts are not provided by the API.","נתוני הודעות שלא נקראו אינם זמינים.")}</p>
+        {(campaign||sender||language||waiting||unread)&&visible.length>0&&<Button variant="outline" onClick={()=>updateFilters({...emptyReplyFilters})}>{tr("Clear filters","ניקוי סינון")}</Button>}
+        {unread&&<div className="my-2 space-y-1 text-xs text-muted-foreground">
+          <p>{tr("Unread counts are for the whole chat. Opening a conversation here does not mark it read.","מספר ההודעות שלא נקראו מתייחס לכל השיחה. פתיחת השיחה כאן אינה מסמנת אותה כנקראה.")}</p>
+          {unreadQuery.isFetching?<p role="status">{tr("Loading unread counts…","טוען נתוני הודעות שלא נקראו…")}</p>:rows.some(r=>unreadCount(r)===undefined)?<p role="status">{tr("Unread status is unavailable for some conversations; they are excluded from this filter.","נתוני הודעות שלא נקראו אינם זמינים בחלק מהשיחות; הן אינן מוצגות בסינון זה.")}</p>:null}
+          <Button type="button" variant="outline" disabled={unreadQuery.isFetching||unreadInstances.length===0} onClick={()=>unreadQuery.refetch()}>{tr("Refresh unread counts","רענון נתוני הודעות שלא נקראו")}</Button>
+        </div>}
         {replies.isFetching?<p role="status">Loading conversations…</p>:replies.isError?<><p role="alert">Could not load conversations.</p><Button onClick={()=>replies.refetch()}>Retry</Button></>:!visible.length?<div className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground" role="status">{rows.length?tr("No conversations match your filters.","אין שיחות התואמות לסינון.") :tr("No campaign conversations.","אין שיחות בקמפיינים.")}{rows.length>0&&<div className="mt-2"><Button variant="outline" onClick={()=>updateFilters({...emptyReplyFilters})}>{tr("Clear filters","ניקוי סינון")}</Button></div>}</div>:visible.map(r=><button key={threadKey(r)} className="block w-full rounded border p-3 text-start" aria-pressed={selected===threadKey(r)} onClick={()=>setSelected(threadKey(r))}><bdi dir="ltr">{r.phone}</bdi><p className="text-xs">{label(r)} · {r.language} · {r.campaignId}</p><p dir="auto">{r.replies.at(-1)?.text.split(/(\+\d[\d -]{5,}\d)/g).map((part,index)=>part.startsWith("+")?<bdi key={index} dir="ltr">{part}</bdi>:part)}</p>{r.optedOut?<p>{tr("Opted out","הוסר מרשימת התפוצה")}</p>:r.replies.at(-1)?.direction==="inbound"?<p>{tr("Waiting","ממתין")}</p>:null}</button>)}
       </aside>
       <article className={active?"min-w-0 space-y-3 rounded border p-3":"hidden rounded border p-3 md:block"} aria-label="Selected conversation" onKeyDown={e=>{if(e.key==="Escape"&&!e.nativeEvent.isComposing)setSelected("");}}>

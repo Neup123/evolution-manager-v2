@@ -53,3 +53,20 @@ export const campaignResults = {
     const url=URL.createObjectURL(data);const link=document.createElement("a");link.href=url;link.download="campaign-"+id.replace(/[^a-zA-Z0-9_-]/g,"_")+"."+format;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   },
 };
+
+// The fork's existing findChats response exposes chat-level unreadCount.
+// Missing, malformed, or inaccessible chat data stays unknown rather than becoming zero.
+export async function campaignUnreadCounts(instances:{id:string;name:string}[]):Promise<Record<string,Record<string,number>>> {
+  const results=await Promise.all(instances.map(async instance=>{
+    try {
+      const {data}=await apiGlobal.post("/chat/findChats/"+encodeURIComponent(instance.name),{where:{}});
+      if(!Array.isArray(data))return [instance.id,{}] as const;
+      const counts:Record<string,number>=Object.create(null);
+      for(const row of data){
+        if(typeof row?.remoteJid==="string" && Number.isSafeInteger(row.unreadCount) && row.unreadCount>=0) counts[row.remoteJid]=row.unreadCount;
+      }
+      return [instance.id,counts] as const;
+    } catch { return [instance.id,{}] as const; }
+  }));
+  return Object.fromEntries(results);
+}

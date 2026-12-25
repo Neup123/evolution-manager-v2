@@ -246,3 +246,35 @@ test("campaign filter isolates conversations and persists",async({page})=>{
   await page.getByRole("button",{name:"Clear filters",exact:true}).click();
   await expect(page.getByRole("button",{name:/12025550101/})).toBeVisible();
 });
+
+test("unread filter uses each sending number's chat count and handles unknown data",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const threads=[{phone:"+12025550101",instanceId:"a"},{phone:"+12025550102",instanceId:"a"},{phone:"+12025550101",instanceId:"b"},{phone:"+12025550103",instanceId:"a"}].map(row=>({...row,campaignId:"demo",language:"en",optedOut:false,replies:[]}));
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"},{id:"b",name:"Number B"}]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:threads}}));
+  let calls=0;
+  await page.route("**/chat/findChats/**",r=>{
+    calls++;
+    if(r.request().url().endsWith("Number%20B"))return r.fulfill({status:503,json:{}});
+    return r.fulfill({json:[{remoteJid:"12025550101@s.whatsapp.net",unreadCount:2},{remoteJid:"12025550102@s.whatsapp.net",unreadCount:0},{remoteJid:"12025550103@s.whatsapp.net",unreadCount:null}]});
+  });
+  await page.goto("/manager/campaigns");
+  await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
+  await page.getByLabel("Unread",{exact:true}).check();
+  await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(1);
+  await expect(page.getByRole("button",{name:/12025550101/})).toContainText("Number A");
+  await expect(page.getByRole("button",{name:/12025550102/})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:/12025550103/})).toHaveCount(0);
+  await expect(page.getByText("Unread status is unavailable for some conversations; they are excluded from this filter.")).toBeVisible();
+  await expect(page.getByText("Unread counts are for the whole chat. Opening a conversation here does not mark it read.")).toBeVisible();
+  await page.screenshot({path:"screenshots/manager-unread-filter.png",fullPage:true});
+  const before=calls;
+  await page.getByRole("button",{name:"Refresh unread counts"}).click();
+  await expect.poll(()=>calls).toBeGreaterThan(before);
+  await page.reload();
+  await expect(page.getByLabel("Unread",{exact:true})).toBeChecked();
+  await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(1);
+  await page.getByRole("button",{name:"Clear filters",exact:true}).click();
+  await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(2);
+});
