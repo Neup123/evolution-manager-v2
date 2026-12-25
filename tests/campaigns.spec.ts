@@ -278,3 +278,52 @@ test("unread filter uses each sending number's chat count and handles unknown da
   await page.getByRole("button",{name:"Clear filters",exact:true}).click();
   await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(2);
 });
+
+test("variable picker uses field catalog and saved contact values without sending",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const sends:unknown[]=[];
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/campaigns/variable-fields",r=>r.fulfill({json:{fields:[{name:"contact.pushName",model:"Contact",field:"pushName",type:"String",nullable:true},{name:"chat.name",model:"Chat",field:"name",type:"String",nullable:true}]}}));
+  await page.route("**/campaigns/demo/**",r=>{
+    if(r.request().url().endsWith("/replies")){
+      if(r.request().method()==="POST"){sends.push(r.request().postDataJSON());return r.fulfill({status:201,json:{}});}
+      return r.fulfill({json:{conversations:[{campaignId:"demo",phone:"+12025550101",instanceId:"a",language:"en",optedOut:false,replies:[]}]}});
+    }
+    return r.fulfill({status:404,json:{}});
+  });
+  await page.route("**/chat/findMessages/**",r=>r.fulfill({json:{messages:{records:[]}}}));
+  await page.route("**/chat/findContacts/**",r=>{
+    expect(r.request().postDataJSON()).toEqual({where:{remoteJid:"12025550101@s.whatsapp.net"}});
+    return r.fulfill({json:[{remoteJid:"12025550101@s.whatsapp.net",pushName:"Miriam"}]});
+  });
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:"Create campaign",exact:true}).click();
+  const template=page.getByRole("region",{name:"Campaign creation draft"});
+  await expect(template.getByLabel("Variable source").locator("option[value='field:contact.pushName']")).toHaveCount(1);
+  await template.getByLabel("Variable source").selectOption("field:contact.pushName");
+  await template.getByLabel("Default value").fill("friend");
+  await template.getByRole("button",{name:"Insert variable"}).click();
+  await expect(template.getByLabel("Message template")).toHaveValue("{{contact.pushName}}");
+  await page.getByRole("button",{name:"Replies",exact:true}).click();
+  await page.getByRole("button",{name:/12025550101/}).click();
+  await page.getByText("Insert a variable value",{exact:true}).click();
+  const picker=page.locator("details").filter({hasText:"Insert a variable value"});
+  await picker.getByLabel("Variable",{exact:true}).selectOption("contact.pushName");
+  await expect(picker.getByText("Saved contact value:",{exact:false})).toContainText("Miriam");
+  await picker.getByRole("button",{name:"Insert value"}).click();
+  const reply=page.getByRole("textbox",{name:"Write a reply"});
+  await expect(reply).toHaveValue("Miriam");
+  await picker.getByLabel("Variable",{exact:true}).selectOption("chat.name");
+  await expect(picker.getByText("Value unavailable from the contact lookup; enter a value below.")).toBeVisible();
+  await picker.getByLabel("Value to insert").fill(" City");
+  await picker.getByRole("button",{name:"Insert value"}).click();
+  await picker.getByLabel("Variable",{exact:true}).selectOption("new");
+  await picker.getByLabel("Variable name").fill("custom");
+  await picker.getByLabel("Value to insert").fill(" Hello");
+  await picker.getByRole("button",{name:"Insert value"}).click();
+  await expect(reply).toHaveValue("Miriam City Hello");
+  await expect(picker.getByText(/API-supplied recipient variables are not available/)).toBeVisible();
+  await page.screenshot({path:"screenshots/manager-reply-variables.png",fullPage:true});
+  expect(sends).toEqual([]);
+});

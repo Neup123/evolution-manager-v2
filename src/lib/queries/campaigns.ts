@@ -70,3 +70,22 @@ export async function campaignUnreadCounts(instances:{id:string;name:string}[]):
   }));
   return Object.fromEntries(results);
 }
+
+export type VariableField = { name:string; model:string; field:string };
+const safeVariableName=(name:string)=>/^[\w.-]+$/.test(name)&&!name.split(".").some(part=>["__proto__","prototype","constructor"].includes(part));
+export async function discoverVariableFields():Promise<VariableField[]> {
+  const {data}=await apiGlobal.get("/campaigns/variable-fields");
+  if(!Array.isArray(data?.fields))throw new Error("Invalid variable field catalog");
+  return data.fields.filter((item:unknown):item is VariableField=>{
+    if(!item||typeof item!=="object")return false;
+    const field=item as Record<string,unknown>;
+    return typeof field.name==="string"&&safeVariableName(field.name)&&typeof field.model==="string"&&typeof field.field==="string"&&safeVariableName(field.field);
+  });
+}
+export async function campaignContactFields(instanceName:string,phone:string):Promise<Record<string,unknown>|null> {
+  if(!/^\+[1-9]\d+$/.test(phone))throw new Error("Invalid recipient phone");
+  const jid=phone.slice(1)+"@s.whatsapp.net";
+  const {data}=await apiGlobal.post("/chat/findContacts/"+encodeURIComponent(instanceName),{where:{remoteJid:jid}});
+  if(!Array.isArray(data))throw new Error("Invalid contacts response");
+  return data.find((item:unknown)=>!!item&&typeof item==="object"&&(item as Record<string,unknown>).remoteJid===jid)??null;
+}
