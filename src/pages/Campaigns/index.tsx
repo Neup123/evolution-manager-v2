@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { QuickReplies, type QuickReply } from "./QuickReplies";
 import { PlanningPreview } from "./PlanningPreview";
 import { StatisticsTotals } from "./StatisticsTotals";
 import { useTranslation } from "react-i18next";
@@ -57,6 +58,7 @@ export default function Campaigns() {
   const [language,setLanguage]=useState("");
   const [waiting,setWaiting]=useState(false);
   const [drafts,setDrafts]=useState<Record<string,string>>({});
+  const [quickReplies,setQuickReplies]=useState<QuickReply[]>([]);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [view,setView]=useState<"replies"|"statistics"|"create"|"preview">("replies");
@@ -157,6 +159,7 @@ export default function Campaigns() {
             const marker=active.campaignMessageId?m.id===active.campaignMessageId:!!active.sentAt&&m.createdAt>=active.sentAt&&(i===0||messages[i-1].createdAt<active.sentAt);
             return <div key={m.id}>{marker&&<p className="my-2 border-y py-1 text-center text-xs">{tr("Campaign started","תחילת הקמפיין")} · {active.campaignId}</p>}<div className={"max-w-[85%] rounded border bg-card p-2 "+(m.direction==="outbound"?"ms-auto":"me-auto")}><p dir="auto" className="whitespace-pre-wrap break-words">{m.text.split(/(\+\d[\d -]{5,}\d)/g).map((part,index)=>part.startsWith("+")?<bdi key={index} dir="ltr">{part}</bdi>:part)}</p><small><bdi dir="ltr">{timestamp(m.createdAt)}</bdi></small></div></div>;
           })}</div>
+          {!active.optedOut&&<QuickReplies key={active.language} language={active.language} items={quickReplies} disabled={busy} onAdd={item=>setQuickReplies(old=>old.some(x=>x.language===item.language&&x.text===item.text)?old:[...old,item])} onRemove={item=>setQuickReplies(old=>old.filter(x=>x.language!==item.language||x.text!==item.text))} onInsert={text=>setDrafts(old=>({...old,[selected]:old[selected]?old[selected]+"\n"+text:text}))}/>}
           {active.optedOut?<p>Opted out · Replies disabled</p>:<div className="flex gap-2"><textarea aria-label="Write a reply" dir="auto" className={field+" flex-1"} value={drafts[selected]??""} disabled={busy} onChange={e=>setDrafts(d=>({...d,[selected]:e.target.value}))} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send();}}}/><Button disabled={busy||!(drafts[selected]??"").trim()} onClick={()=>send()}>Send from {label(active)}</Button></div>}
         </>}
       </article>
