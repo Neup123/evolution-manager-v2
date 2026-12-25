@@ -226,3 +226,23 @@ test("reply filters persist per server and recover from invalid storage",async({
   await expect(page.getByLabel("Sending number",{exact:true})).toHaveValue("");
   await expect(page.getByLabel("Waiting for reply")).not.toBeChecked();
 });
+
+
+test("campaign filter isolates conversations and persists",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"one",name:"First campaign"},{id:"two",name:"Second campaign"}]}}));
+  await page.route("**/campaigns/*/replies",r=>{const id=r.request().url().includes("/one/")?"one":"two";return r.fulfill({json:{conversations:[{campaignId:id,phone:id==="one"?"+12025550101":"+12025550102",instanceId:"a",language:"en",optedOut:false,replies:[]}]}});});
+  await page.goto("/manager/campaigns");
+  await expect(page.getByRole("button",{name:/12025550101/})).toBeVisible();
+  await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
+  await page.getByLabel("Campaign",{exact:true}).selectOption("two");
+  await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Campaign",{exact:true})).toHaveValue("two");
+  await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
+  await page.getByRole("button",{name:"Clear filters",exact:true}).click();
+  await expect(page.getByRole("button",{name:/12025550101/})).toBeVisible();
+});
