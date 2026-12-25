@@ -1,0 +1,60 @@
+import { useState } from "react";
+import { Button } from "@evoapi/design-system/button";
+import { apiGlobal } from "@/lib/queries/api";
+
+type Candidate={phone:string;instanceId:string;messageId:string;language:string;sentAt:string;similarity:number};
+const key=(row:Candidate)=>JSON.stringify([row.phone,row.instanceId,row.messageId]);
+function isCandidate(row:unknown):row is Candidate {
+  if(!row||typeof row!=="object")return false;
+  const r=row as Record<string,unknown>;
+  return typeof r.phone==="string"&&typeof r.instanceId==="string"&&typeof r.messageId==="string"&&typeof r.language==="string"&&typeof r.sentAt==="string"&&typeof r.similarity==="number"&&Number.isFinite(r.similarity);
+}
+export function RetroMatch({campaigns,onApproved}:{campaigns:{id:string;name:string}[];onApproved:()=>void}){
+  const [chosen,setChosen]=useState("");
+  const id=campaigns.some(c=>c.id===chosen)?chosen:campaigns[0]?.id??"";
+  const [days,setDays]=useState("7");
+  const [threshold,setThreshold]=useState("90");
+  const [candidates,setCandidates]=useState<Candidate[]|null>(null);
+  const [selected,setSelected]=useState<string[]>([]);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [result,setResult]=useState<number|null>(null);
+  const valid=days!==""&&Number.isInteger(Number(days))&&Number(days)>=1&&Number(days)<=30&&threshold!==""&&Number.isFinite(Number(threshold))&&Number(threshold)>=0&&Number(threshold)<=100;
+  function clear(){setCandidates(null);setSelected([]);setError("");setResult(null);}
+  async function preview(){
+    if(!id||!valid||busy)return;
+    clear();setBusy(true);
+    try{
+      const {data}=await apiGlobal.post("/campaigns/"+encodeURIComponent(id)+"/retro-match/preview",{days:Number(days),threshold:Number(threshold)});
+      if(!Array.isArray(data?.candidates)||!data.candidates.every(isCandidate))throw new Error("Invalid preview");
+      setCandidates(data.candidates);
+    }catch{setError("Could not load retro-match preview. The server may not support it.");}finally{setBusy(false);}
+  }
+  async function approve(){
+    if(!id||!candidates||!selected.length||busy)return;
+    const approved=candidates.filter(row=>selected.includes(key(row))).map(({phone,instanceId,messageId})=>({phone,instanceId,messageId}));
+    setBusy(true);setError("");
+    try{
+      const {data}=await apiGlobal.post("/campaigns/"+encodeURIComponent(id)+"/retro-match/approve",{days:Number(days),threshold:Number(threshold),approved});
+      if(!Number.isSafeInteger(data?.added)||data.added<0)throw new Error("Invalid approval response");
+      setCandidates(null);setSelected([]);setResult(data.added);onApproved();
+    }catch{setCandidates(null);setSelected([]);setError("Approval could not be confirmed. Refresh the board and preview again before retrying.");}finally{setBusy(false);}
+  }
+  return <section aria-label="Retro-match messages" className="space-y-4">
+    <h2 className="font-semibold">Find previously sent messages</h2>
+    <p className="text-sm text-muted-foreground">Preview similar outgoing messages, then select those to add as already sent. No message is sent. The server rechecks matches when you approve; results may change.</p>
+    {!id?<p>No saved campaign available.</p>:<>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="grid gap-1 text-sm">Campaign to match<select aria-label="Campaign to match" className="rounded border bg-background p-2" value={id} disabled={busy} onChange={e=>{setChosen(e.target.value);clear();}}>{campaigns.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label className="grid gap-1 text-sm">Lookback days<input className="rounded border bg-background p-2" type="number" min="1" max="30" step="1" value={days} disabled={busy} onChange={e=>{setDays(e.target.value);clear();}}/></label>
+        <label className="grid gap-1 text-sm">Minimum similarity (%)<input className="rounded border bg-background p-2" type="number" min="0" max="100" step="any" value={threshold} disabled={busy} onChange={e=>{setThreshold(e.target.value);clear();}}/></label>
+        <Button type="button" disabled={busy||!valid} onClick={preview}>Preview matches</Button>
+      </div>
+      {!valid&&<p role="alert">Enter 1–30 whole days and a similarity from 0 to 100.</p>}
+      {busy&&<p role="status">Working…</p>}{error&&<p role="alert">{error}</p>}{result!==null&&<p role="status">{result} matches added as already sent. Refresh the preview to review remaining matches.</p>}
+      {candidates&&<div className="space-y-3"><p>{candidates.length} candidates. Message text is not included in this preview; check the message ID and conversation before approving.</p>
+        {!candidates.length?<p>No matches found.</p>:<><div className="overflow-x-auto"><table className="w-full text-start text-sm"><thead><tr><th scope="col">Select</th><th scope="col">Recipient</th><th scope="col">Sending number ID</th><th scope="col">Language</th><th scope="col">Sent at</th><th scope="col">Similarity</th><th scope="col">Message ID</th></tr></thead><tbody>{candidates.map(row=><tr key={key(row)} className="border-t"><td><input type="checkbox" aria-label={"Select "+row.phone+" "+row.messageId} checked={selected.includes(key(row))} disabled={busy} onChange={e=>setSelected(old=>e.target.checked?[...old,key(row)]:old.filter(k=>k!==key(row)))}/></td><td><bdi dir="ltr">{row.phone}</bdi></td><td>{row.instanceId}</td><td>{row.language}</td><td><bdi dir="ltr">{row.sentAt}</bdi></td><td>{row.similarity}%</td><td><bdi dir="ltr">{row.messageId}</bdi></td></tr>)}</tbody></table></div><Button type="button" disabled={busy||!selected.length} onClick={approve}>Add selected as already sent ({selected.length})</Button></>}
+      </div>}
+    </>}
+  </section>;
+}

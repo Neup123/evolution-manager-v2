@@ -327,3 +327,43 @@ test("variable picker uses field catalog and saved contact values without sendin
   await page.screenshot({path:"screenshots/manager-reply-variables.png",fullPage:true});
   expect(sends).toEqual([]);
 });
+
+test("retro-match preview requires explicit selection and refreshes the reply board",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const requests:{url:string;body:unknown}[]=[];
+  let boardLoads=0;
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/campaigns/demo/**",r=>{
+    const url=r.request().url();
+    if(url.endsWith("/replies")){boardLoads++;return r.fulfill({json:{conversations:[]}});}
+    if(url.includes("/retro-match/")){
+      requests.push({url,body:r.request().postDataJSON()});
+      if(url.endsWith("/preview"))return r.fulfill({json:{candidates:[{phone:"+12025550101",instanceId:"a",messageId:"msg-1",language:"en",sentAt:"2026-12-20T10:00:00Z",similarity:95},{phone:"+12025550102",instanceId:"a",messageId:"msg-2",language:"en",sentAt:"2026-12-21T10:00:00Z",similarity:91}]}});
+      return r.fulfill({json:{added:1}});
+    }
+    return r.fulfill({status:404,json:{}});
+  });
+  await page.goto("/manager/campaigns");
+  await expect.poll(()=>boardLoads).toBeGreaterThan(0);
+  await page.getByRole("button",{name:"Find sent messages"}).click();
+  await page.getByLabel("Lookback days").fill("8");
+  await page.getByLabel("Minimum similarity (%)").fill("90");
+  await page.getByRole("button",{name:"Preview matches"}).click();
+  const first=page.getByLabel("Select +12025550101 msg-1");
+  await expect(first).not.toBeChecked();
+  await expect(page.getByRole("button",{name:"Add selected as already sent (0)"})).toBeDisabled();
+  expect(requests.map(r=>r.body)).toEqual([{days:8,threshold:90}]);
+  await page.screenshot({path:"screenshots/manager-retro-match-preview.png",fullPage:true});
+  await first.check();
+  await page.getByLabel("Lookback days").fill("7");
+  await expect(first).toHaveCount(0);
+  await page.getByRole("button",{name:"Preview matches"}).click();
+  await first.check();
+  const previous=boardLoads;
+  await page.getByRole("button",{name:"Add selected as already sent (1)"}).click();
+  await expect(page.getByText("1 matches added as already sent.",{exact:false})).toBeVisible();
+  expect(requests[2].body).toEqual({days:7,threshold:90,approved:[{phone:"+12025550101",instanceId:"a",messageId:"msg-1"}]});
+  await expect.poll(()=>boardLoads).toBeGreaterThan(previous);
+  await expect(first).toHaveCount(0);
+});
