@@ -65,6 +65,16 @@ test("campaign variable picker keeps unavailable catalog honest and inserts draf
   await expect(draft.getByLabel("Message template")).toHaveValue("שלום {{greeting_name}}");
   await expect(draft.getByLabel("Fallback language")).toHaveValue("he");
   await page.screenshot({path:"screenshots/manager-multilingual-template.png",fullPage:true});
+  await expect(draft.getByLabel("Language matching")).toHaveValue("prefer");
+  await expect(draft.getByLabel("Region matching")).toHaveValue("prefer");
+  await draft.getByLabel("Region matching").selectOption("mandatory");
+  await page.getByRole("button",{name:"Replies",exact:true}).click();
+  await page.getByRole("button",{name:"Create campaign",exact:true}).click();
+  await expect(draft.getByLabel("Region matching")).toHaveValue("mandatory");
+  await expect(draft.getByLabel("Language matching")).toHaveValue("prefer");
+  await draft.getByLabel("Language matching").selectOption("mandatory");
+  await expect(draft.getByLabel("Language matching")).toHaveValue("mandatory");
+  await page.screenshot({path:"screenshots/manager-distribution-draft.png",fullPage:true});
   expect(writes).toEqual([]);
   await page.screenshot({path:"screenshots/manager-variable-picker.png",fullPage:true});
 });
