@@ -21,7 +21,7 @@ export function ReplyVariables({instanceName,phone,onInsert,disabled}:{instanceN
     <div className="mt-2 space-y-2">
       <p className="text-xs text-muted-foreground">Values are inserted into the reply for review; replies do not resolve placeholders automatically. API-supplied recipient variables are not available from the current read API.</p>
       {fields.isFetching?<p role="status">Loading database fields…</p>:fields.isError?<p role="status">Database field catalog unavailable. You can enter a custom value.</p>:null}
-      <label className="grid gap-1">Variable<select className="rounded border bg-background p-2" value={choice} disabled={disabled} onChange={e=>{setChoice(e.target.value);setValue("");}}>
+      <label className="grid gap-1">Variable<select aria-label="Variable" className="rounded border bg-background p-2" value={choice} disabled={disabled} onChange={e=>{setChoice(e.target.value);setValue("");}}>
         <option value="">Choose a variable</option>
         <optgroup label="Database fields">{fields.data?.map(field=><option key={field.name} value={field.name}>{field.name}</option>)}</optgroup>
         <option value="new">New custom variable</option>
