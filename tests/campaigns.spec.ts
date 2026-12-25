@@ -175,4 +175,18 @@ test("language-specific quick replies preserve drafts and require explicit send"
   await expect(page.getByText("Quick replies (en)",{exact:true})).toHaveCount(0);
   await expect(page.getByText("Opted out · Replies disabled")).toBeVisible();
   expect(sends).toHaveLength(1);
+  await page.reload();
+  await page.getByRole("button",{name:/12025550101/}).click();
+  await page.getByText("Quick replies (en)",{exact:true}).click();
+  await expect(page.getByRole("button",{name:"Thank you",exact:true})).toBeVisible();
+  await expect(draft).toHaveValue("");
+  await page.getByRole("button",{name:"Remove quick reply: Thank you",exact:true}).click();
+  await page.reload();
+  await page.getByRole("button",{name:/12025550101/}).click();
+  await page.getByText("Quick replies (en)",{exact:true}).click();
+  await expect(page.getByRole("button",{name:"Thank you",exact:true})).toHaveCount(0);
+  await page.getByRole("button",{name:/972501234567/}).click();
+  await page.getByText("Quick replies (he)",{exact:true}).click();
+  await expect(page.getByRole("button",{name:"שלום",exact:true})).toBeVisible();
+  expect(sends).toHaveLength(1);
 });
