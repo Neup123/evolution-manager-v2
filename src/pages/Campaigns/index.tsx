@@ -59,7 +59,24 @@ export default function Campaigns() {
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [view,setView]=useState<"replies"|"statistics"|"create">("replies");
-  const [creationDraft,setCreationDraft]=useState<CampaignTemplateDraft>({text:"",variableDefaults:{}});
+  const [templates,setTemplates]=useState<Record<string,string>>({en:""});
+  const [templateLanguage,setTemplateLanguage]=useState("en");
+  const [newLanguage,setNewLanguage]=useState("");
+  const [fallbackLanguage,setFallbackLanguage]=useState("en");
+  const [variableDefaults,setVariableDefaults]=useState<Record<string,string>>({});
+  const creationDraft:CampaignTemplateDraft={text:templates[templateLanguage]??"",variableDefaults};
+  function setCreationDraft(draft:CampaignTemplateDraft){
+    setTemplates(previous=>({...previous,[templateLanguage]:draft.text}));
+    setVariableDefaults(draft.variableDefaults);
+  }
+  const nextLanguage=newLanguage.trim().toLowerCase();
+  const canAddLanguage=/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(nextLanguage)&&!Object.prototype.hasOwnProperty.call(templates,nextLanguage);
+  function addLanguage(){
+    if(!canAddLanguage)return;
+    setTemplates(previous=>({...previous,[nextLanguage]:""}));
+    setTemplateLanguage(nextLanguage);
+    setNewLanguage("");
+  }
   const [chosenStatsId,setStatsId]=useState("");
   const statsId=ids.includes(chosenStatsId)?chosenStatsId:ids[0]??"";
   const [older,setOlder]=useState<Record<string,CampaignMessage[]>>({});
@@ -110,7 +127,7 @@ export default function Campaigns() {
     </form>:catalog.data?.length===0?<p role="status">{tr("No campaigns available.","אין קמפיינים זמינים.")}</p>:null}
     <nav className="flex flex-wrap gap-2" aria-label="Campaign views"><Button variant={view==="replies"?"default":"outline"} onClick={()=>setView("replies")}>{tr("Replies","תשובות")}</Button><Button variant={view==="statistics"?"default":"outline"} onClick={()=>setView("statistics")}>{tr("Statistics","סטטיסטיקה")}</Button><Button variant={view==="create"?"default":"outline"} onClick={()=>setView("create")}>{tr("Create campaign","יצירת קמפיין")}</Button></nav>
     {error&&<p role="alert">{error}</p>}
-    {view==="create"?<section className="max-w-2xl space-y-4" aria-label="Campaign creation draft"><h2 className="font-semibold">Campaign template draft</h2><p className="text-sm text-muted-foreground">Draft only. Campaign submission is not connected in this slice.</p><label className="grid gap-1 text-sm">Message template<textarea className={field} dir="auto" rows={4} value={creationDraft.text} onChange={e=>setCreationDraft(d=>({...d,text:e.target.value}))}/></label><CampaignVariablePicker catalog={{available:false}} draft={creationDraft} onChange={setCreationDraft}/></section>:view==="replies"?<div className="grid gap-4 md:grid-cols-[minmax(240px,320px)_minmax(0,1fr)]">
+    {view==="create"?<section className="max-w-2xl space-y-4" aria-label="Campaign creation draft"><h2 className="font-semibold">Campaign template draft</h2><p className="text-sm text-muted-foreground">Draft only. Campaign submission is not connected in this slice.</p><div className="grid gap-3 sm:grid-cols-2"><label className="grid gap-1 text-sm">Template language<select className={field} value={templateLanguage} onChange={e=>setTemplateLanguage(e.target.value)}>{Object.keys(templates).map(code=><option key={code} value={code}>{code}</option>)}</select></label><label className="grid gap-1 text-sm">Fallback language<select className={field} value={fallbackLanguage} onChange={e=>setFallbackLanguage(e.target.value)}>{Object.keys(templates).map(code=><option key={code} value={code}>{code}</option>)}</select></label></div><div className="flex flex-wrap items-end gap-2"><label className="grid gap-1 text-sm">Add language code<input className={field} dir="ltr" value={newLanguage} placeholder="he" onChange={e=>setNewLanguage(e.target.value)}/></label><Button type="button" disabled={!canAddLanguage} onClick={addLanguage}>Add language</Button></div><label className="grid gap-1 text-sm">Message template<textarea className={field} dir="auto" lang={templateLanguage} rows={4} value={creationDraft.text} onChange={e=>setCreationDraft({...creationDraft,text:e.target.value})}/></label><CampaignVariablePicker key={templateLanguage} catalog={{available:false}} draft={creationDraft} onChange={setCreationDraft}/></section>:view==="replies"?<div className="grid gap-4 md:grid-cols-[minmax(240px,320px)_minmax(0,1fr)]">
       <aside className={selected?"hidden md:block":"block"} aria-label="Campaign conversations">
         <div className="grid min-w-0 grid-cols-1 gap-2">
           <label className="grid min-w-0 gap-1 text-sm">{tr("Sending number","מספר שולח")}<select aria-label="Sending number" className={field+" w-full"} value={sender} onChange={e=>{setSender(e.target.value);setSelected("");}}><option value="">{tr("All numbers","כל המספרים")}</option>{[...new Set(rows.map(r=>r.instanceId))].map(id=><option key={id} value={id}>{instances.data?.find(i=>i.id===id)?.name??id}</option>)}</select></label>
