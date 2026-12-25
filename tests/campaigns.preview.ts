@@ -1,0 +1,30 @@
+import {test,expect} from "@playwright/test";
+
+test("planning preview refreshes read-only assignments without locking",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const methods:string[]=[];
+  let refreshed=false;
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo campaign"}]}}));
+  await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:[]}}));
+  await page.route("**/campaigns/demo/preview",r=>{
+    methods.push(r.request().method());
+    const assignments=[{phone:"+12025550101",instanceId:"sender-a",language:"en"},refreshed?{phone:"+12025550102",instanceId:"sender-b",language:"he"}:{phone:"+12025550102",excluded:"cooldown"}];
+    return r.fulfill({json:{asOf:refreshed?"2026-12-25T10:01:00Z":"2026-12-25T10:00:00Z",recipientCount:2,assignedCount:refreshed?2:1,assignments}});
+  });
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:"Planning preview",exact:true}).click();
+  const view=page.getByRole("region",{name:"Planning preview"});
+  await expect(view.getByText("2026-12-25T10:00:00Z")).toBeVisible();
+  await expect(view.getByText("cooldown",{exact:true})).toBeVisible();
+  await expect(view.getByText("sender-a",{exact:true})).toBeVisible();
+  await expect(view.locator("dd")).toHaveText(["2","1"]);
+  await page.screenshot({path:"screenshots/manager-planning-preview.png",fullPage:true});
+  refreshed=true;
+  await view.getByRole("button",{name:"Refresh preview"}).click();
+  await expect(view.getByText("2026-12-25T10:01:00Z")).toBeVisible();
+  await expect(view.getByText("sender-b",{exact:true})).toBeVisible();
+  await expect(view.getByText("cooldown",{exact:true})).toHaveCount(0);
+  await expect(view.locator("dd")).toHaveText(["2","2"]);
+  expect(methods).toEqual(["GET","GET"]);
+});

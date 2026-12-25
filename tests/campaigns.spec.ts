@@ -1,5 +1,6 @@
 import {test,expect} from "@playwright/test";
 import "./campaigns.variables";
+import "./campaigns.preview";
 
 test("manager campaigns route loads authenticated replies and historical context",async({page})=>{
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","he");});

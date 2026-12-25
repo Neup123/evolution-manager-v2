@@ -3,8 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@evoapi/design-system/button";
 import { apiGlobal } from "@/lib/queries/api";
 
-type Assignment={phone:string}&({instanceId:string;language:string}|{excluded:string});
-type Preview={asOf:string;recipientCount:number;assignedCount:number;assignments:Assignment[]};
+import { PlanningSnapshot, type Preview } from "./PlanningSnapshot";
 
 export function PlanningPreview({campaigns}:{campaigns:{id:string;name:string}[]}){
   const [chosen,setChosen]=useState("");
@@ -20,10 +19,7 @@ export function PlanningPreview({campaigns}:{campaigns:{id:string;name:string}[]
     {!id?<p>No saved campaign available for preview.</p>:<>
       <div className="flex flex-wrap items-end gap-2"><label className="grid gap-1 text-sm">Preview campaign<select className="rounded border bg-background p-2" value={id} onChange={e=>setChosen(e.target.value)}>{campaigns.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><Button disabled={preview.isFetching} onClick={()=>preview.refetch()}>Refresh preview</Button></div>
       {preview.isFetching?<p role="status">Loading preview…</p>:preview.isError?<p role="alert">Planning preview unavailable.</p>:preview.data&&<>
-        <p>Snapshot: <bdi>{preview.data.asOf}</bdi></p>
-        <dl className="flex flex-wrap gap-4"><div><dt>Recipients</dt><dd>{preview.data.recipientCount}</dd></div><div><dt>Assigned</dt><dd>{preview.data.assignedCount}</dd></div></dl>
-        <div className="overflow-x-auto"><table className="w-full text-start text-sm"><thead><tr><th scope="col">Recipient</th><th scope="col">Sending number ID</th><th scope="col">Language</th><th scope="col">Exclusion reason</th></tr></thead><tbody>{preview.data.assignments.map(row=><tr key={row.phone} className="border-t"><td><bdi dir="ltr">{row.phone}</bdi></td><td>{"instanceId" in row?row.instanceId:"—"}</td><td>{"language" in row?row.language:"—"}</td><td>{"excluded" in row?row.excluded:"—"}</td></tr>)}</tbody></table></div>
-        {!preview.data.assignments.length&&<p>No recipients in this snapshot.</p>}
+        <PlanningSnapshot snapshot={preview.data}/>
       </>}
     </>}
   </section>;
