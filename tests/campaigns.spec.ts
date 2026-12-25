@@ -210,6 +210,7 @@ test("reply filters persist per server and recover from invalid storage",async({
   await expect(page.getByLabel("Waiting for reply")).toBeChecked();
   await expect(page.getByRole("button",{name:/972501234567/})).toHaveCount(0);
   await expect(page.getByRole("textbox",{name:"Write a reply"})).toHaveCount(0);
+  await page.screenshot({path:"screenshots/manager-reply-saved-filters.png",fullPage:true});
   await page.getByRole("button",{name:"Clear filters",exact:true}).click();
   await page.reload();
   await expect(page.getByRole("button",{name:/972501234567/})).toBeVisible();
