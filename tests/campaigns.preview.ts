@@ -93,3 +93,33 @@ test("planning view explains server-reported cap constraints per excluded recipi
   await page.screenshot({path:"screenshots/manager-planning-cap-blocks.png",fullPage:true});
   expect(methods).toEqual(["GET"]);
 });
+
+test("planning view shows reported sender stickiness and handles inconsistent data",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const methods:string[]=[];
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:[]}}));
+  await page.route("**/campaigns/demo/preview",r=>{
+    methods.push(r.request().method());
+    return r.fulfill({json:{asOf:"2026-12-25T10:00:00Z",recipientCount:5,assignedCount:3,assignments:[
+      {phone:"+12025550101",instanceId:"sender-a",language:"en",previousInstanceId:"sender-a",sticky:true,stickinessSatisfied:true},
+      {phone:"+12025550102",excluded:"sticky_sender_unavailable",previousInstanceId:"sender-b",sticky:true,stickinessSatisfied:false,capBlocks:[]},
+      {phone:"+12025550103",instanceId:"sender-c",language:"en",previousInstanceId:null,sticky:false,stickinessSatisfied:false},
+      {phone:"+12025550104",excluded:"cooldown"},
+      {phone:"+12025550105",instanceId:"sender-d",language:"en",previousInstanceId:"sender-e",sticky:true,stickinessSatisfied:true}
+    ]}});
+  });
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:"Planning preview",exact:true}).click();
+  const view=page.getByRole("region",{name:"Planning preview"});
+  await expect(view.getByRole("row").filter({hasText:"+12025550101"})).toContainText("Previous sender: sender-a · Matched");
+  const blocked=view.getByRole("row").filter({hasText:"+12025550102"});
+  await expect(blocked).toContainText("sticky_sender_unavailable");
+  await expect(blocked).toContainText("Previous sender: sender-b · Not matched");
+  await expect(view.getByRole("row").filter({hasText:"+12025550103"})).toContainText("No previous sender reported");
+  await expect(view.getByRole("row").filter({hasText:"+12025550104"})).toContainText("Stickiness details unavailable");
+  await expect(view.getByRole("row").filter({hasText:"+12025550105"})).toContainText("Stickiness details unavailable");
+  await page.screenshot({path:"screenshots/manager-planning-stickiness.png",fullPage:true});
+  expect(methods).toEqual(["GET"]);
+});
