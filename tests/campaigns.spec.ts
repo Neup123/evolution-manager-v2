@@ -581,3 +581,26 @@ test("variable picker explains an empty database catalog",async({page})=>{
   await picker.getByRole("button",{name:"Insert value"}).click();
   await expect(page.getByRole("textbox",{name:"Write a reply"})).toHaveValue("Hello");
 });
+
+test("history and campaign replies sharing a message ID appear once",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const jid="12025550101@s.whatsapp.net";
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/campaigns/demo/**",r=>r.request().url().endsWith("/replies")?r.fulfill({json:{conversations:[{campaignId:"demo",phone:"+12025550101",instanceId:"a",language:"en",optedOut:false,replies:[
+    {id:"campaign-record-1",messageId:"wa-1",direction:"inbound",text:"Shared message",createdAt:"2026-12-23T12:05:00Z"},
+    {id:"campaign-record-2",direction:"inbound",text:"Reply without message ID",createdAt:"2026-12-23T12:06:00Z"},
+    {id:"campaign-record-3",messageId:"wa-3",direction:"inbound",text:"Shared message",createdAt:"2026-12-23T12:07:00Z"}
+  ]}]}}):r.fulfill({status:404,json:{}}));
+  await page.route("**/chat/findMessages/**",r=>r.fulfill({json:{messages:{records:[{key:{id:"wa-1",remoteJid:jid,fromMe:false},messageTimestamp:1798027500,message:{conversation:"Shared message"}},{key:{id:"older",remoteJid:jid,fromMe:false},messageTimestamp:1798027440,message:{conversation:"History-only message"}}]}}}));
+  await page.goto("/manager/campaigns");
+  const historyResponse=page.waitForResponse(response=>new URL(response.url()).pathname==="/chat/findMessages/Number%20A");
+  await page.getByRole("button",{name:/12025550101/}).click();
+  expect((await historyResponse).status()).toBe(200);
+  const log=page.getByRole("log");
+  await expect(log.getByText("History-only message",{exact:true})).toBeVisible();
+  await expect(log.getByText("Shared message",{exact:true})).toHaveCount(2);
+  await expect(log.getByText("Reply without message ID",{exact:true})).toHaveCount(1);
+  expect(await log.innerText()).toMatch(/Shared message[\s\S]*Reply without message ID[\s\S]*Shared message/);
+  await page.screenshot({path:"screenshots/manager-history-deduplication.png",fullPage:true});
+});

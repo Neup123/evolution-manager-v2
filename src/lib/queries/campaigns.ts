@@ -1,6 +1,6 @@
 import { apiGlobal } from "./api";
 
-export type CampaignMessage = { id: string; direction: "inbound" | "outbound"; text: string; createdAt: string };
+export type CampaignMessage = { id: string; messageId?: string; direction: "inbound" | "outbound"; text: string; createdAt: string };
 export type CampaignThread = { campaignId: string; phone: string; instanceId: string; language: string; optedOut: boolean; replies: CampaignMessage[]; campaignMessageId?: string; sentAt?: string };
 export type OutcomeStatus = { id: string; name: string; color: string; countsAsSuccess: boolean };
 export type OutcomeRow = { phone: string; statusId: string; note?: string; markedBy?: string; markedAt?: string };
@@ -36,7 +36,9 @@ export async function campaignHistory(instanceName: string, phone: string, page:
   }))};
 }
 export function mergeHistory(history: CampaignMessage[], replies: CampaignMessage[]) {
-  return [...new Map([...replies,...history].map(m=>[m.id,m])).values()].sort((a,b)=>a.createdAt.localeCompare(b.createdAt));
+  // Campaign reply IDs identify archive records; messageId identifies the actual WhatsApp message.
+  const normalized=replies.map(message=>typeof message.messageId==="string"&&message.messageId.trim()?{...message,id:message.messageId}:message);
+  return [...new Map([...normalized,...history].map(message=>[message.id,message])).values()].sort((a,b)=>a.createdAt.localeCompare(b.createdAt));
 }
 // Contracts from Evolution API PR 170; older servers may return unavailable.
 // No demo data or synthetic outcomes are returned on errors.
