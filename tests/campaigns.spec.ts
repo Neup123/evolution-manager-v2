@@ -481,3 +481,34 @@ test("campaign save blocks repeat submission when read-back differs",async({page
   await expect(draft.getByRole("button",{name:"Save campaign"})).toBeDisabled();
   expect(creates).toBe(1);
 });
+
+test("history follows server pagination through a short middle page",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const requests:number[]=[];
+  const jid="12025550101@s.whatsapp.net";
+  const record=(id:string,timestamp:number,text:string)=>({key:{id,remoteJid:jid,fromMe:false},messageTimestamp:timestamp,message:{conversation:text}});
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/campaigns/demo/**",r=>r.request().url().endsWith("/replies")?r.fulfill({json:{conversations:[{campaignId:"demo",phone:"+12025550101",instanceId:"a",language:"en",optedOut:false,replies:[]}]}}):r.fulfill({status:404,json:{}}));
+  await page.route("**/chat/findMessages/**",r=>{
+    const request=r.request().postDataJSON();requests.push(request.page);
+    expect(request.where.key.remoteJid).toBe(jid);
+    const records=request.page===1?[record("new",1798027200,"Newest")]:request.page===2?[record("middle",1797940800,"Middle")]:[record("old",1797854400,"Oldest")];
+    return r.fulfill({json:{messages:{total:101,pages:3,currentPage:request.page,records}}});
+  });
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:/12025550101/}).click();
+  const log=page.getByRole("log");
+  await expect(log).toContainText("Newest");
+  const older=page.getByRole("button",{name:"Load older messages"});
+  await expect(older).toBeVisible();
+  await older.click();
+  await expect(log).toContainText("Middle");
+  await expect(older).toBeVisible();
+  await older.click();
+  await expect(log).toContainText("Oldest");
+  await expect(older).toHaveCount(0);
+  expect(await log.innerText()).toMatch(/Oldest[\s\S]*Middle[\s\S]*Newest/);
+  expect(requests).toEqual([1,2,3]);
+  await page.screenshot({path:"screenshots/manager-history-pagination.png",fullPage:true});
+});

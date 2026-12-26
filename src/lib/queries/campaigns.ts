@@ -28,7 +28,10 @@ export async function campaignHistory(instanceName: string, phone: string, page:
   const {data} = await apiGlobal.post("/chat/findMessages/"+encodeURIComponent(instanceName),{where:{key:{remoteJid:jid}},page,offset:50,sort:"desc"});
   const records: HistoryRecord[] = data?.messages?.records ?? data;
   if (!Array.isArray(records)) throw new Error("Invalid history response");
-  return {more:records.length===50,messages:records.filter(r=>r.key?.remoteJid===jid && r.key.id).map((r):CampaignMessage=>({
+  const pagination=data?.messages;
+  const hasPages=Number.isSafeInteger(pagination?.pages)&&pagination.pages>=0&&Number.isSafeInteger(pagination?.currentPage)&&pagination.currentPage===page;
+  const more=hasPages?page<pagination.pages:records.length===50;
+  return {more,messages:records.filter(r=>r.key?.remoteJid===jid && r.key.id).map((r):CampaignMessage=>({
     id:r.key.id,direction:r.key.fromMe?"outbound":"inbound",text:r.message?.conversation ?? r.message?.extendedTextMessage?.text ?? "["+(r.messageType ?? "Message")+"]",createdAt:new Date(Number(r.messageTimestamp)*1000).toISOString(),
   }))};
 }
