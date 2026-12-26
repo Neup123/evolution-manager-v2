@@ -152,3 +152,33 @@ test("planning view uses the server region breakdown without guessing missing re
   await expect(breakdown.getByText("No assigned recipients in this breakdown.")).toBeVisible();
   expect(methods).toEqual(["GET","GET","GET","GET"]);
 });
+
+test("planning view shows server-reported blocker tiers for excluded recipients",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const methods:string[]=[];
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:[]}}));
+  await page.route("**/campaigns/demo/preview",r=>{
+    methods.push(r.request().method());
+    return r.fulfill({json:{asOf:"2026-12-25T10:00:00Z",recipientCount:5,assignedCount:1,assignments:[
+      {phone:"+12025550101",excluded:"no_eligible_sender",blockers:[{tier:"availability",reason:"disconnected",instanceId:"sender-a"},{tier:"campaign",reason:"mandatory_routing",dimension:"region",instanceId:"sender-b"}]},
+      {phone:"+12025550102",excluded:"opted_out",blockers:[{tier:"global",reason:"opted_out"}]},
+      {phone:"+12025550103",excluded:"cooldown",blockers:[]},
+      {phone:"+12025550104",excluded:"no_eligible_sender",blockers:[{tier:"unexpected",reason:"unknown"}]},
+      {phone:"+12025550105",instanceId:"sender-c",language:"en"}
+    ]}});
+  });
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:"Planning preview",exact:true}).click();
+  const view=page.getByRole("region",{name:"Planning preview"});
+  const row=view.getByRole("row").filter({hasText:"+12025550101"});
+  await expect(row).toContainText("availability: disconnected · sender-a");
+  await expect(row).toContainText("campaign: mandatory_routing (region) · sender-b");
+  await expect(view.getByRole("row").filter({hasText:"+12025550102"})).toContainText("global: opted_out");
+  await expect(view.getByRole("row").filter({hasText:"+12025550103"})).toContainText("No blocker detail reported");
+  await expect(view.getByRole("row").filter({hasText:"+12025550104"})).toContainText("Blocker details unavailable");
+  await expect(view.getByRole("row").filter({hasText:"+12025550105"})).not.toContainText("Blocker details unavailable");
+  await page.screenshot({path:"screenshots/manager-planning-blockers.png",fullPage:true});
+  expect(methods).toEqual(["GET"]);
+});
