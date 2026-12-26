@@ -12,7 +12,10 @@ test("manager campaigns route loads authenticated replies and historical context
     }
     await r.fulfill({status:404,json:{message:"Not available"}});
   });
-  await page.route("**/chat/findMessages/**",r=>r.fulfill({json:{messages:{records:[{key:{id:"campaign",remoteJid:"972501234567@s.whatsapp.net",fromMe:true},messageTimestamp:1798027200,message:{conversation:"Campaign message"}},{key:{id:"old",remoteJid:"972501234567@s.whatsapp.net",fromMe:false},messageTimestamp:1797940800,message:{conversation:"Earlier message"}}]}}}));
+  await page.route("**/campaigns/demo/replies/*/history**",r=>r.fulfill({json:{messages:[
+    {id:"campaign",sentAt:"2026-12-23T12:00:00Z",fromMe:true,messageType:"conversation",deletedAt:null,projection:{text:"Campaign message"},campaignStart:true},
+    {id:"old",sentAt:"2026-12-22T12:00:00Z",fromMe:false,messageType:"conversation",deletedAt:null,projection:{text:"Earlier message"},campaignStart:false}
+  ],nextCursor:null}}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo campaign"}]}}));
   await page.goto("/manager/campaigns");
   await expect(page.locator("section[dir=rtl]")).toBeVisible();
@@ -483,35 +486,26 @@ test("campaign save blocks repeat submission when read-back differs",async({page
   expect(creates).toBe(1);
 });
 
-test("history follows server pagination through a short middle page",async({page})=>{
+test("history uses sender-scoped cursors through an empty page and preserves the campaign marker",async({page})=>{
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
-  const requests:number[]=[];
-  const jid="12025550101@s.whatsapp.net";
-  const record=(id:string,timestamp:number,text:string)=>({key:{id,remoteJid:jid,fromMe:false},messageTimestamp:timestamp,message:{conversation:text}});
+  const requests:string[]=[];
+  const record=(id:string,date:string,text:string,campaignStart=false)=>({id,sentAt:date,fromMe:campaignStart,messageType:"conversation",deletedAt:null,projection:{text},campaignStart});
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
   await page.route("**/campaigns/demo/**",r=>r.request().url().endsWith("/replies")?r.fulfill({json:{conversations:[{campaignId:"demo",phone:"+12025550101",instanceId:"a",language:"en",optedOut:false,replies:[]}]}}):r.fulfill({status:404,json:{}}));
-  await page.route("**/chat/findMessages/**",r=>{
-    const request=r.request().postDataJSON();requests.push(request.page);
-    expect(request.where.key.remoteJid).toBe(jid);
-    const records=request.page===1?[record("new",1798027200,"Newest")]:request.page===2?[record("middle",1797940800,"Middle")]:[record("old",1797854400,"Oldest")];
-    return r.fulfill({json:{messages:{total:101,pages:3,currentPage:request.page,records}}});
+  await page.route("**/campaigns/demo/replies/*/history**",r=>{
+    const url=new URL(r.request().url()); const cursor=url.searchParams.get("cursor")??"first"; requests.push(cursor);
+    expect(r.request().method()).toBe("GET");expect(url.searchParams.get("limit")).toBe("50");
+    const result=cursor==="first"?{messages:[record("new","2026-12-23T12:00:00Z","Newest",true)],nextCursor:"cursor-one"}:cursor==="cursor-one"?{messages:[],nextCursor:"cursor-two"}:{messages:[record("old","2026-12-21T12:00:00Z","Oldest")],nextCursor:null};
+    return r.fulfill({json:result});
   });
-  await page.goto("/manager/campaigns");
-  await page.getByRole("button",{name:/12025550101/}).click();
-  const log=page.getByRole("log");
-  await expect(log).toContainText("Newest");
-  const older=page.getByRole("button",{name:"Load older messages"});
-  await expect(older).toBeVisible();
-  await older.click();
-  await expect(log).toContainText("Middle");
-  await expect(older).toBeVisible();
-  await older.click();
-  await expect(log).toContainText("Oldest");
-  await expect(older).toHaveCount(0);
-  expect(await log.innerText()).toMatch(/Oldest[\s\S]*Middle[\s\S]*Newest/);
-  expect(requests).toEqual([1,2,3]);
-  await page.screenshot({path:"screenshots/manager-history-pagination.png",fullPage:true});
+  await page.goto("/manager/campaigns");await page.getByRole("button",{name:/12025550101/}).click();
+  const log=page.getByRole("log"),older=page.getByRole("button",{name:"Load older messages"});
+  await expect(log).toContainText("Campaign started");await expect(older).toBeVisible();
+  await older.click();await expect(older).toBeVisible();await older.click();
+  await expect(log).toContainText("Oldest");await expect(older).toHaveCount(0);
+  expect(await log.innerText()).toMatch(/Oldest[\s\S]*Campaign started[\s\S]*Newest/);
+  expect(requests).toEqual(["first","cursor-one","cursor-two"]);
 });
 
 test("variable pickers insert at the selected cursor in both composers",async({page})=>{
@@ -592,11 +586,12 @@ test("history and campaign replies sharing a message ID appear once",async({page
     {id:"campaign-record-2",direction:"inbound",text:"Reply without message ID",createdAt:"2026-12-23T12:06:00Z"},
     {id:"campaign-record-3",messageId:"wa-3",direction:"inbound",text:"Shared message",createdAt:"2026-12-23T12:07:00Z"}
   ]}]}}):r.fulfill({status:404,json:{}}));
-  await page.route("**/chat/findMessages/**",r=>r.fulfill({json:{messages:{records:[{key:{id:"wa-1",remoteJid:jid,fromMe:false},messageTimestamp:1798027500,message:{conversation:"Shared message"}},{key:{id:"older",remoteJid:jid,fromMe:false},messageTimestamp:1798027440,message:{conversation:"History-only message"}}]}}}));
+  await page.route("**/campaigns/demo/replies/*/history**",r=>r.fulfill({json:{messages:[
+    {id:"wa-1",sentAt:"2026-12-23T12:05:00Z",fromMe:false,messageType:"conversation",deletedAt:null,projection:{text:"Shared message"},campaignStart:false},
+    {id:"older",sentAt:"2026-12-23T12:04:00Z",fromMe:false,messageType:"conversation",deletedAt:null,projection:{text:"History-only message"},campaignStart:false}
+  ],nextCursor:null}}));
   await page.goto("/manager/campaigns");
-  const historyResponse=page.waitForResponse(response=>new URL(response.url()).pathname==="/chat/findMessages/Number%20A");
   await page.getByRole("button",{name:/12025550101/}).click();
-  expect((await historyResponse).status()).toBe(200);
   const log=page.getByRole("log");
   await expect(log.getByText("History-only message",{exact:true})).toBeVisible();
   await expect(log.getByText("Shared message",{exact:true})).toHaveCount(2);

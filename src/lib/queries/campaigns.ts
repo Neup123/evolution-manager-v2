@@ -1,6 +1,6 @@
 import { apiGlobal } from "./api";
 
-export type CampaignMessage = { id: string; messageId?: string; direction: "inbound" | "outbound"; text: string; createdAt: string };
+export type CampaignMessage = { id: string; messageId?: string; direction: "inbound" | "outbound" | "unknown"; text: string; createdAt: string; campaignStart?: boolean };
 export type CampaignThread = { campaignId: string; phone: string; instanceId: string; language: string; optedOut: boolean; replies: CampaignMessage[]; campaignMessageId?: string; sentAt?: string };
 export type OutcomeStatus = { id: string; name: string; color: string; countsAsSuccess: boolean };
 export type OutcomeRow = { phone: string; statusId: string; note?: string; markedBy?: string; markedAt?: string };
@@ -22,18 +22,20 @@ export async function sendCampaignReply(thread: CampaignThread, text: string) {
   if (thread.optedOut || !text.trim()) throw new Error("Reply unavailable");
   await apiGlobal.post(base(thread.campaignId)+"/replies",{phone:thread.phone,instanceId:thread.instanceId,text:text.trim()});
 }
-type HistoryRecord = { key: { id: string; remoteJid: string; fromMe: boolean }; messageTimestamp: string | number; message?: { conversation?: string; extendedTextMessage?: {text?: string} }; messageType?: string };
-export async function campaignHistory(instanceName: string, phone: string, page: number) {
-  const jid=phone.replace(/^\+/,"")+"@s.whatsapp.net";
-  const {data} = await apiGlobal.post("/chat/findMessages/"+encodeURIComponent(instanceName),{where:{key:{remoteJid:jid}},page,offset:50,sort:"desc"});
-  const records: HistoryRecord[] = data?.messages?.records ?? data;
-  if (!Array.isArray(records)) throw new Error("Invalid history response");
-  const pagination=data?.messages;
-  const hasPages=Number.isSafeInteger(pagination?.pages)&&pagination.pages>=0&&Number.isSafeInteger(pagination?.currentPage)&&pagination.currentPage===page;
-  const more=hasPages?page<pagination.pages:records.length===50;
-  return {more,messages:records.filter(r=>r.key?.remoteJid===jid && r.key.id).map((r):CampaignMessage=>({
-    id:r.key.id,direction:r.key.fromMe?"outbound":"inbound",text:r.message?.conversation ?? r.message?.extendedTextMessage?.text ?? "["+(r.messageType ?? "Message")+"]",createdAt:new Date(Number(r.messageTimestamp)*1000).toISOString(),
-  }))};
+type HistoryRecord = { id: string; sentAt: string; fromMe: boolean | null; messageType: string | null; deletedAt: string | null; projection: { text?: unknown } | null; campaignStart: boolean };
+export async function campaignHistory(thread: CampaignThread, cursor?: string) {
+  // Construct the path from the selected conversation; do not trust a server-supplied URL.
+  const path=base(thread.campaignId)+"/replies/"+encodeURIComponent(thread.phone)+"/history";
+  const {data}=await apiGlobal.get(path,{params:{limit:50,...(cursor?{cursor}:{})}});
+  if(!Array.isArray(data?.messages)||!(data.nextCursor===null||typeof data.nextCursor==="string"))throw new Error("Invalid history response");
+  const messages:CampaignMessage[]=data.messages.map((r:HistoryRecord)=>{
+    if(typeof r.id!=="string"||!r.id||typeof r.sentAt!=="string"||Number.isNaN(Date.parse(r.sentAt))||
+       ![true,false,null].includes(r.fromMe)||typeof r.campaignStart!=="boolean")throw new Error("Invalid history message");
+    return {id:r.id,direction:r.fromMe===true?"outbound":r.fromMe===false?"inbound":"unknown",
+      text:r.deletedAt?"[Deleted message]":typeof r.projection?.text==="string"?r.projection.text:"["+(r.messageType??"Message")+"]",
+      createdAt:r.sentAt,campaignStart:r.campaignStart};
+  });
+  return {messages,nextCursor:data.nextCursor as string|null};
 }
 export function mergeHistory(history: CampaignMessage[], replies: CampaignMessage[]) {
   // Campaign reply IDs identify archive records; messageId identifies the actual WhatsApp message.

@@ -151,8 +151,7 @@ export default function Campaigns() {
   const [chosenStatsId,setStatsId]=useState("");
   const statsId=ids.includes(chosenStatsId)?chosenStatsId:ids[0]??"";
   const [older,setOlder]=useState<Record<string,CampaignMessage[]>>({});
-  const [pages,setPages]=useState<Record<string,number>>({});
-  const [finished,setFinished]=useState<Record<string,boolean>>({});
+  const [cursors,setCursors]=useState<Record<string,string|null>>({});
   const instances=useFetchInstances();
   const replies=useQuery({queryKey:["campaign-replies",ids],enabled:ids.length>0,retry:false,queryFn:async()=> (await Promise.all(ids.map(listCampaignReplies))).flat()});
   const rows=replies.data??[];
@@ -161,7 +160,7 @@ export default function Campaigns() {
   const unreadCount=(row:CampaignThread)=>/^\+[1-9]\d+$/.test(row.phone)?unreadQuery.data?.[row.instanceId]?.[row.phone.slice(1)+"@s.whatsapp.net"]:undefined;
   const active=rows.find(r=>threadKey(r)===selected);
   const instanceName=instances.data?.find(i=>i.id===active?.instanceId)?.name;
-  const history=useQuery({queryKey:["campaign-history",selected,instanceName],enabled:!!active&&!!instanceName,retry:false,queryFn:()=>campaignHistory(instanceName!,active!.phone,1)});
+  const history=useQuery({queryKey:["campaign-history",selected],enabled:!!active,retry:false,queryFn:()=>campaignHistory(active!)});
   const statuses=useQuery({queryKey:["campaign-statuses",active?.campaignId],enabled:!!active,retry:false,queryFn:()=>campaignResults.statuses(active!.campaignId)});
   const outcomes=useQuery({queryKey:["campaign-outcomes",active?.campaignId,active?.phone],enabled:!!active,retry:false,queryFn:()=>campaignResults.outcome(active!.campaignId,active!.phone)});
   const stats=useQuery({queryKey:["campaign-stats",statsId],enabled:view==="statistics"&&!!statsId,retry:false,queryFn:()=>campaignResults.stats(statsId)});
@@ -179,9 +178,9 @@ export default function Campaigns() {
     catch{setError("Could not send reply. Check the conversation before retrying.");}finally{setBusy(false);}
   }
   async function loadOlder(){
-    if(!active||!instanceName||busy)return;
-    const key=selected;const page=(pages[key]??1)+1;setBusy(true);setError("");
-    try{const result=await campaignHistory(instanceName,active.phone,page);setOlder(o=>({...o,[key]:[...(o[key]??[]),...result.messages]}));setPages(p=>({...p,[key]:page}));setFinished(f=>({...f,[key]:!result.more}));}
+    if(!active||busy)return;
+    const key=selected;const cursor=key in cursors?cursors[key]:history.data?.nextCursor;if(!cursor)return;setBusy(true);setError("");
+    try{const result=await campaignHistory(active,cursor);setOlder(o=>({...o,[key]:[...(o[key]??[]),...result.messages]}));setCursors(c=>({...c,[key]:result.nextCursor}));}
     catch{setError("Could not load older messages.");}finally{setBusy(false);}
   }
   const canMark=!!active&&!!statuses.data?.some(s=>s.id===edit.statusId)&&!!actor.trim()&&!busy&&(edit.statusId!==current?.statusId||edit.note!==(current?.note??""));
@@ -226,11 +225,11 @@ export default function Campaigns() {
             <input className={field} aria-label="Outcome note" placeholder={tr("Optional note","הערה (לא חובה)")} value={edit.note} onChange={e=>setEdits(v=>({...v,[selected]:{...edit,note:e.target.value}}))}/><div className="flex min-w-0 items-center gap-2 sm:col-span-2"><input className={field+" flex-1"} aria-label="Marked by" placeholder={tr("Your name","שמך")} value={actor} onChange={e=>setActor(e.target.value)}/><Button disabled={!canMark} onClick={()=>mark()}>{tr("Save outcome","שמירה")}</Button></div>
             <small className="sm:col-span-2">{current?.markedBy} {current?.markedAt&&<bdi dir="ltr">{timestamp(current.markedAt)}</bdi>}</small>
           </div>:<p>{unavailable}</p>}
-          {!instanceName?<p>History unavailable: sending instance not resolved.</p>:history.isFetching?<p role="status">Loading history…</p>:history.isError?<><p role="alert">Could not load history.</p><Button onClick={()=>history.refetch()}>Retry history</Button></>:null}
-          {(history.data?.more&&!finished[selected])&&<Button variant="outline" disabled={busy} onClick={()=>loadOlder()}>Load older messages</Button>}
-          {!active.campaignMessageId&&!active.sentAt&&<p className="text-xs text-muted-foreground">Campaign start reference unavailable; history is shown without an inferred marker.</p>}
-          <div role="log" className="max-h-[50vh] space-y-2 overflow-auto rounded bg-muted/30 p-3">{messages.map((m,i)=>{
-            const marker=active.campaignMessageId?m.id===active.campaignMessageId:!!active.sentAt&&m.createdAt>=active.sentAt&&(i===0||messages[i-1].createdAt<active.sentAt);
+          {history.isFetching?<p role="status">Loading history…</p>:history.isError?<><p role="alert">Could not load history.</p><Button onClick={()=>history.refetch()}>Retry history</Button></>:null}
+          {((selected in cursors?cursors[selected]:history.data?.nextCursor))&&<Button variant="outline" disabled={busy} onClick={()=>loadOlder()}>Load older messages</Button>}
+          {history.data&&!messages.some(m=>m.campaignStart)&&<p className="text-xs text-muted-foreground">Campaign start marker has not been found in the loaded archive history.</p>}
+          <div role="log" className="max-h-[50vh] space-y-2 overflow-auto rounded bg-muted/30 p-3">{messages.map((m)=>{
+            const marker=m.campaignStart;
             return <div key={m.id}>{marker&&<p className="my-2 border-y py-1 text-center text-xs">{tr("Campaign started","תחילת הקמפיין")} · {active.campaignId}</p>}<div className={"max-w-[85%] rounded border bg-card p-2 "+(m.direction==="outbound"?"ms-auto":"me-auto")}><p dir="auto" className="whitespace-pre-wrap break-words">{m.text.split(/(\+\d[\d -]{5,}\d)/g).map((part,index)=>part.startsWith("+")?<bdi key={index} dir="ltr">{part}</bdi>:part)}</p><small><bdi dir="ltr">{timestamp(m.createdAt)}</bdi></small></div></div>;
           })}</div>
           {!active.optedOut&&<ReplyVariables key={selected} instanceName={instanceName} phone={active.phone} disabled={busy} onInsert={insertReplyValue}/>}
