@@ -1,0 +1,120 @@
+import { apiGlobal } from "./api";
+
+export type CampaignMessage = { id: string; messageId?: string; direction: "inbound" | "outbound"; text: string; createdAt: string };
+export type CampaignThread = { campaignId: string; phone: string; instanceId: string; language: string; optedOut: boolean; replies: CampaignMessage[]; campaignMessageId?: string; sentAt?: string };
+export type OutcomeStatus = { id: string; name: string; color: string; countsAsSuccess: boolean };
+export type OutcomeRow = { phone: string; statusId: string; note?: string; markedBy?: string; markedAt?: string };
+export type Totals = { recipients: number; sent: number; failed: number; replied: number; optedOut: number; successes: number };
+export type CampaignStats = { totals: Totals; byStatus: { status: OutcomeStatus; count: number; rate: number }[]; bySender: { label: string; totals: Totals }[]; byLanguage: { label: string; totals: Totals }[]; timeline: { day: string; sent: number; replied: number; optedOut: number; successes: number }[] };
+export async function discoverCampaigns(): Promise<{id:string;name?:string}[]> {
+  const {data}=await apiGlobal.get("/campaigns/");
+  if(!Array.isArray(data?.campaigns))throw new Error("Invalid campaign catalog");
+  return data.campaigns;
+}
+const base = (id: string) => "/campaigns/" + encodeURIComponent(id);
+export const threadKey = (row: CampaignThread) => JSON.stringify([row.campaignId,row.instanceId,row.phone]);
+export async function listCampaignReplies(id: string): Promise<CampaignThread[]> {
+  const {data} = await apiGlobal.get(base(id)+"/replies");
+  if (!Array.isArray(data?.conversations)) throw new Error("Invalid replies response");
+  return data.conversations;
+}
+export async function sendCampaignReply(thread: CampaignThread, text: string) {
+  if (thread.optedOut || !text.trim()) throw new Error("Reply unavailable");
+  await apiGlobal.post(base(thread.campaignId)+"/replies",{phone:thread.phone,instanceId:thread.instanceId,text:text.trim()});
+}
+type HistoryRecord = { key: { id: string; remoteJid: string; fromMe: boolean }; messageTimestamp: string | number; message?: { conversation?: string; extendedTextMessage?: {text?: string} }; messageType?: string };
+export async function campaignHistory(instanceName: string, phone: string, page: number) {
+  const jid=phone.replace(/^\+/,"")+"@s.whatsapp.net";
+  const {data} = await apiGlobal.post("/chat/findMessages/"+encodeURIComponent(instanceName),{where:{key:{remoteJid:jid}},page,offset:50,sort:"desc"});
+  const records: HistoryRecord[] = data?.messages?.records ?? data;
+  if (!Array.isArray(records)) throw new Error("Invalid history response");
+  const pagination=data?.messages;
+  const hasPages=Number.isSafeInteger(pagination?.pages)&&pagination.pages>=0&&Number.isSafeInteger(pagination?.currentPage)&&pagination.currentPage===page;
+  const more=hasPages?page<pagination.pages:records.length===50;
+  return {more,messages:records.filter(r=>r.key?.remoteJid===jid && r.key.id).map((r):CampaignMessage=>({
+    id:r.key.id,direction:r.key.fromMe?"outbound":"inbound",text:r.message?.conversation ?? r.message?.extendedTextMessage?.text ?? "["+(r.messageType ?? "Message")+"]",createdAt:new Date(Number(r.messageTimestamp)*1000).toISOString(),
+  }))};
+}
+export function mergeHistory(history: CampaignMessage[], replies: CampaignMessage[]) {
+  // Campaign reply IDs identify archive records; messageId identifies the actual WhatsApp message.
+  const normalized=replies.map(message=>typeof message.messageId==="string"&&message.messageId.trim()?{...message,id:message.messageId}:message);
+  return [...new Map([...normalized,...history].map(message=>[message.id,message])).values()].sort((a,b)=>a.createdAt.localeCompare(b.createdAt));
+}
+// Contracts from Evolution API PR 170; older servers may return unavailable.
+// No demo data or synthetic outcomes are returned on errors.
+export const campaignResults = {
+  async stats(id:string):Promise<CampaignStats> {
+    const {data}=await apiGlobal.get(base(id)+"/stats");
+    type WireTotals=Omit<Totals,"optedOut">&{optOuts:number};
+    const totals=(t:WireTotals):Totals=>({recipients:t.recipients,sent:t.sent,failed:t.failed,replied:t.replied,optedOut:t.optOuts,successes:t.successes});
+    const wire=data as {totals:WireTotals;outcomes:{statusId:string|null;name:string;color:string|null;count:number;rate:number}[];byInstance:(WireTotals&{instanceId:string})[];byLanguage:(WireTotals&{language:string})[];timeSeries:{date:string;sent:number;replied:number;optOuts:number;successes:number}[]};
+    return {totals:totals(wire.totals),byStatus:wire.outcomes.map(s=>({status:{id:s.statusId??"unmarked",name:s.name,color:s.color??"#64748b",countsAsSuccess:false},count:s.count,rate:s.rate*100})),bySender:wire.byInstance.map(s=>({label:s.instanceId,totals:totals(s)})),byLanguage:wire.byLanguage.map(s=>({label:s.language,totals:totals(s)})),timeline:wire.timeSeries.map(s=>({day:s.date,sent:s.sent,replied:s.replied,optedOut:s.optOuts,successes:s.successes}))};
+  },
+  async statuses(id:string):Promise<OutcomeStatus[]> { return (await apiGlobal.get(base(id)+"/outcome-statuses")).data; },
+  async outcome(id:string,phone:string):Promise<{current:OutcomeRow|null;history:OutcomeRow[]}> { return (await apiGlobal.get(base(id)+"/recipients/"+encodeURIComponent(phone)+"/outcome")).data; },
+  async mark(id:string,phone:string,statusId:string,note:string,markedBy:string) { await apiGlobal.post(base(id)+"/recipients/"+encodeURIComponent(phone)+"/outcome",{statusId,note,markedBy}); },
+  async download(id:string,format:"csv"|"json") {
+    const {data}=await apiGlobal.get(base(id)+"/results?format="+format,{responseType:"blob"});
+    const url=URL.createObjectURL(data);const link=document.createElement("a");link.href=url;link.download="campaign-"+id.replace(/[^a-zA-Z0-9_-]/g,"_")+"."+format;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  },
+};
+
+// The fork's existing findChats response exposes chat-level unreadCount.
+// Missing, malformed, or inaccessible chat data stays unknown rather than becoming zero.
+export async function campaignUnreadCounts(instances:{id:string;name:string}[]):Promise<Record<string,Record<string,number>>> {
+  const results=await Promise.all(instances.map(async instance=>{
+    try {
+      const {data}=await apiGlobal.post("/chat/findChats/"+encodeURIComponent(instance.name),{where:{}});
+      if(!Array.isArray(data))return [instance.id,{}] as const;
+      const counts:Record<string,number>=Object.create(null);
+      for(const row of data){
+        if(typeof row?.remoteJid==="string" && Number.isSafeInteger(row.unreadCount) && row.unreadCount>=0) counts[row.remoteJid]=row.unreadCount;
+      }
+      return [instance.id,counts] as const;
+    } catch { return [instance.id,{}] as const; }
+  }));
+  return Object.fromEntries(results);
+}
+
+export type VariableField = { name:string; model:string; field:string };
+const safeVariableName=(name:string)=>/^[\w.-]+$/.test(name)&&!name.split(".").some(part=>["__proto__","prototype","constructor"].includes(part));
+export async function discoverVariableFields():Promise<VariableField[]> {
+  const {data}=await apiGlobal.get("/campaigns/variable-fields");
+  if(!Array.isArray(data?.fields))throw new Error("Invalid variable field catalog");
+  return data.fields.filter((item:unknown):item is VariableField=>{
+    if(!item||typeof item!=="object")return false;
+    const field=item as Record<string,unknown>;
+    return typeof field.name==="string"&&safeVariableName(field.name)&&typeof field.model==="string"&&typeof field.field==="string"&&safeVariableName(field.field);
+  });
+}
+export async function campaignContactFields(instanceName:string,phone:string):Promise<Record<string,unknown>|null> {
+  if(!/^\+[1-9]\d+$/.test(phone))throw new Error("Invalid recipient phone");
+  const jid=phone.slice(1)+"@s.whatsapp.net";
+  const {data}=await apiGlobal.post("/chat/findContacts/"+encodeURIComponent(instanceName),{where:{remoteJid:jid}});
+  if(!Array.isArray(data))throw new Error("Invalid contacts response");
+  return data.find((item:unknown)=>!!item&&typeof item==="object"&&(item as Record<string,unknown>).remoteJid===jid)??null;
+}
+
+export type CampaignDefinitionDraft = {
+  name:string; audience:{sources:("imported"|"contacts")[];combine:"AND"|"OR"};
+  templates:Record<string,{text:string;buttons?:{id:string;label:string}[]}>;
+  variableDefaults:Record<string,string>; fallbackLanguage:string; participatingInstances:"all";
+  defaultDailyCap:number; routingRules:{dimension:"language"|"region";recipientValue:string;senderValue:string;enforcement:"prefer"|"mandatory"}[];
+  cooldownDays:number; optOutKeywords:Record<string,string[]>;
+};
+export async function createCampaign(draft:CampaignDefinitionDraft):Promise<string> {
+  const {data}=await apiGlobal.post("/campaigns/create",draft);
+  if(typeof data?.id!=="string"||!data.id)throw new Error("Campaign creation not confirmed");
+  return data.id;
+}
+export async function confirmCampaignTemplates(id:string,draft:CampaignDefinitionDraft):Promise<boolean> {
+  const {data}=await apiGlobal.get("/campaigns/"+encodeURIComponent(id));
+  if(data?.id!==id||!data.templates||typeof data.templates!=="object")return false;
+  return Object.entries(draft.templates).every(([language,template])=>{
+    const saved=data.templates[language];
+    const buttons=template.buttons??[];
+    if(saved?.text!==template.text||!Array.isArray(saved.buttons??[]))return false;
+    const actual=saved.buttons??[];
+    return actual.length===buttons.length&&buttons.every((button,index)=>actual[index]?.id===button.id&&actual[index]?.label===button.label);
+  });
+}

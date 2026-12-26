@@ -7,6 +7,7 @@ import { InstanceLayout } from "@/layout/InstanceLayout";
 import { MainLayout } from "@/layout/MainLayout";
 
 import Dashboard from "@/pages/Dashboard";
+import Campaigns from "@/pages/Campaigns";
 import SettingsTemplates from "@/pages/SettingsTemplates";
 import { Chat } from "@/pages/instance/Chat";
 import { Chatwoot } from "@/pages/instance/Chatwoot";
@@ -55,6 +56,10 @@ const router = createBrowserRouter([
         </MainLayout>
       </ProtectedRoute>
     ),
+  },
+  {
+    path: "/manager/campaigns",
+    element: <ProtectedRoute><MainLayout><Campaigns /></MainLayout></ProtectedRoute>,
   },
   {
     path: "/manager/settings-templates",

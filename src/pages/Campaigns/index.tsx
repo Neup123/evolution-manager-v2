@@ -1,0 +1,250 @@
+import { useRef, useState } from "react";
+import { emptyReplyFilters, readReplyFilters, writeReplyFilters, type ReplyFilters } from "./replyFilterStorage";
+import { readQuickReplies, writeQuickReplies } from "./quickReplyStorage";
+import { QuickReplies, type QuickReply } from "./QuickReplies";
+import { ReplyVariables } from "./ReplyVariables";
+import { PlanningPreview } from "./PlanningPreview";
+import { CampaignButtons, type CampaignButton } from "./CampaignButtons";
+import { RetroMatch } from "./RetroMatch";
+import { StatisticsTotals } from "./StatisticsTotals";
+import { useTranslation } from "react-i18next";
+import { useQuery } from "@tanstack/react-query";
+import { Button } from "@evoapi/design-system/button";
+import { useFetchInstances } from "@/lib/queries/instance/fetchInstances";
+import { campaignHistory, campaignResults, campaignUnreadCounts, createCampaign, confirmCampaignTemplates, discoverCampaigns, discoverVariableFields, listCampaignReplies, mergeHistory, sendCampaignReply, threadKey, type CampaignThread, type CampaignMessage } from "@/lib/queries/campaigns";
+
+const timestamp = (value:string) => new Date(value).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"});
+const unavailable = "Unavailable until the campaign results API is supported.";
+const field = "min-w-0 rounded border bg-background p-2 text-sm";
+
+type CampaignVariableField = { key: string; label: string };
+type VariableCatalog = { available: false } | { available: true; fields: readonly CampaignVariableField[] };
+type CampaignTemplateDraft = { text: string; variableDefaults: Record<string, string> };
+function CampaignVariablePicker({catalog,draft,onInsert}:{catalog:VariableCatalog;draft:CampaignTemplateDraft;onInsert:(key:string,fallback:string)=>void}) {
+  const [choice,setChoice]=useState("new");
+  const [name,setName]=useState("");
+  const [fallback,setFallback]=useState("");
+  const fields=catalog.available?catalog.fields:[];
+  const key=choice==="new"?name.trim():choice.slice(6);
+  const valid=/^[\w.-]+$/.test(key)&&!["__proto__","constructor","prototype"].includes(key);
+  function insert(){
+    if(!valid)return;
+    onInsert(key,fallback);
+    setName("");setFallback("");
+  }
+  return <section aria-label="Campaign variables" className="max-w-xl space-y-3 rounded-lg border p-4">
+    <h3 className="font-semibold">Insert a variable</h3>
+    {!catalog.available&&<p role="status" className="text-sm text-muted-foreground">Database fields unavailable or loading; you can add a custom variable.</p>}
+    <label className="grid gap-1 text-sm">Variable source<select className={field} value={choice} onChange={e=>{setChoice(e.target.value);setFallback("");}}>
+      <optgroup label="Database fields">{fields.map(item=><option key={item.key} value={"field:"+item.key}>{item.label}</option>)}{!fields.length&&<option disabled>No fields available</option>}</optgroup>
+      <option value="new">New variable</option>
+    </select></label>
+    {choice==="new"&&<label className="grid gap-1 text-sm">Variable name<input dir="ltr" className={field} value={name} onChange={e=>setName(e.target.value)} placeholder="first_name"/></label>}
+    <label className="grid gap-1 text-sm">Default value<input className={field} dir="auto" value={fallback} onChange={e=>setFallback(e.target.value)}/></label>
+    <p className="text-xs text-muted-foreground">Used when the recipient has no value for this variable.</p>
+    <Button type="button" disabled={!valid} onClick={insert}>Insert variable</Button>
+    {Object.entries(draft.variableDefaults).length>0&&<dl className="space-y-1 text-sm">{Object.entries(draft.variableDefaults).map(([k,v])=><div key={k} className="flex flex-wrap gap-2"><dt><bdi dir="ltr">{k}</bdi></dt><dd dir="auto">{v||"(empty)"}</dd></div>)}</dl>}
+  </section>;
+}
+
+export default function Campaigns() {
+  const {i18n}=useTranslation();
+  const rtl = i18n.dir(i18n.language) === "rtl";
+  const tr = (en:string,he:string) => rtl?he:en;
+  const [input,setInput]=useState("");
+  const [manualIds,setIds]=useState<string[]>([]);
+  const catalog=useQuery({queryKey:["campaign-catalog"],queryFn:discoverCampaigns,retry:false});
+  const ids=catalog.data?.map(c=>c.id)??manualIds;
+  const [selected,setSelected]=useState("");
+  const [filters,setFilters]=useState<ReplyFilters>(readReplyFilters);
+  const {campaign,sender,language,waiting,unread}=filters;
+  function updateFilters(next:ReplyFilters){
+    setFilters(next);
+    setSelected("");
+    if(!writeReplyFilters(next))setError("Reply filters could not be saved in this browser.");
+  }
+  const [drafts,setDrafts]=useState<Record<string,string>>({});
+  const [quickReplies,setQuickReplies]=useState<QuickReply[]>(readQuickReplies);
+  function updateQuickReplies(next:QuickReply[]){
+    setQuickReplies(next);
+    if(!writeQuickReplies(next))setError("Quick replies could not be saved in this browser.");
+  }
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [view,setView]=useState<"replies"|"statistics"|"create"|"preview"|"retro">("replies");
+  const [templates,setTemplates]=useState<Record<string,string>>({en:""});
+  const [templateButtons,setTemplateButtons]=useState<Record<string,CampaignButton[]>>({});
+  const [templateLanguage,setTemplateLanguage]=useState("en");
+  const [newLanguage,setNewLanguage]=useState("");
+  const [fallbackLanguage,setFallbackLanguage]=useState("en");
+  const [optOutKeywords,setOptOutKeywords]=useState<Record<string,string>>({});
+  const [cooldownDays,setCooldownDays]=useState("");
+  const [campaignName,setCampaignName]=useState("");
+  const [dailyCap,setDailyCap]=useState("");
+  const [saveBusy,setSaveBusy]=useState(false);
+  const [savedId,setSavedId]=useState("");
+  const [saveUncertain,setSaveUncertain]=useState(false);
+  const [saveError,setSaveError]=useState("");
+  const [ruleValues,setRuleValues]=useState({language:{recipientValue:"",senderValue:""},region:{recipientValue:"",senderValue:""}});
+  const [audience,setAudience]=useState<{sources:("imported"|"contacts")[];combine:"AND"|"OR"}>({sources:["imported"],combine:"OR"});
+  const [routing,setRouting]=useState<{language:"prefer"|"mandatory";region:"prefer"|"mandatory"}>({language:"prefer",region:"prefer"});
+  const [variableDefaults,setVariableDefaults]=useState<Record<string,string>>({});
+  const creationDraft:CampaignTemplateDraft={text:templates[templateLanguage]??"",variableDefaults};
+  type Selection={start:number;end:number};
+  const templateRef=useRef<HTMLTextAreaElement>(null);
+  const replyRef=useRef<HTMLTextAreaElement>(null);
+  const selections=useRef<Record<string,Selection>>({});
+  function rememberSelection(key:string,element:HTMLTextAreaElement){
+    selections.current[key]={start:element.selectionStart,end:element.selectionEnd};
+  }
+  function insertAtCursor(key:string,text:string,insert:string,ref:React.RefObject<HTMLTextAreaElement>){
+    const selection=selections.current[key]??{start:text.length,end:text.length};
+    const start=Math.min(selection.start,text.length);
+    const end=Math.min(selection.end,text.length);
+    const position=start+insert.length;
+    selections.current[key]={start:position,end:position};
+    const element=ref.current;
+    const origin=document.activeElement;
+    requestAnimationFrame(()=>{if(element&&element.isConnected&&ref.current===element&&element.dataset.composerKey===key&&document.activeElement===origin){element.focus();element.setSelectionRange(position,position);}});
+    return text.slice(0,start)+insert+text.slice(end);
+  }
+  function insertTemplateVariable(key:string,fallback:string){
+    const composerKey="template:"+templateLanguage;
+    const next=insertAtCursor(composerKey,templates[templateLanguage]??"","{{"+key+"}}",templateRef);
+    setTemplates(previous=>({...previous,[templateLanguage]:next}));
+    setVariableDefaults(previous=>({...previous,[key]:fallback}));
+  }
+  function insertReplyValue(value:string){
+    const key="reply:"+selected;
+    const next=insertAtCursor(key,drafts[selected]??"",value,replyRef);
+    setDrafts(previous=>({...previous,[selected]:next}));
+  }
+  const nextLanguage=newLanguage.trim().toLowerCase();
+  const canAddLanguage=/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(nextLanguage)&&!Object.prototype.hasOwnProperty.call(templates,nextLanguage);
+  function addLanguage(){
+    if(!canAddLanguage)return;
+    setTemplates(previous=>({...previous,[nextLanguage]:""}));
+    setTemplateLanguage(nextLanguage);
+    setNewLanguage("");
+  }
+  const wholeNumber=(value:string)=>value!==""&&Number.isSafeInteger(Number(value))&&Number(value)>=0;
+  const rulesValid=Object.values(ruleValues).every(rule=>!!rule.recipientValue.trim()===!!rule.senderValue.trim());
+  const canSave=!!campaignName.trim()&&wholeNumber(dailyCap)&&wholeNumber(cooldownDays)&&Object.values(templates).every(text=>!!text.trim())&&rulesValid&&!saveBusy&&!savedId&&!saveUncertain;
+  async function saveCampaign(){
+    if(!canSave)return;
+    const payload={
+      name:campaignName.trim(),audience,
+      templates:Object.fromEntries(Object.entries(templates).map(([lang,text])=>[lang,{text,...(templateButtons[lang]?.length?{buttons:templateButtons[lang]}:{})}])),
+      variableDefaults,fallbackLanguage,participatingInstances:"all" as const,defaultDailyCap:Number(dailyCap),
+      routingRules:(["language","region"] as const).filter(rule=>!!ruleValues[rule].recipientValue.trim()).map(dimension=>({dimension,recipientValue:ruleValues[dimension].recipientValue.trim(),senderValue:ruleValues[dimension].senderValue.trim(),enforcement:routing[dimension]})),
+      cooldownDays:Number(cooldownDays),optOutKeywords:Object.fromEntries(Object.entries(optOutKeywords).map(([lang,text])=>[lang,text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)])),
+    };
+    setSaveBusy(true);setSaveError("");let created="";
+    try{
+      created=await createCampaign(payload);
+      if(!await confirmCampaignTemplates(created,payload))throw new Error("Template verification failed");
+      setSavedId(created);await catalog.refetch();
+    }catch{setSaveUncertain(true);setSaveError(created?"Campaign "+created+" was created, but its saved templates could not be verified. Check the campaign before retrying.":"Save could not be confirmed. Check the campaign list before retrying to avoid duplicates.");}
+    finally{setSaveBusy(false);}
+  }
+  const variableFields=useQuery({queryKey:["campaign-variable-fields"],queryFn:discoverVariableFields,enabled:view==="create",retry:false});
+  const [chosenStatsId,setStatsId]=useState("");
+  const statsId=ids.includes(chosenStatsId)?chosenStatsId:ids[0]??"";
+  const [older,setOlder]=useState<Record<string,CampaignMessage[]>>({});
+  const [pages,setPages]=useState<Record<string,number>>({});
+  const [finished,setFinished]=useState<Record<string,boolean>>({});
+  const instances=useFetchInstances();
+  const replies=useQuery({queryKey:["campaign-replies",ids],enabled:ids.length>0,retry:false,queryFn:async()=> (await Promise.all(ids.map(listCampaignReplies))).flat()});
+  const rows=replies.data??[];
+  const unreadInstances=(instances.data??[]).filter(i=>rows.some(r=>r.instanceId===i.id)).map(i=>({id:i.id,name:i.name})).sort((a,b)=>a.id.localeCompare(b.id));
+  const unreadQuery=useQuery({queryKey:["campaign-unread",unreadInstances],enabled:unread&&unreadInstances.length>0,retry:false,queryFn:()=>campaignUnreadCounts(unreadInstances)});
+  const unreadCount=(row:CampaignThread)=>/^\+[1-9]\d+$/.test(row.phone)?unreadQuery.data?.[row.instanceId]?.[row.phone.slice(1)+"@s.whatsapp.net"]:undefined;
+  const active=rows.find(r=>threadKey(r)===selected);
+  const instanceName=instances.data?.find(i=>i.id===active?.instanceId)?.name;
+  const history=useQuery({queryKey:["campaign-history",selected,instanceName],enabled:!!active&&!!instanceName,retry:false,queryFn:()=>campaignHistory(instanceName!,active!.phone,1)});
+  const statuses=useQuery({queryKey:["campaign-statuses",active?.campaignId],enabled:!!active,retry:false,queryFn:()=>campaignResults.statuses(active!.campaignId)});
+  const outcomes=useQuery({queryKey:["campaign-outcomes",active?.campaignId,active?.phone],enabled:!!active,retry:false,queryFn:()=>campaignResults.outcome(active!.campaignId,active!.phone)});
+  const stats=useQuery({queryKey:["campaign-stats",statsId],enabled:view==="statistics"&&!!statsId,retry:false,queryFn:()=>campaignResults.stats(statsId)});
+  const current=outcomes.data?.current;
+  const [actor,setActor]=useState("");
+  const [edits,setEdits]=useState<Record<string,{statusId:string;note:string}>>({});
+  const edit=edits[selected]??{statusId:current?.statusId??"",note:current?.note??""};
+  const visible=rows.filter(r=>(!campaign||r.campaignId===campaign)&&(!sender||r.instanceId===sender)&&(!language||r.language===language)&&(!waiting||(!r.optedOut&&r.replies.at(-1)?.direction==="inbound"))&&(!unread||(unreadCount(r)??0)>0));
+  const label=(r:CampaignThread)=>instances.data?.find(i=>i.id===r.instanceId)?.name??r.instanceId;
+  const messages=mergeHistory([...(older[selected]??[]),...(history.data?.messages??[])],active?.replies??[]);
+  async function send(){
+    if(!active||busy||!(drafts[selected]??"").trim())return;
+    const key=selected;setBusy(true);setError("");
+    try{await sendCampaignReply(active,drafts[key]);setDrafts(d=>({...d,[key]:""}));await replies.refetch();await history.refetch();}
+    catch{setError("Could not send reply. Check the conversation before retrying.");}finally{setBusy(false);}
+  }
+  async function loadOlder(){
+    if(!active||!instanceName||busy)return;
+    const key=selected;const page=(pages[key]??1)+1;setBusy(true);setError("");
+    try{const result=await campaignHistory(instanceName,active.phone,page);setOlder(o=>({...o,[key]:[...(o[key]??[]),...result.messages]}));setPages(p=>({...p,[key]:page}));setFinished(f=>({...f,[key]:!result.more}));}
+    catch{setError("Could not load older messages.");}finally{setBusy(false);}
+  }
+  const canMark=!!active&&!!statuses.data?.some(s=>s.id===edit.statusId)&&!!actor.trim()&&!busy&&(edit.statusId!==current?.statusId||edit.note!==(current?.note??""));
+  async function mark(){
+    if(!active||!canMark)return;
+    setBusy(true);setError("");
+    try{await campaignResults.mark(active.campaignId,active.phone,edit.statusId,edit.note,actor.trim());await outcomes.refetch();if(statsId===active.campaignId)await stats.refetch();}catch{setError("Could not save outcome.");}finally{setBusy(false);}
+  }
+  async function download(format:"csv"|"json"){
+    setError("");try{await campaignResults.download(statsId,format);}catch{setError("Export unavailable. Try again when the results API is supported.");}
+  }
+  return <section dir={rtl?"rtl":"ltr"} className="mx-auto max-w-6xl space-y-4">
+    <h1 className="text-xl font-semibold">{tr("Campaigns","קמפיינים")}</h1>
+    {catalog.isFetching?<p role="status">Loading campaigns…</p>:catalog.isError?<form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();const next=[...new Set(input.split(",").map(s=>s.trim()).filter(Boolean))];setIds(next);setStatsId(next[0]??"");setSelected("");}}>
+      <label className="grid gap-1 text-sm">Campaign IDs<input className={field} value={input} onChange={e=>setInput(e.target.value)} placeholder="ID, ID…" /></label><Button type="submit">Load campaigns</Button>
+      <p className="text-xs text-muted-foreground">Campaign discovery unavailable. Enter known campaign IDs.</p>
+    </form>:catalog.data?.length===0?<p role="status">{tr("No campaigns available.","אין קמפיינים זמינים.")}</p>:null}
+    <nav className="flex flex-wrap gap-2" aria-label="Campaign views"><Button variant={view==="replies"?"default":"outline"} onClick={()=>setView("replies")}>{tr("Replies","תשובות")}</Button><Button variant={view==="statistics"?"default":"outline"} onClick={()=>setView("statistics")}>{tr("Statistics","סטטיסטיקה")}</Button><Button variant={view==="create"?"default":"outline"} onClick={()=>setView("create")}>{tr("Create campaign","יצירת קמפיין")}</Button><Button variant={view==="preview"?"default":"outline"} onClick={()=>setView("preview")}>{tr("Planning preview","תצוגה מקדימה")}</Button><Button variant={view==="retro"?"default":"outline"} onClick={()=>setView("retro")}>{tr("Find sent messages","איתור הודעות שנשלחו")}</Button></nav>
+    {error&&<p role="alert">{error}</p>}
+    {view==="retro"?<RetroMatch campaigns={ids.map(id=>({id,name:catalog.data?.find(c=>c.id===id)?.name??id}))} onApproved={()=>{replies.refetch();}}/>:view==="preview"?<PlanningPreview campaigns={ids.map(id=>({id,name:catalog.data?.find(c=>c.id===id)?.name??id}))}/>:view==="create"?<section className="max-w-2xl space-y-4" aria-label="Campaign creation draft"><h2 className="font-semibold">Campaign template draft</h2><p className="text-sm text-muted-foreground">Saving creates a campaign; it does not start sending.</p><fieldset disabled={saveBusy||!!savedId||saveUncertain} className="space-y-4"><div className="grid gap-3 sm:grid-cols-2"><label className="grid gap-1 text-sm">Campaign name<input className={field} value={campaignName} onChange={e=>setCampaignName(e.target.value)}/></label><label className="grid gap-1 text-sm">Daily cap per number<input className={field} type="number" min={0} step={1} value={dailyCap} onChange={e=>setDailyCap(e.target.value)}/></label></div><div className="grid gap-3 sm:grid-cols-2"><label className="grid gap-1 text-sm">Template language<select className={field} value={templateLanguage} onChange={e=>setTemplateLanguage(e.target.value)}>{Object.keys(templates).map(code=><option key={code} value={code}>{code}</option>)}</select></label><label className="grid gap-1 text-sm">Fallback language<select className={field} value={fallbackLanguage} onChange={e=>setFallbackLanguage(e.target.value)}>{Object.keys(templates).map(code=><option key={code} value={code}>{code}</option>)}</select></label></div><div className="flex flex-wrap items-end gap-2"><label className="grid gap-1 text-sm">Add language code<input className={field} dir="ltr" value={newLanguage} placeholder="he" onChange={e=>setNewLanguage(e.target.value)}/></label><Button type="button" disabled={!canAddLanguage} onClick={addLanguage}>Add language</Button></div><label className="grid gap-1 text-sm">Message template<textarea ref={templateRef} data-composer-key={"template:"+templateLanguage} className={field} dir="auto" lang={templateLanguage} rows={4} value={creationDraft.text} onSelect={e=>rememberSelection("template:"+templateLanguage,e.currentTarget)} onChange={e=>setTemplates(previous=>({...previous,[templateLanguage]:e.target.value}))}/></label><CampaignButtons key={"buttons:"+templateLanguage} language={templateLanguage} buttons={templateButtons[templateLanguage]??[]} onChange={buttons=>setTemplateButtons(previous=>({...previous,[templateLanguage]:buttons}))}/><CampaignVariablePicker key={"variables:"+templateLanguage} catalog={variableFields.data?{available:true,fields:variableFields.data.map(f=>({key:f.name,label:f.name}))}:{available:false}} draft={creationDraft} onInsert={insertTemplateVariable}/><fieldset className="space-y-3 rounded-lg border p-4"><legend className="px-1 font-semibold">Distribution rules</legend><p className="text-sm text-muted-foreground">Prefer matching numbers when available, or require a match. Existing conversation assignments and number eligibility remain subject to server rules.</p>{(["language","region"] as const).map(rule=><label key={rule} className="grid gap-1 text-sm">{rule==="language"?"Language matching":"Region matching"}<select className={field} value={routing[rule]} onChange={e=>setRouting(previous=>({...previous,[rule]:e.target.value==="mandatory"?"mandatory":"prefer"}))}><option value="prefer">Prefer match</option><option value="mandatory">Require match</option></select></label>)}<p className="text-sm text-muted-foreground">Optional: enter both values to add a matching rule. Empty pairs create no rule.</p>{(["language","region"] as const).map(rule=><div key={rule} className="grid gap-2 sm:grid-cols-2">{(["recipientValue","senderValue"] as const).map(part=><label key={part} className="grid gap-1 text-sm">{(part==="recipientValue"?"Recipient ":"Sender ")+rule}<input className={field} value={ruleValues[rule][part]} onChange={e=>{const value=e.target.value;setRuleValues(old=>({...old,[rule]:{...old[rule],[part]:value}}));}}/></label>)}</div>)}{!rulesValid&&<p role="alert">Enter both recipient and sender values for each rule.</p>}</fieldset><fieldset className="space-y-3 rounded-lg border p-4"><legend className="px-1 font-semibold">Audience sources</legend>{(["imported","contacts"] as const).map(source=><label key={source} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={audience.sources.includes(source)} disabled={audience.sources.length===1&&audience.sources.includes(source)} onChange={e=>{const checked=e.target.checked;setAudience(previous=>({...previous,sources:checked?[...previous.sources,source]:previous.sources.filter(item=>item!==source)}));}}/>{source==="imported"?"Imported recipient list":"Existing contacts and chats"}</label>)}{audience.sources.length===2&&<label className="grid gap-1 text-sm">Combine sources<select className={field} value={audience.combine} onChange={e=>setAudience(previous=>({...previous,combine:e.target.value==="AND"?"AND":"OR"}))}><option value="OR">Either source (OR)</option><option value="AND">Both sources (AND)</option></select></label>}<p className="text-sm text-muted-foreground">Source selection does not import or assign recipients.</p></fieldset><fieldset className="space-y-3 rounded-lg border p-4"><legend className="px-1 font-semibold">Recipient safety</legend><label className="grid gap-1 text-sm">Opt-out keywords ({templateLanguage})<textarea className={field} rows={3} dir="auto" lang={templateLanguage} value={optOutKeywords[templateLanguage]??""} onChange={e=>{const value=e.target.value;setOptOutKeywords(previous=>({...previous,[templateLanguage]:value}));}}/></label><p className="text-sm text-muted-foreground">One keyword per line. Opt-out applies to future campaigns as well.</p><label className="grid gap-1 text-sm">Cross-campaign cooldown (days)<input className={field} type="number" min={0} step={1} value={cooldownDays} aria-invalid={cooldownDays!==""&&(!Number.isSafeInteger(Number(cooldownDays))||Number(cooldownDays)<0)} onChange={e=>setCooldownDays(e.target.value)}/></label>{cooldownDays!==""&&(!Number.isSafeInteger(Number(cooldownDays))||Number(cooldownDays)<0)&&<p role="alert">Enter a nonnegative whole number of days.</p>}<p className="text-sm text-muted-foreground">No messages are sent when these settings are saved.</p></fieldset></fieldset><Button type="button" disabled={!canSave} onClick={saveCampaign}>Save campaign</Button>{!canSave&&!saveBusy&&!savedId&&!saveUncertain&&<p className="text-sm text-muted-foreground">Enter a name, daily cap, cooldown and text for each language; complete both sides of any routing rule.</p>}{saveBusy&&<p role="status">Saving campaign…</p>}{savedId&&<p role="status">Campaign saved and templates verified: <bdi dir="ltr">{savedId}</bdi>. Sending has not started.</p>}{saveError&&<p role="alert">{saveError}</p>}</section>:view==="replies"?<div className="grid gap-4 md:grid-cols-[minmax(240px,320px)_minmax(0,1fr)]">
+      <aside className={selected?"hidden md:block":"block"} aria-label="Campaign conversations">
+        <div className="grid min-w-0 grid-cols-1 gap-2">
+          <label className="grid min-w-0 gap-1 text-sm">{tr("Campaign","קמפיין")}<select aria-label="Campaign" className={field+" w-full"} value={campaign} onChange={e=>updateFilters({...filters,campaign:e.target.value})}><option value="">{tr("All campaigns","כל הקמפיינים")}</option>{campaign&&!ids.includes(campaign)&&<option value={campaign}>{campaign} (unavailable)</option>}{ids.map(id=><option key={id} value={id}>{catalog.data?.find(c=>c.id===id)?.name??id}</option>)}</select></label>
+          <label className="grid min-w-0 gap-1 text-sm">{tr("Sending number","מספר שולח")}<select aria-label="Sending number" className={field+" w-full"} value={sender} onChange={e=>updateFilters({...filters,sender:e.target.value})}><option value="">{tr("All numbers","כל המספרים")}</option>{sender&&!rows.some(r=>r.instanceId===sender)&&<option value={sender}>{sender} (unavailable)</option>}{[...new Set(rows.map(r=>r.instanceId))].map(id=><option key={id} value={id}>{instances.data?.find(i=>i.id===id)?.name??id}</option>)}</select></label>
+          <label className="grid min-w-0 gap-1 text-sm">{tr("Language","שפה")}<select aria-label="Language" className={field+" w-full"} value={language} onChange={e=>updateFilters({...filters,language:e.target.value})}><option value="">{tr("All languages","כל השפות")}</option>{language&&!rows.some(r=>r.language===language)&&<option value={language}>{language} (unavailable)</option>}{[...new Set(rows.map(r=>r.language))].map(l=><option key={l}>{l}</option>)}</select></label>
+          <label className="text-sm"><input type="checkbox" checked={unread} onChange={e=>updateFilters({...filters,unread:e.target.checked})}/> {tr("Unread","לא נקראו")}</label>
+          <label className="text-sm"><input type="checkbox" checked={waiting} onChange={e=>updateFilters({...filters,waiting:e.target.checked})}/> {tr("Waiting for reply","ממתין לתשובה")}</label>
+        </div>
+        {(campaign||sender||language||waiting||unread)&&visible.length>0&&<Button variant="outline" onClick={()=>updateFilters({...emptyReplyFilters})}>{tr("Clear filters","ניקוי סינון")}</Button>}
+        {unread&&<div className="my-2 space-y-1 text-xs text-muted-foreground">
+          <p>{tr("Unread counts are for the whole chat. Opening a conversation here does not mark it read.","מספר ההודעות שלא נקראו מתייחס לכל השיחה. פתיחת השיחה כאן אינה מסמנת אותה כנקראה.")}</p>
+          {unreadQuery.isFetching?<p role="status">{tr("Loading unread counts…","טוען נתוני הודעות שלא נקראו…")}</p>:rows.some(r=>unreadCount(r)===undefined)?<p role="status">{tr("Unread status is unavailable for some conversations; they are excluded from this filter.","נתוני הודעות שלא נקראו אינם זמינים בחלק מהשיחות; הן אינן מוצגות בסינון זה.")}</p>:null}
+          <Button type="button" variant="outline" disabled={unreadQuery.isFetching||unreadInstances.length===0} onClick={()=>unreadQuery.refetch()}>{tr("Refresh unread counts","רענון נתוני הודעות שלא נקראו")}</Button>
+        </div>}
+        {replies.isFetching?<p role="status">Loading conversations…</p>:replies.isError?<><p role="alert">Could not load conversations.</p><Button onClick={()=>replies.refetch()}>Retry</Button></>:!visible.length?<div className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground" role="status">{rows.length?tr("No conversations match your filters.","אין שיחות התואמות לסינון.") :tr("No campaign conversations.","אין שיחות בקמפיינים.")}{rows.length>0&&<div className="mt-2"><Button variant="outline" onClick={()=>updateFilters({...emptyReplyFilters})}>{tr("Clear filters","ניקוי סינון")}</Button></div>}</div>:visible.map(r=><button key={threadKey(r)} className="block w-full rounded border p-3 text-start" aria-pressed={selected===threadKey(r)} onClick={()=>setSelected(threadKey(r))}><bdi dir="ltr">{r.phone}</bdi><p className="text-xs">{label(r)} · {r.language} · {r.campaignId}</p><p dir="auto">{r.replies.at(-1)?.text.split(/(\+\d[\d -]{5,}\d)/g).map((part,index)=>part.startsWith("+")?<bdi key={index} dir="ltr">{part}</bdi>:part)}</p>{r.optedOut?<p>{tr("Opted out","הוסר מרשימת התפוצה")}</p>:r.replies.at(-1)?.direction==="inbound"?<p>{tr("Waiting","ממתין")}</p>:null}</button>)}
+      </aside>
+      <article className={active?"min-w-0 space-y-3 rounded border p-3":"hidden rounded border p-3 md:block"} aria-label="Selected conversation" onKeyDown={e=>{if(e.key==="Escape"&&!e.nativeEvent.isComposing)setSelected("");}}>
+        {!active?<div className="flex min-h-40 items-center justify-center p-4 text-center text-sm text-muted-foreground"><p>{replies.isFetching?tr("Loading conversations…","טוען שיחות…"):replies.isError?tr("Conversations unavailable.","השיחות אינן זמינות."):!visible.length?tr("No conversations to display.","אין שיחות להצגה."):tr("Choose a conversation.","בחרו שיחה.")}</p></div>:<>
+          <header className="flex flex-wrap items-center gap-2"><Button variant="outline" onClick={()=>setSelected("")}>Back</Button><bdi dir="ltr" className="font-semibold">{active.phone}</bdi><span>{label(active)}</span>{current&&<span style={{borderInlineStart:"4px solid "+(statuses.data?.find(s=>s.id===current.statusId)?.color??"currentColor"),paddingInlineStart:6}}>{statuses.data?.find(s=>s.id===current.statusId)?.name??"Outcome unavailable"}</span>}</header>
+          {statuses.isFetching||outcomes.isFetching?<p role="status">Loading outcomes…</p>:statuses.isError||outcomes.isError?<p>{unavailable}</p>:outcomes.data&&Array.isArray(statuses.data)?<div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
+            <label className="grid min-w-0 gap-1 text-sm">{tr("Outcome status","סטטוס טיפול")}<select className={field+" w-full"} aria-label="Outcome status" value={edit.statusId} onChange={e=>setEdits(v=>({...v,[selected]:{...edit,statusId:e.target.value}}))}><option value="">{tr("Select status","בחירת סטטוס")}</option>{statuses.data.map(s=><option key={s.id} value={s.id} style={{color:s.color}}>{s.name}</option>)}</select></label>
+            <input className={field} aria-label="Outcome note" placeholder={tr("Optional note","הערה (לא חובה)")} value={edit.note} onChange={e=>setEdits(v=>({...v,[selected]:{...edit,note:e.target.value}}))}/><div className="flex min-w-0 items-center gap-2 sm:col-span-2"><input className={field+" flex-1"} aria-label="Marked by" placeholder={tr("Your name","שמך")} value={actor} onChange={e=>setActor(e.target.value)}/><Button disabled={!canMark} onClick={()=>mark()}>{tr("Save outcome","שמירה")}</Button></div>
+            <small className="sm:col-span-2">{current?.markedBy} {current?.markedAt&&<bdi dir="ltr">{timestamp(current.markedAt)}</bdi>}</small>
+          </div>:<p>{unavailable}</p>}
+          {!instanceName?<p>History unavailable: sending instance not resolved.</p>:history.isFetching?<p role="status">Loading history…</p>:history.isError?<><p role="alert">Could not load history.</p><Button onClick={()=>history.refetch()}>Retry history</Button></>:null}
+          {(history.data?.more&&!finished[selected])&&<Button variant="outline" disabled={busy} onClick={()=>loadOlder()}>Load older messages</Button>}
+          {!active.campaignMessageId&&!active.sentAt&&<p className="text-xs text-muted-foreground">Campaign start reference unavailable; history is shown without an inferred marker.</p>}
+          <div role="log" className="max-h-[50vh] space-y-2 overflow-auto rounded bg-muted/30 p-3">{messages.map((m,i)=>{
+            const marker=active.campaignMessageId?m.id===active.campaignMessageId:!!active.sentAt&&m.createdAt>=active.sentAt&&(i===0||messages[i-1].createdAt<active.sentAt);
+            return <div key={m.id}>{marker&&<p className="my-2 border-y py-1 text-center text-xs">{tr("Campaign started","תחילת הקמפיין")} · {active.campaignId}</p>}<div className={"max-w-[85%] rounded border bg-card p-2 "+(m.direction==="outbound"?"ms-auto":"me-auto")}><p dir="auto" className="whitespace-pre-wrap break-words">{m.text.split(/(\+\d[\d -]{5,}\d)/g).map((part,index)=>part.startsWith("+")?<bdi key={index} dir="ltr">{part}</bdi>:part)}</p><small><bdi dir="ltr">{timestamp(m.createdAt)}</bdi></small></div></div>;
+          })}</div>
+          {!active.optedOut&&<ReplyVariables key={selected} instanceName={instanceName} phone={active.phone} disabled={busy} onInsert={insertReplyValue}/>}
+          {!active.optedOut&&<QuickReplies key={active.language} language={active.language} items={quickReplies} disabled={busy} onAdd={item=>updateQuickReplies(quickReplies.some(x=>x.language===item.language&&x.text===item.text)?quickReplies:[...quickReplies,item])} onRemove={item=>updateQuickReplies(quickReplies.filter(x=>x.language!==item.language||x.text!==item.text))} onInsert={text=>setDrafts(old=>({...old,[selected]:old[selected]?old[selected]+"\n"+text:text}))}/>}
+          {active.optedOut?<p>Opted out · Replies disabled</p>:<div className="flex gap-2"><textarea ref={replyRef} data-composer-key={"reply:"+selected} onSelect={e=>rememberSelection("reply:"+selected,e.currentTarget)} aria-label="Write a reply" dir="auto" className={field+" flex-1"} value={drafts[selected]??""} disabled={busy} onChange={e=>setDrafts(d=>({...d,[selected]:e.target.value}))} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send();}}}/><Button disabled={busy||!(drafts[selected]??"").trim()} onClick={()=>send()}>Send from {label(active)}</Button></div>}
+        </>}
+      </article>
+    </div>:<section className="space-y-3" aria-label="Campaign statistics">
+      <select className={field} aria-label="Statistics campaign" value={statsId} onChange={e=>setStatsId(e.target.value)}>{ids.map(id=><option key={id} value={id}>{catalog.data?.find(c=>c.id===id)?.name??id}</option>)}</select>
+      {stats.isFetching?<p role="status">Loading statistics…</p>:stats.isError?<><p role="alert">{unavailable}</p><Button onClick={()=>stats.refetch()}>Retry statistics</Button></>:stats.data?.totals?<><StatisticsTotals totals={stats.data.totals} rtl={rtl}/>
+      <h2>Outcomes by status</h2>{stats.data.byStatus?.map(s=><p key={s.status.id} style={{borderInlineStart:"4px solid "+s.status.color,paddingInlineStart:8}}>{s.status.name}: {s.count} · {s.rate}%</p>)}
+      {(["bySender","byLanguage"] as const).map(key=><section key={key}><h2>{key==="bySender"?"By sending number":"By language"}</h2>{stats.data?.[key]?.map(g=><p key={g.label}>{key==="bySender"?(instances.data?.find(i=>i.id===g.label)?.name??g.label):g.label}: {Object.entries(g.totals).map(([k,v])=>k+" "+v).join(" · ")}</p>)}</section>)}
+      <h2>Activity over time</h2>{stats.data.timeline?.map(day=><div key={day.day}><bdi>{day.day}</bdi>{(["sent","replied","optedOut","successes"] as const).map(k=><div key={k}>{k} <progress aria-label={k+" "+day.day} max={Math.max(1,...stats.data!.timeline.map(d=>d[k]))} value={day[k]}/> {day[k]}</div>)}</div>)}
+      <div aria-label="Results exports" role="group" className="flex flex-wrap gap-2"><Button onClick={()=>download("csv")}>Export CSV</Button><Button onClick={()=>download("json")}>Export JSON</Button></div></>:<p>{statsId?unavailable:"No campaign selected."}</p>}
+    </section>}
+  </section>;
+}

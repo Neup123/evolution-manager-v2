@@ -1,0 +1,215 @@
+import {test,expect} from "@playwright/test";
+
+test("planning preview refreshes read-only assignments without locking",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const methods:string[]=[];
+  let refreshed=false;
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo campaign"}]}}));
+  await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:[]}}));
+  await page.route("**/campaigns/demo/preview",r=>{
+    methods.push(r.request().method());
+    const assignments=[{phone:"+12025550101",instanceId:"sender-a",language:"en"},refreshed?{phone:"+12025550102",instanceId:"sender-b",language:"he"}:{phone:"+12025550102",excluded:"cooldown"}];
+    return r.fulfill({json:{asOf:refreshed?"2026-12-25T10:01:00Z":"2026-12-25T10:00:00Z",recipientCount:2,assignedCount:refreshed?2:1,assignments}});
+  });
+  await page.goto("/manager/campaigns");
+  const firstResponse=page.waitForResponse(response=>new URL(response.url()).pathname==="/campaigns/demo/preview"&&response.request().method()==="GET");
+  await page.getByRole("button",{name:"Planning preview",exact:true}).click();
+  expect((await firstResponse).status()).toBe(200);
+  const view=page.getByRole("region",{name:"Planning preview"});
+  await expect(view.locator("time")).toHaveText("2026-12-25T10:00:00Z");
+  await expect(view.getByText("cooldown",{exact:true})).toBeVisible();
+  const summary=view.getByRole("region",{name:"Assignments by sending number"});
+  await expect(summary.getByRole("row",{name:"sender-a en 1"})).toBeVisible();
+  await expect(summary.getByRole("row")).toHaveCount(2);
+  await expect(view.locator("dd")).toHaveText(["2","1"]);
+  await page.screenshot({path:"screenshots/manager-planning-preview.png",fullPage:true});
+  refreshed=true;
+  await view.getByRole("button",{name:"Refresh preview"}).click();
+  await expect(view.locator("time")).toHaveText("2026-12-25T10:01:00Z");
+  await expect(summary.getByRole("row",{name:"sender-b he 1"})).toBeVisible();
+  await expect(summary.getByRole("row",{name:"sender-a en 1"})).toBeVisible();
+  await expect(summary.getByRole("row")).toHaveCount(3);
+  await expect(view.getByText("cooldown",{exact:true})).toHaveCount(0);
+  await expect(view.locator("dd")).toHaveText(["2","2"]);
+  expect(methods).toEqual(["GET","GET"]);
+});
+
+test("planning view shows server-provided capacity and handles unavailable data",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  let response=0;
+  const methods:string[]=[];
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:[]}}));
+  await page.route("**/campaigns/demo/preview",r=>{
+    methods.push(r.request().method());
+    const values=[{instanceId:"sender-a",privateDailyCap:25,campaignDailyCap:40,effectiveCap:25,coldOpeningsUsed:10,remaining:15,projectedColdOpenings:4,projectedRemaining:11},{instanceId:"sender-b",privateDailyCap:null,campaignDailyCap:40,effectiveCap:40,coldOpeningsUsed:40,remaining:0,projectedColdOpenings:0,projectedRemaining:0}];
+    const numbers=response===0?values:response===1?undefined:response===2?[{...values[0],remaining:-1}]:[];
+    response++;
+    return r.fulfill({json:{asOf:"2026-12-25T10:00:00Z",recipientCount:1,assignedCount:1,assignments:[{phone:"+12025550101",instanceId:"sender-a",language:"en"}],...(numbers===undefined?{}:{numbers})}});
+  });
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:"Planning preview",exact:true}).click();
+  const view=page.getByRole("region",{name:"Planning preview"});
+  const capacity=view.getByRole("region",{name:"Sending number capacity"});
+  await expect(capacity.getByRole("row",{name:"sender-a 25 40 25 10 15 4 11"})).toBeVisible();
+  await expect(capacity.getByRole("row",{name:"sender-b Not set 40 40 40 0 0 0"})).toBeVisible();
+  await expect(capacity.getByText("Cold-opening counts are a snapshot.",{exact:false})).toBeVisible();
+  await page.screenshot({path:"screenshots/manager-planning-capacity.png",fullPage:true});
+  await view.getByRole("button",{name:"Refresh preview"}).click();
+  await expect(capacity.getByText("Capacity details are unavailable from this server.")).toBeVisible();
+  await view.getByRole("button",{name:"Refresh preview"}).click();
+  await expect(capacity.getByText("Capacity details are unavailable from this server.")).toBeVisible();
+  await view.getByRole("button",{name:"Refresh preview"}).click();
+  await expect(capacity.getByText("No sending numbers in this snapshot.")).toBeVisible();
+  expect(methods).toEqual(["GET","GET","GET","GET"]);
+});
+
+test("planning view explains server-reported cap constraints per excluded recipient",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const methods:string[]=[];
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:[]}}));
+  await page.route("**/campaigns/demo/preview",r=>{
+    methods.push(r.request().method());
+    return r.fulfill({json:{asOf:"2026-12-25T10:00:00Z",recipientCount:4,assignedCount:1,assignments:[
+      {phone:"+12025550101",excluded:"sticky_sender_unavailable",capBlocks:[{instanceId:"sender-a",category:"COLD",tiers:["number","campaign"]}]},
+      {phone:"+12025550102",excluded:"cooldown",capBlocks:[]},
+      {phone:"+12025550103",excluded:"no_eligible_sender",capBlocks:[{instanceId:"sender-b",category:"COLD",tiers:["unexpected"]}]},
+      {phone:"+12025550104",instanceId:"sender-c",language:"en",capBlocks:[]}
+    ]}});
+  });
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:"Planning preview",exact:true}).click();
+  const view=page.getByRole("region",{name:"Planning preview"});
+  const sticky=view.getByRole("row").filter({hasText:"+12025550101"});
+  await expect(sticky).toContainText("sticky_sender_unavailable");
+  await expect(sticky).toContainText("sender-a: Number cap, Campaign cap (COLD)");
+  await expect(view.getByRole("row").filter({hasText:"+12025550102"})).toContainText("No cap detail reported");
+  await expect(view.getByRole("row").filter({hasText:"+12025550103"})).toContainText("Cap details unavailable");
+  await expect(view.getByRole("row").filter({hasText:"+12025550104"})).not.toContainText("cap");
+  await page.screenshot({path:"screenshots/manager-planning-cap-blocks.png",fullPage:true});
+  expect(methods).toEqual(["GET"]);
+});
+
+test("planning view shows reported sender stickiness and handles inconsistent data",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const methods:string[]=[];
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:[]}}));
+  await page.route("**/campaigns/demo/preview",r=>{
+    methods.push(r.request().method());
+    return r.fulfill({json:{asOf:"2026-12-25T10:00:00Z",recipientCount:5,assignedCount:3,assignments:[
+      {phone:"+12025550101",instanceId:"sender-a",language:"en",previousInstanceId:"sender-a",sticky:true,stickinessSatisfied:true},
+      {phone:"+12025550102",excluded:"sticky_sender_unavailable",previousInstanceId:"sender-b",sticky:true,stickinessSatisfied:false,capBlocks:[]},
+      {phone:"+12025550103",instanceId:"sender-c",language:"en",previousInstanceId:null,sticky:false,stickinessSatisfied:false},
+      {phone:"+12025550104",excluded:"cooldown"},
+      {phone:"+12025550105",instanceId:"sender-d",language:"en",previousInstanceId:"sender-e",sticky:true,stickinessSatisfied:true}
+    ]}});
+  });
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:"Planning preview",exact:true}).click();
+  const view=page.getByRole("region",{name:"Planning preview"});
+  await expect(view.getByRole("row").filter({hasText:"+12025550101"})).toContainText("Previous sender: sender-a · Matched");
+  const blocked=view.getByRole("row").filter({hasText:"+12025550102"});
+  await expect(blocked).toContainText("sticky_sender_unavailable");
+  await expect(blocked).toContainText("Previous sender: sender-b · Not matched");
+  await expect(view.getByRole("row").filter({hasText:"+12025550103"})).toContainText("No previous sender reported");
+  await expect(view.getByRole("row").filter({hasText:"+12025550104"})).toContainText("Stickiness details unavailable");
+  await expect(view.getByRole("row").filter({hasText:"+12025550105"})).toContainText("Stickiness details unavailable");
+  await page.screenshot({path:"screenshots/manager-planning-stickiness.png",fullPage:true});
+  expect(methods).toEqual(["GET"]);
+});
+
+test("planning view uses the server region breakdown without guessing missing regions",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const methods:string[]=[];let calls=0;
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:[]}}));
+  await page.route("**/campaigns/demo/preview",r=>{
+    methods.push(r.request().method());calls++;
+    const numbers=calls===1?[{instanceId:"sender-a",plannedRecipients:3,breakdown:[{language:"en",region:"+1",recipients:2},{language:"he",region:null,recipients:1}]},{instanceId:"sender-b",plannedRecipients:1,breakdown:[{language:"en",region:"+30",recipients:1}]}]:calls===2?[{instanceId:"sender-a",plannedRecipients:4,breakdown:[{language:"en",region:"+1",recipients:2}]}]:calls===3?[{instanceId:"sender-a"}]:[];
+    return r.fulfill({json:{asOf:"2026-12-25T10:00:00Z",recipientCount:0,assignedCount:0,assignments:[],numbers}});
+  });
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:"Planning preview",exact:true}).click();
+  const view=page.getByRole("region",{name:"Planning preview"});
+  const breakdown=view.getByRole("region",{name:"Assignments by language and region"});
+  await expect(breakdown.getByRole("row",{name:"sender-a en +1 2"})).toBeVisible();
+  await expect(breakdown.getByRole("row",{name:"sender-a he Not reported 1"})).toBeVisible();
+  await expect(breakdown.getByRole("row",{name:"sender-b en +30 1"})).toBeVisible();
+  await page.screenshot({path:"screenshots/manager-planning-regions.png",fullPage:true});
+  await view.getByRole("button",{name:"Refresh preview"}).click();
+  await expect(breakdown.getByText("Language and region breakdown is unavailable from this server.")).toBeVisible();
+  await view.getByRole("button",{name:"Refresh preview"}).click();
+  await expect.poll(()=>calls).toBe(3);
+  await expect(breakdown.getByText("Language and region breakdown is unavailable from this server.")).toBeVisible();
+  await view.getByRole("button",{name:"Refresh preview"}).click();
+  await expect(breakdown.getByText("No assigned recipients in this breakdown.")).toBeVisible();
+  expect(methods).toEqual(["GET","GET","GET","GET"]);
+});
+
+test("planning view shows server-reported blocker tiers for excluded recipients",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const methods:string[]=[];
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:[]}}));
+  await page.route("**/campaigns/demo/preview",r=>{
+    methods.push(r.request().method());
+    return r.fulfill({json:{asOf:"2026-12-25T10:00:00Z",recipientCount:5,assignedCount:1,assignments:[
+      {phone:"+12025550101",excluded:"no_eligible_sender",blockers:[{tier:"availability",reason:"disconnected",instanceId:"sender-a"},{tier:"campaign",reason:"mandatory_routing",dimension:"region",instanceId:"sender-b"}]},
+      {phone:"+12025550102",excluded:"opted_out",blockers:[{tier:"global",reason:"opted_out"}]},
+      {phone:"+12025550103",excluded:"cooldown",blockers:[]},
+      {phone:"+12025550104",excluded:"no_eligible_sender",blockers:[{tier:"unexpected",reason:"unknown"}]},
+      {phone:"+12025550105",instanceId:"sender-c",language:"en"}
+    ]}});
+  });
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:"Planning preview",exact:true}).click();
+  const view=page.getByRole("region",{name:"Planning preview"});
+  const row=view.getByRole("row").filter({hasText:"+12025550101"});
+  await expect(row).toContainText("availability: disconnected · sender-a");
+  await expect(row).toContainText("campaign: mandatory_routing (region) · sender-b");
+  await expect(view.getByRole("row").filter({hasText:"+12025550102"})).toContainText("global: opted_out");
+  await expect(view.getByRole("row").filter({hasText:"+12025550103"})).toContainText("No blocker detail reported");
+  await expect(view.getByRole("row").filter({hasText:"+12025550104"})).toContainText("Blocker details unavailable");
+  await expect(view.getByRole("row").filter({hasText:"+12025550105"})).not.toContainText("Blocker details unavailable");
+  await page.screenshot({path:"screenshots/manager-planning-blockers.png",fullPage:true});
+  expect(methods).toEqual(["GET"]);
+});
+
+test("planning view shows reported outreach categories without inferring capacity use",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const methods:string[]=[];
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:[]}}));
+  await page.route("**/campaigns/demo/preview",r=>{
+    methods.push(r.request().method());
+    return r.fulfill({json:{asOf:"2026-12-25T10:00:00Z",recipientCount:6,assignedCount:5,assignments:[
+      {phone:"+12025550101",instanceId:"sender-a",language:"en",outreachCategory:"NEW"},
+      {phone:"+12025550102",instanceId:"sender-a",language:"en",outreachCategory:"ENGAGED"},
+      {phone:"+12025550103",instanceId:"sender-b",language:"en",outreachCategory:"DORMANT"},
+      {phone:"+12025550104",instanceId:"sender-b",language:"en"},
+      {phone:"+12025550105",instanceId:"sender-b",language:"en",outreachCategory:"unexpected"},
+      {phone:"+12025550106",excluded:"cooldown"}
+    ]}});
+  });
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:"Planning preview",exact:true}).click();
+  const view=page.getByRole("region",{name:"Planning preview"});
+  await expect(view.getByRole("row").filter({hasText:"+12025550101"})).toContainText("New");
+  await expect(view.getByRole("row").filter({hasText:"+12025550102"})).toContainText("Engaged");
+  await expect(view.getByRole("row").filter({hasText:"+12025550103"})).toContainText("Dormant");
+  await expect(view.getByRole("row").filter({hasText:"+12025550104"})).toContainText("Category unavailable");
+  await expect(view.getByRole("row").filter({hasText:"+12025550105"})).toContainText("Category unavailable");
+  await expect(view.getByRole("row").filter({hasText:"+12025550106"})).not.toContainText("Category unavailable");
+  await expect(view.getByText("Outreach category is reported by the preview; category alone does not determine capacity use.")).toBeVisible();
+  await page.screenshot({path:"screenshots/manager-planning-outreach.png",fullPage:true});
+  expect(methods).toEqual(["GET"]);
+});
