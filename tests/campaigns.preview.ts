@@ -182,3 +182,34 @@ test("planning view shows server-reported blocker tiers for excluded recipients"
   await page.screenshot({path:"screenshots/manager-planning-blockers.png",fullPage:true});
   expect(methods).toEqual(["GET"]);
 });
+
+test("planning view shows reported outreach categories without inferring capacity use",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const methods:string[]=[];
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:[]}}));
+  await page.route("**/campaigns/demo/preview",r=>{
+    methods.push(r.request().method());
+    return r.fulfill({json:{asOf:"2026-12-25T10:00:00Z",recipientCount:6,assignedCount:5,assignments:[
+      {phone:"+12025550101",instanceId:"sender-a",language:"en",outreachCategory:"NEW"},
+      {phone:"+12025550102",instanceId:"sender-a",language:"en",outreachCategory:"ENGAGED"},
+      {phone:"+12025550103",instanceId:"sender-b",language:"en",outreachCategory:"DORMANT"},
+      {phone:"+12025550104",instanceId:"sender-b",language:"en"},
+      {phone:"+12025550105",instanceId:"sender-b",language:"en",outreachCategory:"unexpected"},
+      {phone:"+12025550106",excluded:"cooldown"}
+    ]}});
+  });
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:"Planning preview",exact:true}).click();
+  const view=page.getByRole("region",{name:"Planning preview"});
+  await expect(view.getByRole("row").filter({hasText:"+12025550101"})).toContainText("New");
+  await expect(view.getByRole("row").filter({hasText:"+12025550102"})).toContainText("Engaged");
+  await expect(view.getByRole("row").filter({hasText:"+12025550103"})).toContainText("Dormant");
+  await expect(view.getByRole("row").filter({hasText:"+12025550104"})).toContainText("Category unavailable");
+  await expect(view.getByRole("row").filter({hasText:"+12025550105"})).toContainText("Category unavailable");
+  await expect(view.getByRole("row").filter({hasText:"+12025550106"})).not.toContainText("Category unavailable");
+  await expect(view.getByText("Outreach category is reported by the preview; category alone does not determine capacity use.")).toBeVisible();
+  await page.screenshot({path:"screenshots/manager-planning-outreach.png",fullPage:true});
+  expect(methods).toEqual(["GET"]);
+});
