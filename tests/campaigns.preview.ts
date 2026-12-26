@@ -34,3 +34,34 @@ test("planning preview refreshes read-only assignments without locking",async({p
   await expect(view.locator("dd")).toHaveText(["2","2"]);
   expect(methods).toEqual(["GET","GET"]);
 });
+
+test("planning view shows server-provided capacity and handles unavailable data",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  let response=0;
+  const methods:string[]=[];
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:[]}}));
+  await page.route("**/campaigns/demo/preview",r=>{
+    methods.push(r.request().method());
+    const values=[{instanceId:"sender-a",privateDailyCap:25,campaignDailyCap:40,effectiveCap:25,coldOpeningsUsed:10,remaining:15,projectedColdOpenings:4,projectedRemaining:11},{instanceId:"sender-b",privateDailyCap:null,campaignDailyCap:40,effectiveCap:40,coldOpeningsUsed:40,remaining:0,projectedColdOpenings:0,projectedRemaining:0}];
+    const numbers=response===0?values:response===1?undefined:response===2?[{...values[0],remaining:-1}]:[];
+    response++;
+    return r.fulfill({json:{asOf:"2026-12-25T10:00:00Z",recipientCount:1,assignedCount:1,assignments:[{phone:"+12025550101",instanceId:"sender-a",language:"en"}],...(numbers===undefined?{}:{numbers})}});
+  });
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:"Planning preview",exact:true}).click();
+  const view=page.getByRole("region",{name:"Planning preview"});
+  const capacity=view.getByRole("region",{name:"Sending number capacity"});
+  await expect(capacity.getByRole("row",{name:"sender-a 25 40 25 10 15 4 11"})).toBeVisible();
+  await expect(capacity.getByRole("row",{name:"sender-b Not set 40 40 40 0 0 0"})).toBeVisible();
+  await expect(capacity.getByText("Cold-opening counts are a snapshot.",{exact:false})).toBeVisible();
+  await page.screenshot({path:"screenshots/manager-planning-capacity.png",fullPage:true});
+  await view.getByRole("button",{name:"Refresh preview"}).click();
+  await expect(capacity.getByText("Capacity details are unavailable from this server.")).toBeVisible();
+  await view.getByRole("button",{name:"Refresh preview"}).click();
+  await expect(capacity.getByText("Capacity details are unavailable from this server.")).toBeVisible();
+  await view.getByRole("button",{name:"Refresh preview"}).click();
+  await expect(capacity.getByText("No sending numbers in this snapshot.")).toBeVisible();
+  expect(methods).toEqual(["GET","GET","GET","GET"]);
+});
