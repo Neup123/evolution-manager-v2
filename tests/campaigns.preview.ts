@@ -65,3 +65,31 @@ test("planning view shows server-provided capacity and handles unavailable data"
   await expect(capacity.getByText("No sending numbers in this snapshot.")).toBeVisible();
   expect(methods).toEqual(["GET","GET","GET","GET"]);
 });
+
+test("planning view explains server-reported cap constraints per excluded recipient",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const methods:string[]=[];
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:[]}}));
+  await page.route("**/campaigns/demo/preview",r=>{
+    methods.push(r.request().method());
+    return r.fulfill({json:{asOf:"2026-12-25T10:00:00Z",recipientCount:4,assignedCount:1,assignments:[
+      {phone:"+12025550101",excluded:"sticky_sender_unavailable",capBlocks:[{instanceId:"sender-a",category:"COLD",tiers:["number","campaign"]}]},
+      {phone:"+12025550102",excluded:"cooldown",capBlocks:[]},
+      {phone:"+12025550103",excluded:"no_eligible_sender",capBlocks:[{instanceId:"sender-b",category:"COLD",tiers:["unexpected"]}]},
+      {phone:"+12025550104",instanceId:"sender-c",language:"en",capBlocks:[]}
+    ]}});
+  });
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:"Planning preview",exact:true}).click();
+  const view=page.getByRole("region",{name:"Planning preview"});
+  const sticky=view.getByRole("row").filter({hasText:"+12025550101"});
+  await expect(sticky).toContainText("sticky_sender_unavailable");
+  await expect(sticky).toContainText("sender-a: Number cap, Campaign cap (COLD)");
+  await expect(view.getByRole("row").filter({hasText:"+12025550102"})).toContainText("No cap detail reported");
+  await expect(view.getByRole("row").filter({hasText:"+12025550103"})).toContainText("Cap details unavailable");
+  await expect(view.getByRole("row").filter({hasText:"+12025550104"})).not.toContainText("cap");
+  await page.screenshot({path:"screenshots/manager-planning-cap-blocks.png",fullPage:true});
+  expect(methods).toEqual(["GET"]);
+});
