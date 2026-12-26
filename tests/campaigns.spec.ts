@@ -320,6 +320,8 @@ test("variable picker uses field catalog and saved contact values without sendin
   await picker.getByRole("button",{name:"Insert value"}).click();
   await picker.getByLabel("Variable",{exact:true}).selectOption("manual");
   await picker.getByLabel("Value to insert").fill(" Hello");
+  await expect(picker.getByLabel("Value to insert")).toHaveValue(" Hello");
+  await expect(picker.getByRole("button",{name:"Insert value"})).toBeEnabled();
   await picker.getByRole("button",{name:"Insert value"}).click();
   await expect(reply).toHaveValue("Miriam City Hello");
   await expect(picker.getByText(/API-supplied recipient variables are not available/)).toBeVisible();

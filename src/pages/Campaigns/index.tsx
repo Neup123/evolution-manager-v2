@@ -104,7 +104,8 @@ export default function Campaigns() {
     const position=start+insert.length;
     selections.current[key]={start:position,end:position};
     const element=ref.current;
-    requestAnimationFrame(()=>{if(element&&element.isConnected&&ref.current===element&&element.dataset.composerKey===key){element.focus();element.setSelectionRange(position,position);}});
+    const origin=document.activeElement;
+    requestAnimationFrame(()=>{if(element&&element.isConnected&&ref.current===element&&element.dataset.composerKey===key&&document.activeElement===origin){element.focus();element.setSelectionRange(position,position);}});
     return text.slice(0,start)+insert+text.slice(end);
   }
   function insertTemplateVariable(key:string,fallback:string){
