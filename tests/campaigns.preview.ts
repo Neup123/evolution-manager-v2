@@ -123,3 +123,32 @@ test("planning view shows reported sender stickiness and handles inconsistent da
   await page.screenshot({path:"screenshots/manager-planning-stickiness.png",fullPage:true});
   expect(methods).toEqual(["GET"]);
 });
+
+test("planning view uses the server region breakdown without guessing missing regions",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const methods:string[]=[];let calls=0;
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:[]}}));
+  await page.route("**/campaigns/demo/preview",r=>{
+    methods.push(r.request().method());calls++;
+    const numbers=calls===1?[{instanceId:"sender-a",plannedRecipients:3,breakdown:[{language:"en",region:"+1",recipients:2},{language:"he",region:null,recipients:1}]},{instanceId:"sender-b",plannedRecipients:1,breakdown:[{language:"en",region:"+30",recipients:1}]}]:calls===2?[{instanceId:"sender-a",plannedRecipients:4,breakdown:[{language:"en",region:"+1",recipients:2}]}]:calls===3?[{instanceId:"sender-a"}]:[];
+    return r.fulfill({json:{asOf:"2026-12-25T10:00:00Z",recipientCount:0,assignedCount:0,assignments:[],numbers}});
+  });
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:"Planning preview",exact:true}).click();
+  const view=page.getByRole("region",{name:"Planning preview"});
+  const breakdown=view.getByRole("region",{name:"Assignments by language and region"});
+  await expect(breakdown.getByRole("row",{name:"sender-a en +1 2"})).toBeVisible();
+  await expect(breakdown.getByRole("row",{name:"sender-a he Not reported 1"})).toBeVisible();
+  await expect(breakdown.getByRole("row",{name:"sender-b en +30 1"})).toBeVisible();
+  await page.screenshot({path:"screenshots/manager-planning-regions.png",fullPage:true});
+  await view.getByRole("button",{name:"Refresh preview"}).click();
+  await expect(breakdown.getByText("Language and region breakdown is unavailable from this server.")).toBeVisible();
+  await view.getByRole("button",{name:"Refresh preview"}).click();
+  await expect.poll(()=>calls).toBe(3);
+  await expect(breakdown.getByText("Language and region breakdown is unavailable from this server.")).toBeVisible();
+  await view.getByRole("button",{name:"Refresh preview"}).click();
+  await expect(breakdown.getByText("No assigned recipients in this breakdown.")).toBeVisible();
+  expect(methods).toEqual(["GET","GET","GET","GET"]);
+});
