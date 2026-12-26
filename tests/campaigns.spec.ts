@@ -318,8 +318,7 @@ test("variable picker uses field catalog and saved contact values without sendin
   await expect(picker.getByText("Value unavailable from the contact lookup; enter a value below.")).toBeVisible();
   await picker.getByLabel("Value to insert").fill(" City");
   await picker.getByRole("button",{name:"Insert value"}).click();
-  await picker.getByLabel("Variable",{exact:true}).selectOption("new");
-  await picker.getByLabel("Variable name").fill("custom");
+  await picker.getByLabel("Variable",{exact:true}).selectOption("manual");
   await picker.getByLabel("Value to insert").fill(" Hello");
   await picker.getByRole("button",{name:"Insert value"}).click();
   await expect(reply).toHaveValue("Miriam City Hello");
@@ -511,4 +510,72 @@ test("history follows server pagination through a short middle page",async({page
   expect(await log.innerText()).toMatch(/Oldest[\s\S]*Middle[\s\S]*Newest/);
   expect(requests).toEqual([1,2,3]);
   await page.screenshot({path:"screenshots/manager-history-pagination.png",fullPage:true});
+});
+
+test("variable pickers insert at the selected cursor in both composers",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const writes:string[]=[];
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
+  await page.route("**/campaigns/**",r=>{
+    const url=r.request().url();if(r.request().method()!=="GET")writes.push(url);
+    if(url.endsWith("/variable-fields"))return r.fulfill({json:{fields:[{name:"contact.pushName",model:"Contact",field:"pushName",type:"String",nullable:true}]}});
+    if(url.endsWith("/replies"))return r.fulfill({json:{conversations:[{campaignId:"demo",phone:"+12025550101",instanceId:"a",language:"en",optedOut:false,replies:[]}]}});
+    return r.fulfill({status:404,json:{}});
+  });
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/chat/findMessages/**",r=>r.fulfill({json:{messages:{records:[]}}}));
+  await page.route("**/chat/findContacts/**",r=>r.fulfill({json:[{remoteJid:"12025550101@s.whatsapp.net",pushName:"Miriam"}]}));
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:"Create campaign",exact:true}).click();
+  const draft=page.getByRole("region",{name:"Campaign creation draft"});
+  const template=draft.getByLabel("Message template");
+  await template.fill("Hello world");
+  await template.press("Home");
+  for(let i=0;i<6;i++)await template.press("ArrowRight");
+  await template.press("Shift+End");
+  const variables=draft.getByRole("region",{name:"Campaign variables"});
+  await variables.getByLabel("Variable source").selectOption("field:contact.pushName");
+  await variables.getByLabel("Default value").fill("friend");
+  await variables.getByRole("button",{name:"Insert variable"}).click();
+  await expect(template).toHaveValue("Hello {{contact.pushName}}");
+  await expect(template).toBeFocused();
+  await page.screenshot({path:"screenshots/manager-template-variable-cursor.png",fullPage:true});
+  await page.getByRole("button",{name:"Replies",exact:true}).click();
+  await page.getByRole("button",{name:/12025550101/}).click();
+  const reply=page.getByRole("textbox",{name:"Write a reply"});
+  await reply.fill("Dear !");
+  await reply.press("Home");
+  for(let i=0;i<5;i++)await reply.press("ArrowRight");
+  await page.getByText("Insert a variable value",{exact:true}).click();
+  const picker=page.locator("details").filter({hasText:"Insert a variable value"});
+  await picker.getByLabel("Variable",{exact:true}).selectOption("contact.pushName");
+  await expect(picker.getByText("Saved contact value:",{exact:false})).toContainText("Miriam");
+  await picker.getByRole("button",{name:"Insert value"}).click();
+  await expect(reply).toHaveValue("Dear Miriam!");
+  await expect(reply).toBeFocused();
+  await page.screenshot({path:"screenshots/manager-reply-variable-cursor.png",fullPage:true});
+  expect(writes).toEqual([]);
+});
+
+test("variable picker explains an empty database catalog",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
+  await page.route("**/campaigns/**",r=>{
+    if(r.request().url().endsWith("/variable-fields"))return r.fulfill({json:{fields:[]}});
+    if(r.request().url().endsWith("/replies"))return r.fulfill({json:{conversations:[{campaignId:"demo",phone:"+12025550101",instanceId:"a",language:"en",optedOut:false,replies:[]}]}});
+    return r.fulfill({status:404,json:{}});
+  });
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/chat/findMessages/**",r=>r.fulfill({json:{messages:{records:[]}}}));
+  await page.route("**/chat/findContacts/**",r=>r.fulfill({json:[]}));
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:/12025550101/}).click();
+  await page.getByText("Insert a variable value",{exact:true}).click();
+  const picker=page.locator("details").filter({hasText:"Insert a variable value"});
+  await expect(picker.getByText("No database fields available.")).toBeVisible();
+  await expect(picker.getByRole("button",{name:"Insert value"})).toBeDisabled();
+  await picker.getByLabel("Variable",{exact:true}).selectOption("manual");
+  await picker.getByLabel("Value to insert").fill("Hello");
+  await picker.getByRole("button",{name:"Insert value"}).click();
+  await expect(page.getByRole("textbox",{name:"Write a reply"})).toHaveValue("Hello");
 });
