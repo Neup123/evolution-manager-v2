@@ -408,3 +408,76 @@ test("campaign draft buttons are optional, author configured and per language",a
   await expect(hebrew.getByText("מעוניין")).toBeVisible();
   expect(writes).toEqual([]);
 });
+
+test("saving a campaign persists authored buttons and preserves text-only templates",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const writes:{url:string;body:unknown}[]=[];
+  let saved:Record<string,unknown>|null=null;
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/**",r=>{
+    const url=r.request().url();
+    if(url.endsWith("/create")&&r.request().method()==="POST"){
+      const body=r.request().postDataJSON();writes.push({url,body});saved={...body,id:"created-1"};return r.fulfill({status:201,json:saved});
+    }
+    if(url.endsWith("/created-1")&&r.request().method()==="GET")return r.fulfill({json:saved});
+    if(r.request().method()!=="GET")writes.push({url,body:r.request().postDataJSON()});
+    return r.fulfill({status:404,json:{}});
+  });
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:saved?[{id:"created-1",name:"Outreach"}]:[]}}));
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:"Create campaign",exact:true}).click();
+  const draft=page.getByRole("region",{name:"Campaign creation draft"});
+  const save=draft.getByRole("button",{name:"Save campaign"});
+  await expect(save).toBeDisabled();
+  await draft.getByLabel("Campaign name").fill("Outreach");
+  await draft.getByLabel("Daily cap per number").fill("20");
+  await draft.getByLabel("Cross-campaign cooldown (days)").fill("14");
+  await draft.getByLabel("Message template").fill("Hello");
+  const buttons=draft.getByRole("group",{name:"Optional buttons (en)"});
+  await buttons.getByLabel("Button ID").fill("yes");
+  await buttons.getByLabel("Button label").fill("Yes please");
+  await buttons.getByRole("button",{name:"Add button"}).click();
+  await draft.getByLabel("Add language code").fill("he");
+  await draft.getByRole("button",{name:"Add language",exact:true}).click();
+  await draft.getByLabel("Message template").fill("שלום");
+  await draft.getByLabel("Existing contacts and chats").check();
+  await draft.getByLabel("Combine sources").selectOption("AND");
+  await draft.getByLabel("Recipient region").fill("+1");
+  await expect(save).toBeDisabled();
+  await draft.getByLabel("Sender region").fill("+1");
+  await draft.getByLabel("Region matching").selectOption("mandatory");
+  await expect(save).toBeEnabled();
+  await page.screenshot({path:"screenshots/manager-save-campaign-buttons.png",fullPage:true});
+  await save.click();
+  await expect(draft.getByText("Campaign saved and templates verified:",{exact:false})).toContainText("created-1");
+  await expect(save).toBeDisabled();
+  expect(writes).toHaveLength(1);
+  expect(writes[0].body).toEqual({name:"Outreach",audience:{sources:["imported","contacts"],combine:"AND"},templates:{en:{text:"Hello",buttons:[{id:"yes",label:"Yes please"}]},he:{text:"שלום"}},variableDefaults:{},fallbackLanguage:"en",participatingInstances:"all",defaultDailyCap:20,routingRules:[{dimension:"region",recipientValue:"+1",senderValue:"+1",enforcement:"mandatory"}],cooldownDays:14,optOutKeywords:{}});
+});
+
+test("campaign save blocks repeat submission when read-back differs",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  let creates=0;
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/**",r=>{
+    const url=r.request().url();
+    if(url.endsWith("/create")&&r.request().method()==="POST"){creates++;return r.fulfill({status:201,json:{id:"created-2"}});}
+    if(url.endsWith("/created-2"))return r.fulfill({json:{id:"created-2",templates:{en:{text:"Hello"}}}});
+    return r.fulfill({status:404,json:{}});
+  });
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:"Create campaign",exact:true}).click();
+  const draft=page.getByRole("region",{name:"Campaign creation draft"});
+  await draft.getByLabel("Campaign name").fill("Example");
+  await draft.getByLabel("Daily cap per number").fill("10");
+  await draft.getByLabel("Cross-campaign cooldown (days)").fill("14");
+  await draft.getByLabel("Message template").fill("Hello");
+  await draft.getByLabel("Button ID").fill("yes");
+  await draft.getByLabel("Button label").fill("Yes");
+  await draft.getByRole("button",{name:"Add button"}).click();
+  await draft.getByRole("button",{name:"Save campaign"}).click();
+  await expect(draft.getByRole("alert")).toContainText("created-2 was created, but its saved templates could not be verified");
+  await expect(draft.getByRole("button",{name:"Save campaign"})).toBeDisabled();
+  expect(creates).toBe(1);
+});

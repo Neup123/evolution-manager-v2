@@ -89,3 +89,27 @@ export async function campaignContactFields(instanceName:string,phone:string):Pr
   if(!Array.isArray(data))throw new Error("Invalid contacts response");
   return data.find((item:unknown)=>!!item&&typeof item==="object"&&(item as Record<string,unknown>).remoteJid===jid)??null;
 }
+
+export type CampaignDefinitionDraft = {
+  name:string; audience:{sources:("imported"|"contacts")[];combine:"AND"|"OR"};
+  templates:Record<string,{text:string;buttons?:{id:string;label:string}[]}>;
+  variableDefaults:Record<string,string>; fallbackLanguage:string; participatingInstances:"all";
+  defaultDailyCap:number; routingRules:{dimension:"language"|"region";recipientValue:string;senderValue:string;enforcement:"prefer"|"mandatory"}[];
+  cooldownDays:number; optOutKeywords:Record<string,string[]>;
+};
+export async function createCampaign(draft:CampaignDefinitionDraft):Promise<string> {
+  const {data}=await apiGlobal.post("/campaigns/create",draft);
+  if(typeof data?.id!=="string"||!data.id)throw new Error("Campaign creation not confirmed");
+  return data.id;
+}
+export async function confirmCampaignTemplates(id:string,draft:CampaignDefinitionDraft):Promise<boolean> {
+  const {data}=await apiGlobal.get("/campaigns/"+encodeURIComponent(id));
+  if(data?.id!==id||!data.templates||typeof data.templates!=="object")return false;
+  return Object.entries(draft.templates).every(([language,template])=>{
+    const saved=data.templates[language];
+    const buttons=template.buttons??[];
+    if(saved?.text!==template.text||!Array.isArray(saved.buttons??[]))return false;
+    const actual=saved.buttons??[];
+    return actual.length===buttons.length&&buttons.every((button,index)=>actual[index]?.id===button.id&&actual[index]?.label===button.label);
+  });
+}
