@@ -52,7 +52,7 @@ function DashboardInstance() {
       setActiveAction("refresh");
       await reloadInstance();
       toast.success("Instance status refreshed");
-    } catch (error) {
+    } catch {
       toast.error("Could not refresh the instance status");
     } finally {
       setActiveAction(null);

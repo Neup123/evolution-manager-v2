@@ -625,3 +625,13 @@ test("draft advanced settings and webhook replacement and removal",async({page})
   await view.getByLabel("Action",{exact:true}).selectOption("replace");await view.getByLabel("Webhook URL").fill("https://example.test/new");await view.getByLabel("New signing secret").fill("synthetic-secret");await view.getByRole("button",{name:"Save changes"}).click();await expect(view.getByText("Draft saved.")).toBeVisible();expect(writes[0].routingRules).toEqual([{dimension:"region",recipientValue:"+1",senderValue:"+1",enforcement:"mandatory"}]);expect(writes[0].webhook).toEqual({targetUrl:"https://example.test/new",signingSecret:"synthetic-secret"});
   await view.getByRole("button",{name:"Edit draft"}).click();await view.getByLabel("Action",{exact:true}).selectOption("remove");await view.getByRole("button",{name:"Save changes"}).click();await expect.poll(()=>writes.length).toBe(2);expect(writes[1].webhook).toBeNull();
 });
+
+
+test("login form still validates synthetic credentials after dependency upgrades", async ({ page }) => {
+  await page.goto("/manager/login");
+  await page.locator("#login-serverUrl").fill("not-a-url");
+  await page.locator("#login-apiKey").fill("");
+  await page.locator('button[type="submit"]').click();
+  await expect(page.getByText("URL inválida")).toBeVisible();
+  await expect(page.getByText("API Key é obrigatória")).toBeVisible();
+});

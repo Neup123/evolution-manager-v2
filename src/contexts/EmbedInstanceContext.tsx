@@ -56,7 +56,7 @@ export function EmbedInstanceProvider({ children }: { children: React.ReactNode 
         } else {
           setError("Instância não encontrada");
         }
-      } catch (err) {
+      } catch {
         setError("Erro ao validar token ou buscar instância");
       } finally {
         setIsLoading(false);

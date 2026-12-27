@@ -18,7 +18,7 @@ export const verifyCreds = async ({ url, token }: VerifyCredsParams) => {
     });
 
     return data;
-  } catch (error) {
+  } catch {
     return null;
   }
 };

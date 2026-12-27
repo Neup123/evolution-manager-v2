@@ -12,7 +12,7 @@ export const verifyGoServer = async ({ url, token }: VerifyGoServerParams) => {
       params: { t: Date.now() },
     });
     return data?.status === "ok";
-  } catch (error) {
+  } catch {
     return false;
   }
 };
