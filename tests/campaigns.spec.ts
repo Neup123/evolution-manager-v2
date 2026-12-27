@@ -608,7 +608,7 @@ test("draft management saves and deletes only after confirmation",async({page})=
   await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:[]}}));
   await page.route("**/campaigns/demo",async r=>{const method=r.request().method();if(method==="PATCH"){writes.push(method);const body=r.request().postDataJSON();expect(body.templates.en.buttons).toEqual([{id:"b",label:"Button"}]);name=body.name;return r.fulfill({json:{id:"demo"}});}if(method==="DELETE"){writes.push(method);deleted=true;return r.fulfill({status:204,body:""});}return r.fulfill({json:{id:"demo",name,defaultDailyCap:10,cooldownDays:14,fallbackLanguage:"en",templates:{en:{text:"Hello {{name}}",buttons:[{id:"b",label:"Button"}]}},variableDefaults:{name:"Friend"}}});});
   await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Manage campaigns"}).click();
-  const view=page.getByRole("region",{name:"Manage campaigns"});await view.getByLabel("Campaign",{exact:true}).selectOption("demo");
+  const view=page.getByRole("region",{name:"Manage campaigns"});await view.getByRole("combobox",{name:"Campaign",exact:true}).selectOption("demo");
   await view.getByRole("button",{name:"Edit draft"}).click();await view.getByLabel("Campaign name").fill("Edited");await view.getByLabel("Default: name").fill("Guest");await view.getByRole("button",{name:"Save changes"}).click();
   await expect(view.getByText("Draft saved.")).toBeVisible();await view.getByRole("button",{name:"Delete draft"}).click();expect(writes).toEqual(["PATCH"]);await view.getByRole("button",{name:"Confirm delete"}).click();await expect(view.getByText("Draft deleted. Related records are retained.")).toBeVisible();expect(writes).toEqual(["PATCH","DELETE"]);
 });
