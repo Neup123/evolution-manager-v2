@@ -635,3 +635,36 @@ test("login form still validates synthetic credentials after dependency upgrades
   await expect(page.getByText("URL inválida")).toBeVisible();
   await expect(page.getByText("API Key é obrigatória")).toBeVisible();
 });
+
+test("reply board keeps drafts and original senders separate for the same phone across campaigns",async({page})=>{
+  const phone="+12025550131";
+  const sent:Array<{campaign:string;phone:string;instanceId:string;text:string}>=[];
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en");});
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"sender-a",name:"Number A"},{id:"sender-b",name:"Number B"}]}));
+  await page.route("**/campaigns/**",async r=>{
+    const url=new URL(r.request().url()), parts=url.pathname.split("/").filter(Boolean);
+    if(parts.length===1)return r.fulfill({json:{campaigns:[{id:"alpha",name:"Alpha"},{id:"beta",name:"Beta"}]}});
+    const campaign=parts[1], instanceId=campaign==="alpha"?"sender-a":"sender-b";
+    if(parts.length===3&&parts[2]==="replies"){
+      if(r.request().method()==="POST"){
+        const body=r.request().postDataJSON();sent.push({campaign,...body});
+        if(body.phone!==phone||body.instanceId!==instanceId)return r.fulfill({status:400,json:{message:"Wrong original sender"}});
+        return r.fulfill({status:201,json:{}});
+      }
+      return r.fulfill({json:{conversations:[{campaignId:campaign,phone,instanceId,language:"en",optedOut:false,replies:[{id:"reply-"+campaign,direction:"inbound",text:"Message "+campaign,createdAt:"2026-01-05T12:05:00Z"}]}]}});
+    }
+    if(parts.at(-1)==="history")return r.fulfill({json:{messages:[],nextCursor:null}});
+    return r.fulfill({status:404,json:{message:"Synthetic endpoint unavailable"}});
+  });
+  await page.goto("/manager/campaigns");
+  const a=page.getByRole("button",{name:/Number A.*alpha/}), b=page.getByRole("button",{name:/Number B.*beta/});
+  await expect(a).toBeVisible();await expect(b).toBeVisible();
+  const composer=page.getByRole("textbox",{name:"Write a reply"});
+  await a.click();await composer.fill("Reply A");
+  await b.click();await composer.fill("Reply B");
+  await a.click();await expect(composer).toHaveValue("Reply A");await composer.press("Enter");
+  await expect.poll(()=>sent.length).toBe(1);
+  await b.click();await expect(composer).toHaveValue("Reply B");await composer.press("Enter");
+  await expect.poll(()=>sent.length).toBe(2);
+  expect(sent).toEqual([{campaign:"alpha",phone,instanceId:"sender-a",text:"Reply A"},{campaign:"beta",phone,instanceId:"sender-b",text:"Reply B"}]);
+});
