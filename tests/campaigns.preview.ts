@@ -10,7 +10,7 @@ test("planning preview refreshes read-only assignments without locking",async({p
   await page.route("**/campaigns/demo/preview",r=>{
     methods.push(r.request().method());
     const assignments=[{phone:"+12025550101",instanceId:"sender-a",language:"en"},refreshed?{phone:"+12025550102",instanceId:"sender-b",language:"he"}:{phone:"+12025550102",excluded:"cooldown"}];
-    return r.fulfill({json:{asOf:refreshed?"2026-12-25T10:01:00Z":"2026-12-25T10:00:00Z",recipientCount:2,assignedCount:refreshed?2:1,assignments}});
+    return r.fulfill({json:{asOf:refreshed?"2026-12-25T10:01:00Z":"2026-12-25T10:00:00Z",recipientCount:2,assignedCount:refreshed?2:1,assignments,variableSources:{"contact.pushName":{custom:0,database:1,default:0,unknownStored:0,missing:0,unassigned:1}}}});
   });
   await page.goto("/manager/campaigns");
   const firstResponse=page.waitForResponse(response=>new URL(response.url()).pathname==="/campaigns/demo/preview"&&response.request().method()==="GET");
@@ -19,6 +19,7 @@ test("planning preview refreshes read-only assignments without locking",async({p
   const view=page.getByRole("region",{name:"Planning preview"});
   await expect(view.locator("time")).toHaveText("2026-12-25T10:00:00Z");
   await expect(view.getByText("cooldown",{exact:true})).toBeVisible();
+  await expect(view.getByRole("region",{name:"Variable sources"}).getByRole("row",{name:"contact.pushName 0 1 0 0 0 1"})).toBeVisible();
   const summary=view.getByRole("region",{name:"Assignments by sending number"});
   await expect(summary.getByRole("row",{name:"sender-a en 1"})).toBeVisible();
   await expect(summary.getByRole("row")).toHaveCount(2);

@@ -14,7 +14,20 @@ function outreachLabel(value:unknown):string {
     default: return "Category unavailable";
   }
 }
-export type Preview={asOf:string;recipientCount:number;assignedCount:number;assignments:Assignment[];numbers?:unknown};
+export type Preview={asOf:string;recipientCount:number;assignedCount:number;assignments:Assignment[];numbers?:unknown;variableSources?:unknown};
+
+function VariableSources({data}:{data:unknown}) {
+  const valid=data!==null&&typeof data==="object"&&!Array.isArray(data)&&Object.values(data).every(value=>{
+    if(!value||typeof value!=="object"||Array.isArray(value))return false;
+    const row=value as Record<string,unknown>;
+    return ["custom","database","default","unknownStored","missing","unassigned"].every(key=>Number.isSafeInteger(row[key])&&Number(row[key])>=0);
+  });
+  if(!valid)return <section aria-label="Variable sources"><p role="status">Variable breakdown unavailable.</p></section>;
+  const entries=Object.entries(data as Record<string,Record<string,number>>);
+  return <section aria-label="Variable sources" className="space-y-2 rounded-lg border p-3"><h3 className="font-semibold">Variable sources</h3>
+    <p className="text-sm">Older stored values without provenance are counted as unknown. Excluded recipients are unassigned.</p>
+    {entries.length===0?<p>No campaign variables.</p>:<div className="overflow-x-auto"><table className="w-full text-start text-sm"><thead><tr><th>Variable</th><th>Custom</th><th>Database</th><th>Default</th><th>Unknown stored</th><th>Missing</th><th>Unassigned</th></tr></thead><tbody>{entries.map(([name,row])=><tr key={name}><td>{name}</td><td>{row.custom}</td><td>{row.database}</td><td>{row.default}</td><td>{row.unknownStored}</td><td>{row.missing}</td><td>{row.unassigned}</td></tr>)}</tbody></table></div>}</section>;
+}
 
 export function PlanningSnapshot({snapshot}:{snapshot:Preview}){
   const groups=new Map<string,Map<string,number>>();
@@ -27,6 +40,7 @@ export function PlanningSnapshot({snapshot}:{snapshot:Preview}){
   return <>
         <p>Snapshot: <time dateTime={snapshot.asOf}><bdi dir="ltr">{snapshot.asOf}</bdi></time></p>
         <dl className="flex flex-wrap gap-4"><div><dt>Recipients</dt><dd>{snapshot.recipientCount}</dd></div><div><dt>Assigned</dt><dd>{snapshot.assignedCount}</dd></div></dl>
+        <VariableSources data={snapshot.variableSources}/>
         <PlanningQuotas numbers={snapshot.numbers}/>
         <PlanningRegions numbers={snapshot.numbers}/>
         {groups.size>0&&<section aria-label="Assignments by sending number" className="rounded-lg border p-3 space-y-2"><h3 className="font-semibold">Assignments by sending number</h3><div className="overflow-x-auto"><table className="w-full text-sm text-start"><thead><tr><th scope="col">Sending number ID</th><th scope="col">Language</th><th scope="col">Recipients</th></tr></thead><tbody>{Array.from(groups).flatMap(([sender,languages])=>Array.from(languages).map(([language,count])=><tr key={JSON.stringify([sender,language])} className="border-t"><td><bdi>{sender}</bdi></td><td><bdi>{language}</bdi></td><td>{count}</td></tr>))}</tbody></table></div></section>}
