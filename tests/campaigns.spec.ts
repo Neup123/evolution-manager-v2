@@ -599,3 +599,16 @@ test("history and campaign replies sharing a message ID appear once",async({page
   expect(await log.innerText()).toMatch(/Shared message[\s\S]*Reply without message ID[\s\S]*Shared message/);
   await page.screenshot({path:"screenshots/manager-history-deduplication.png",fullPage:true});
 });
+
+test("draft management saves and deletes only after confirmation",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  let name="Draft",deleted=false;const writes:string[]=[];
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:deleted?[]:[{id:"demo",name,state:"draft"}]}}));
+  await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:[]}}));
+  await page.route("**/campaigns/demo",async r=>{const method=r.request().method();if(method==="PATCH"){writes.push(method);const body=r.request().postDataJSON();expect(body.templates.en.buttons).toEqual([{id:"b",label:"Button"}]);name=body.name;return r.fulfill({json:{id:"demo"}});}if(method==="DELETE"){writes.push(method);deleted=true;return r.fulfill({status:204,body:""});}return r.fulfill({json:{id:"demo",name,defaultDailyCap:10,cooldownDays:14,fallbackLanguage:"en",templates:{en:{text:"Hello {{name}}",buttons:[{id:"b",label:"Button"}]}},variableDefaults:{name:"Friend"}}});});
+  await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Manage campaigns"}).click();
+  const view=page.getByRole("region",{name:"Manage campaigns"});await view.getByLabel("Campaign",{exact:true}).selectOption("demo");
+  await view.getByRole("button",{name:"Edit draft"}).click();await view.getByLabel("Campaign name").fill("Edited");await view.getByLabel("Default: name").fill("Guest");await view.getByRole("button",{name:"Save changes"}).click();
+  await expect(view.getByText("Draft saved.")).toBeVisible();await view.getByRole("button",{name:"Delete draft"}).click();expect(writes).toEqual(["PATCH"]);await view.getByRole("button",{name:"Confirm delete"}).click();await expect(view.getByText("Draft deleted. Related records are retained.")).toBeVisible();expect(writes).toEqual(["PATCH","DELETE"]);
+});

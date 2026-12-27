@@ -6,7 +6,7 @@ export type OutcomeStatus = { id: string; name: string; color: string; countsAsS
 export type OutcomeRow = { phone: string; statusId: string; note?: string; markedBy?: string; markedAt?: string };
 export type Totals = { recipients: number; sent: number; failed: number; replied: number; optedOut: number; successes: number };
 export type CampaignStats = { totals: Totals; byStatus: { status: OutcomeStatus; count: number; rate: number }[]; bySender: { label: string; totals: Totals }[]; byLanguage: { label: string; totals: Totals }[]; timeline: { day: string; sent: number; replied: number; optedOut: number; successes: number }[] };
-export async function discoverCampaigns(): Promise<{id:string;name?:string}[]> {
+export async function discoverCampaigns(): Promise<{id:string;name?:string;state?:string}[]> {
   const {data}=await apiGlobal.get("/campaigns/");
   if(!Array.isArray(data?.campaigns))throw new Error("Invalid campaign catalog");
   return data.campaigns;
