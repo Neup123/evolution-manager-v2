@@ -733,3 +733,14 @@ test("creation preview responds at mobile tablet and desktop widths",async({page
   await expect(draft.getByRole("complementary",{name:"Message preview"})).toContainText("Hello from the synthetic campaign");
   for(const width of [360,768,1280]){await page.setViewportSize({width,height:900});await page.screenshot({path:`screenshots/manager-create-preview-${width}.png`,fullPage:true});}
 });
+
+
+test("capture automation safety guidance at responsive widths",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  await page.route("**/settings-template/list",r=>r.fulfill({json:[]}));
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.goto("/manager/settings-templates");
+  await page.getByRole("button",{name:"New template"}).click();
+  const notice=page.getByText("Campaigns require both outbound safety", {exact:false}); await expect(notice).toBeVisible();
+  for(const width of [360,768,1280]){await page.setViewportSize({width,height:900});await notice.scrollIntoViewIfNeeded();await page.screenshot({path:`screenshots/manager-safety-settings-${width}.png`,fullPage:true});}
+});
