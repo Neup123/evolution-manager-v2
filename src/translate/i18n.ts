@@ -9,6 +9,11 @@ import ptBR from "./languages/pt-BR.json";
 
 i18n.use(initReactI18next).init({
   resources: {
+    el: { translation: {
+      sidebar: { dashboard: "Πίνακας ελέγχου", documentation: "Τεκμηρίωση", discord: "Discord" },
+      header: { logout: { action: "Αποσύνδεση", title: "Αποσύνδεση", description: "Θέλετε να αποσυνδεθείτε;" } },
+      button: { cancel: "Ακύρωση" },
+    } },
     he: { translation: he },
     "he-IL": { translation: he },
     "en-US": {
