@@ -49,7 +49,7 @@ function Header({ instanceId }: { instanceId?: string }) {
       </div>
 
       <Dialog onOpenChange={setLogoutConfirmation} open={logoutConfirmation}>
-        <DialogContent closeLabel={i18n.language.toLowerCase().startsWith('he') ? 'סגירה' : 'Close'} className="[&_[data-slot=dialog-close]]:min-h-12 [&_[data-slot=dialog-close]]:min-w-12">
+        <DialogContent closeLabel={i18n.language.toLowerCase().startsWith('he') ? 'סגירה' : i18n.language.toLowerCase().startsWith('el') ? 'Κλείσιμο' : 'Close'} className="[&_[data-slot=dialog-close]]:min-h-12 [&_[data-slot=dialog-close]]:min-w-12">
           <DialogHeader>
             <DialogTitle>{t("header.logout.title")}</DialogTitle>
             <DialogDescription>{t("header.logout.description")}</DialogDescription>
