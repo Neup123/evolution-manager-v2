@@ -255,6 +255,7 @@ test("planning selector and localized retry work at mobile, tablet and desktop w
       expect(box!.height).toBeGreaterThanOrEqual(44); expect(box!.x).toBeGreaterThanOrEqual(0); expect(box!.x+box!.width).toBeLessThanOrEqual(width+1);
       await select.selectOption("other"); await expect(select).toHaveValue("other"); await select.selectOption("demo");
       const languageMenu=page.locator("button:has(svg.lucide-languages)");
+      await expect(languageMenu).toHaveAccessibleName(lang==="he"?"שפה":lang==="el"?"Γλώσσα":"Language");
       await languageMenu.click(); await expect(page.getByRole("menuitem",{name:"Ελληνικά"})).toBeVisible();
       await page.keyboard.press("Escape"); await expect(page.getByRole("menuitem",{name:"Ελληνικά"})).toBeHidden();
       await languageMenu.click(); await page.mouse.click(width-5,400); await expect(page.getByRole("menuitem",{name:"Ελληνικά"})).toBeHidden();
