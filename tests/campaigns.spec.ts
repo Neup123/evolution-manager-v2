@@ -712,3 +712,16 @@ test("Hebrew campaign navigation and management labels",async({page})=>{
   await page.getByRole("button",{name:"ניהול קמפיינים"}).click();
   await expect(page.getByRole("region",{name:"ניהול קמפיינים"}).getByRole("combobox",{name:"קמפיין"})).toBeVisible();
 });
+
+
+test("creation preview responds at mobile tablet and desktop widths",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/variable-fields",r=>r.fulfill({json:{fields:[]}}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
+  await page.goto("/manager/campaigns"); await page.getByRole("button",{name:"Create campaign",exact:true}).click();
+  const draft=page.getByRole("region",{name:"Campaign creation draft"});
+  await draft.getByLabel("Message template").fill("Hello from the synthetic campaign");
+  await expect(draft.getByRole("complementary",{name:"Message preview"})).toContainText("Hello from the synthetic campaign");
+  for(const width of [360,768,1280]){await page.setViewportSize({width,height:900});await page.screenshot({path:`screenshots/manager-create-preview-${width}.png`,fullPage:true});}
+});
