@@ -34,7 +34,7 @@ function VariableSources({data}:{data:unknown}) {
 export function PlanningSnapshot({snapshot}:{snapshot:Preview}){
   const { i18n } = useTranslation();
   const locale = i18n.resolvedLanguage?.split("-")[0];
-  const labels = locale === "he" ? { timezone: "אזור זמן", readiness: "חסמים לשליחה", missing: "חסרים קואורדינטות", unknown: "אזור זמן לא ידוע", none: "—" } : locale === "el" ? { timezone: "Ζώνη ώρας", readiness: "Εμπόδια αποστολής", missing: "Λείπουν συντεταγμένες", unknown: "Άγνωστη ζώνη ώρας", none: "—" } : { timezone: "Time zone", readiness: "Sending blockers", missing: "Coordinates missing", unknown: "Time zone unknown", none: "—" };
+  const labels = locale === "he" ? { timezone: "אזור זמן", readiness: "חסמים לשליחה", missing: "נדרש מיקום לבדיקת שבת", unknown: "אזור זמן לא ידוע", none: "—" } : locale === "el" ? { timezone: "Ζώνη ώρας", readiness: "Εμπόδια αποστολής", missing: "Απαιτείται τοποθεσία για τον έλεγχο Σαββάτου", unknown: "Άγνωστη ζώνη ώρας", none: "—" } : { timezone: "Time zone", readiness: "Sending blockers", missing: "Location needed for Shabbat check", unknown: "Time zone unknown", none: "—" };
   const groups=new Map<string,Map<string,number>>();
   for(const row of snapshot.assignments){
     if(!("instanceId" in row))continue;
