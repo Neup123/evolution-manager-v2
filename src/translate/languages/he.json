@@ -25,5 +25,15 @@
   },
   "dashboard": {
     "title": "חשבונות"
+  },
+  "header": {
+    "logout": {
+      "action": "התנתקות",
+      "title": "להתנתק?",
+      "description": "האם ברצונך להתנתק מחשבון הניהול?"
+    }
+  },
+  "button": {
+    "cancel": "ביטול"
   }
 }

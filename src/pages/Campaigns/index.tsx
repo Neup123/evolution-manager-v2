@@ -18,8 +18,6 @@ import { useFetchInstances } from "@/lib/queries/instance/fetchInstances";
 import { newDraftCredentialScope } from "@/lib/queries/token";
 import { campaignHistory, campaignResults, campaignUnreadCounts, createCampaign, confirmCampaignTemplates, discoverCampaigns, listCampaignReplies, mergeHistory, sendCampaignReply, threadKey, type CampaignThread, type CampaignMessage } from "@/lib/queries/campaigns";
 
-const timestamp = (value:string) => new Date(value).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"});
-const unavailable = "Could not load campaign results. Check the API connection and try again.";
 const field = "min-w-0 rounded border bg-background p-2 text-sm";
 
 type CampaignVariableField = { key: string; label: string };
@@ -63,6 +61,8 @@ export default function Campaigns() {
   const {i18n}=useTranslation();
   const rtl = i18n.dir(i18n.language) === "rtl";
   const tr = (en:string,he:string) => rtl?he:en;
+  const timestamp = (value:string) => new Date(value).toLocaleString(rtl?"he-IL":"en-GB",{dateStyle:"medium",timeStyle:"short"});
+  const unavailable = tr("Could not load campaign results. Check the API connection and try again.","לא ניתן לטעון את תוצאות הקמפיין. בדקו את החיבור ונסו שוב.");
   const [input,setInput]=useState("");
   const [manualIds,setIds]=useState<string[]>([]);
   const catalog=useQuery({queryKey:["campaign-catalog"],queryFn:discoverCampaigns,retry:false});
@@ -219,19 +219,19 @@ export default function Campaigns() {
     if(!active||busy||!(drafts[selected]??"").trim())return;
     const key=selected;setBusy(true);setError("");
     try{await sendCampaignReply(active,drafts[key]);setDrafts(d=>({...d,[key]:""}));await replies.refetch();await history.refetch();}
-    catch{setError("Could not send reply. Check the conversation before retrying.");}finally{setBusy(false);}
+    catch{setError(tr("Could not send reply. Check the conversation before retrying.","לא ניתן לשלוח את התשובה. בדקו את השיחה לפני ניסיון נוסף."));}finally{setBusy(false);}
   }
   async function loadOlder(){
     if(!active||busy)return;
     const key=selected;const cursor=key in cursors?cursors[key]:history.data?.nextCursor;if(!cursor)return;setBusy(true);setError("");
     try{const result=await campaignHistory(active,cursor);setOlder(o=>({...o,[key]:[...(o[key]??[]),...result.messages]}));setCursors(c=>({...c,[key]:result.nextCursor}));}
-    catch{setError("Could not load older messages.");}finally{setBusy(false);}
+    catch{setError(tr("Could not load older messages.","לא ניתן לטעון הודעות קודמות."));}finally{setBusy(false);}
   }
   const canMark=!!active&&!!statuses.data?.some(s=>s.id===edit.statusId)&&!!actor.trim()&&!busy&&(edit.statusId!==current?.statusId||edit.note!==(current?.note??""));
   async function mark(){
     if(!active||!canMark)return;
     setBusy(true);setError("");
-    try{await campaignResults.mark(active.campaignId,active.phone,edit.statusId,edit.note,actor.trim());await outcomes.refetch();if(statsId===active.campaignId)await stats.refetch();}catch{setError("Could not save outcome.");}finally{setBusy(false);}
+    try{await campaignResults.mark(active.campaignId,active.phone,edit.statusId,edit.note,actor.trim());await outcomes.refetch();if(statsId===active.campaignId)await stats.refetch();}catch{setError(tr("Could not save outcome.","לא ניתן לשמור את התוצאה."));}finally{setBusy(false);}
   }
   async function download(format:"csv"|"json"){
     setError("");try{await campaignResults.download(statsId,format);}catch{setError("Export unavailable. Try again when the results API is supported.");}
@@ -272,8 +272,8 @@ export default function Campaigns() {
       </aside>
       <article className={active?"min-w-0 space-y-3 rounded border p-3":"hidden rounded border p-3 md:block"} aria-label="Selected conversation" onKeyDown={e=>{if(e.key==="Escape"&&!e.nativeEvent.isComposing)setSelected("");}}>
         {!active?<div className="flex min-h-40 items-center justify-center p-4 text-center text-sm text-muted-foreground"><p>{replies.isFetching?tr("Loading conversations…","טוען שיחות…"):replies.isError?tr("Conversations unavailable.","השיחות אינן זמינות."):!visible.length?tr("No conversations to display.","אין שיחות להצגה."):tr("Choose a conversation.","בחרו שיחה.")}</p></div>:<>
-          <header className="flex flex-wrap items-center gap-2"><Button variant="outline" onClick={()=>setSelected("")}>Back</Button><bdi dir="ltr" className="font-semibold">{active.phone}</bdi><span>{label(active)}</span>{current&&<span style={{borderInlineStart:"4px solid "+(statuses.data?.find(s=>s.id===current.statusId)?.color??"currentColor"),paddingInlineStart:6}}>{statuses.data?.find(s=>s.id===current.statusId)?.name??"Outcome unavailable"}</span>}</header>
-          {statuses.isFetching||outcomes.isFetching?<p role="status">Loading outcomes…</p>:statuses.isError||outcomes.isError?<><p role="alert">{unavailable}</p><Button type="button" onClick={()=>{statuses.refetch();outcomes.refetch();}}>Retry outcomes</Button></>:outcomes.data&&Array.isArray(statuses.data)?<div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
+          <header className="flex flex-wrap items-center gap-2"><Button variant="outline" onClick={()=>setSelected("")}>{tr("Back","חזרה")}</Button><bdi dir="ltr" className="font-semibold">{active.phone}</bdi><span>{label(active)}</span>{current&&<span style={{borderInlineStart:"4px solid "+(statuses.data?.find(s=>s.id===current.statusId)?.color??"currentColor"),paddingInlineStart:6}}>{statuses.data?.find(s=>s.id===current.statusId)?.name??"Outcome unavailable"}</span>}</header>
+          {statuses.isFetching||outcomes.isFetching?<p role="status">{tr("Loading outcomes…","טוען תוצאות…")}</p>:statuses.isError||outcomes.isError?<><p role="alert">{unavailable}</p><Button type="button" onClick={()=>{statuses.refetch();outcomes.refetch();}}>{tr("Retry outcomes","נסה שוב לטעון תוצאות")}</Button></>:outcomes.data&&Array.isArray(statuses.data)?<div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
             <label className="grid min-w-0 gap-1 text-sm">{tr("Outcome status","סטטוס טיפול")}<select className={field+" w-full min-h-11"} aria-label="Outcome status" value={edit.statusId} onChange={e=>setEdits(v=>({...v,[selected]:{...edit,statusId:e.target.value}}))}><option value="">{tr("Select status","בחירת סטטוס")}</option>{statuses.data.map(s=><option key={s.id} value={s.id} style={{color:s.color}}>{s.name}</option>)}</select></label>
             <input className={field} aria-label="Outcome note" placeholder={tr("Optional note","הערה (לא חובה)")} value={edit.note} onChange={e=>setEdits(v=>({...v,[selected]:{...edit,note:e.target.value}}))}/><div className="flex min-w-0 items-center gap-2 sm:col-span-2"><input className={field+" flex-1"} aria-label="Marked by" placeholder={tr("Your name","שמך")} value={actor} onChange={e=>setActor(e.target.value)}/><Button disabled={!canMark} onClick={()=>mark()}>{tr("Save outcome","שמירה")}</Button></div>
             <small className="sm:col-span-2">{current?.markedBy} {current?.markedAt&&<bdi dir="ltr">{timestamp(current.markedAt)}</bdi>}</small>
@@ -292,7 +292,7 @@ export default function Campaigns() {
       </article>
     </div>:<section className="space-y-3" aria-label="Campaign statistics">
       <select className={field} aria-label="Statistics campaign" value={statsId} onChange={e=>setStatsId(e.target.value)}>{ids.map(id=><option key={id} value={id}>{catalog.data?.find(c=>c.id===id)?.name??id}</option>)}</select>
-      {stats.isFetching?<p role="status">Loading statistics…</p>:stats.isError?<><p role="alert">{unavailable}</p><Button onClick={()=>stats.refetch()}>Retry statistics</Button></>:stats.data?.totals?<><StatisticsTotals totals={stats.data.totals} rtl={rtl}/>
+      {stats.isFetching?<p role="status">{tr("Loading statistics…","טוען סטטיסטיקה…")}</p>:stats.isError?<><p role="alert">{unavailable}</p><Button onClick={()=>stats.refetch()}>{tr("Retry statistics","נסה שוב לטעון סטטיסטיקה")}</Button></>:stats.data?.totals?<><StatisticsTotals totals={stats.data.totals} rtl={rtl}/>
       <h2>Outcomes by status</h2>{stats.data.byStatus?.map(s=><p key={s.status.id} style={{borderInlineStart:"4px solid "+s.status.color,paddingInlineStart:8}}>{s.status.name}: {s.count} · {s.rate}%</p>)}
       <StatisticsBreakdown bySender={stats.data.bySender} byLanguage={stats.data.byLanguage} instances={instances.data??[]} language={i18n.language}/>
       <h2>Activity over time</h2>{stats.data.timeline?.map(day=><div key={day.day}><bdi>{new Intl.DateTimeFormat(i18n.language,{dateStyle:"medium",timeZone:"UTC"}).format(new Date(day.day+"T12:00:00Z"))}</bdi>{(["sent","replied","optedOut","successes"] as const).map(k=><div key={k}>{({sent:tr("Sent","נשלחו"),replied:tr("Replied","השיבו"),optedOut:tr("Opted out","הוסרו"),successes:tr("Successful","הצלחות")} as const)[k]} <progress aria-label={k+" "+day.day} max={Math.max(1,...stats.data!.timeline.map(d=>d[k]))} value={day[k]}/> {day[k]}</div>)}</div>)}

@@ -37,14 +37,19 @@ test("manager campaigns route loads authenticated replies and historical context
   expect(await log.innerText()).toMatch(/Earlier message[\s\S]*תחילת הקמפיין[\s\S]*Campaign message/);
   await expect(page.getByRole("button",{name:"תשובות",exact:true})).toBeVisible();
   await expect(log).toContainText("שלום");
-  await expect(page.getByText("Could not load campaign results. Check the API connection and try again.")).toBeVisible();
+  await expect(log).not.toContainText("Dec");
+  await expect(page.getByText("לא ניתן לטעון את תוצאות הקמפיין. בדקו את החיבור ונסו שוב.")).toBeVisible();
+  await expect(page.getByRole("button",{name:"נסה שוב לטעון תוצאות"})).toBeVisible();
+  await page.getByRole("button",{name:"חזרה",exact:true}).click();
+  await page.getByRole("button",{name:/972501234567/}).click();
   await page.screenshot({path:"screenshots/manager-rtl-history.png",fullPage:true});
   await page.getByRole("textbox",{name:"Write a reply"}).fill("Answer");
   const sent=page.waitForRequest(r=>r.method()==="POST"&&r.url().endsWith("/replies"));
   await page.getByRole("textbox",{name:"Write a reply"}).press("Enter");
   await sent;
   await page.getByRole("button",{name:"סטטיסטיקה",exact:true}).click();
-  await expect(page.getByRole("alert")).toContainText("Could not load campaign results");
+  await expect(page.getByRole("alert")).toContainText("לא ניתן לטעון את תוצאות הקמפיין");
+  await expect(page.getByRole("button",{name:"נסה שוב לטעון סטטיסטיקה"})).toBeVisible();
   await page.screenshot({path:"screenshots/manager-statistics-unavailable.png",fullPage:true});
 });
 
@@ -821,4 +826,24 @@ test("automation safety dialog wraps labels and every exit works at responsive w
     await expect(dialog).toBeHidden();
   }
   expect(saves).toHaveLength(3);
+});
+
+test("Hebrew sign-out dialog exits work at mobile, tablet and desktop sizes",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","he");});
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
+  await page.goto("/manager/campaigns");
+  const signOut=page.locator("header").first().getByRole("button",{name:"התנתקות"});
+  const dialog=page.getByRole("dialog",{name:"להתנתק?"});
+  for(const width of [360,768,1280]){
+    await page.setViewportSize({width,height:900});
+    await expect(signOut).toBeVisible();
+    await signOut.click(); await expect(dialog).toBeVisible();
+    await dialog.getByRole("button",{name:"ביטול"}).click(); await expect(dialog).toBeHidden();
+    await signOut.click(); await page.keyboard.press("Escape"); await expect(dialog).toBeHidden();
+    await signOut.click(); await dialog.getByRole("button",{name:"Close"}).click(); await expect(dialog).toBeHidden();
+    await signOut.click(); await page.mouse.click(1,1); await expect(dialog).toBeHidden();
+  }
+  await signOut.click(); await dialog.getByRole("button",{name:"התנתקות"}).click();
+  await expect(page).toHaveURL(/\/manager\/login/);
 });
