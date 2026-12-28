@@ -255,4 +255,9 @@ test("planning selector and localized retry work at mobile, tablet and desktop w
     fail=false; await page.getByRole("button",{name:retry,exact:true}).click();
     await expect(page.locator("time")).toBeVisible(); fail=true;
   }
+  for(const [name,code] of [["עברית","he"],["Ελληνικά","el"]]){
+    await page.locator("button:has(svg.lucide-languages)").click();
+    await page.getByRole("menuitem",{name,exact:true}).click();
+    await expect.poll(()=>page.evaluate(()=>localStorage.getItem("i18nextLng"))).toBe(code);
+  }
 });
