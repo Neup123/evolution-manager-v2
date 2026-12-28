@@ -10,10 +10,11 @@ function isBlocker(value:unknown):value is Blocker {
 export function PlanningBlockers({blockers}:{blockers:unknown}){
   const {i18n}=useTranslation();
   const language=i18n.language.toLowerCase().split("-")[0];
+  const tr=(en:string,he:string,el:string)=>language==="he"?he:language==="el"?el:en;
   const disabled=language==="he"?"הגנת האוטומציה או מעקב הפניות כבויים במספר השולח":language==="el"?"Η προστασία αυτοματισμού ή η παρακολούθηση νέων επαφών είναι ανενεργή στον αριθμό αποστολής":"Outbound safety or outreach tracking is disabled for this number";
-  if(!Array.isArray(blockers)||!blockers.every(isBlocker))return <span>Blocker details unavailable</span>;
-  if(!blockers.length)return <span>No blocker detail reported</span>;
+  if(!Array.isArray(blockers)||!blockers.every(isBlocker))return <span>{tr("Blocker details unavailable","פרטי החסמים אינם זמינים","Οι λεπτομέρειες εμποδίων δεν είναι διαθέσιμες")}</span>;
+  if(!blockers.length)return <span>{tr("No blocker detail reported","לא דווח פירוט חסמים","Δεν αναφέρθηκαν λεπτομέρειες εμποδίων")}</span>;
   return <ul className="space-y-1">{blockers.map((blocker,index)=><li key={JSON.stringify([blocker.tier,blocker.reason,blocker.instanceId,blocker.dimension,index])}>
-    <span>{blocker.reason==="safety_tracking_disabled"?disabled:`${blocker.tier}: ${blocker.reason}`}</span>{blocker.dimension&&<span> ({blocker.dimension})</span>}{blocker.instanceId&&<> · <bdi>{blocker.instanceId}</bdi></>}
+    <span>{blocker.reason==="safety_tracking_disabled"?disabled:`${blocker.tier=== "global"?tr("global","כללי","Γενικό"):blocker.tier==="campaign"?tr("campaign","קמפיין","Καμπάνια"):blocker.tier==="number"?tr("number","מספר","Αριθμός"):tr("availability","זמינות","Διαθεσιμότητα")}: ${blocker.reason}`}</span>{blocker.dimension&&<span> ({blocker.dimension==="region"?tr("region","אזור","περιοχή"):tr("language","שפה","γλώσσα")})</span>}{blocker.instanceId&&<> · <bdi>{blocker.instanceId}</bdi></>}
   </li>)}</ul>;
 }
