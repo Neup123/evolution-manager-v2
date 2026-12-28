@@ -23,6 +23,9 @@ type CampaignVariableField = { key: string; label: string };
 type VariableCatalog = { available: false } | { available: true; fields: readonly CampaignVariableField[] };
 type CampaignTemplateDraft = { text: string; variableDefaults: Record<string, string> };
 function CampaignVariablePicker({catalog,draft,onInsert}:{catalog:VariableCatalog;draft:CampaignTemplateDraft;onInsert:(key:string,fallback:string)=>void}) {
+  const { i18n } = useTranslation();
+  const locale = i18n.language.toLowerCase().split("-")[0];
+  const tr = (en:string,he:string,el:string) => locale==="he"?he:locale==="el"?el:en;
   const [choice,setChoice]=useState("new");
   const [name,setName]=useState("");
   const [fallback,setFallback]=useState("");
@@ -38,9 +41,12 @@ function CampaignVariablePicker({catalog,draft,onInsert}:{catalog:VariableCatalo
     <h3 className="font-semibold">Insert a variable</h3>
     {!catalog.available&&<p role="status" className="text-sm text-muted-foreground">Database fields unavailable or loading; you can add a custom variable.</p>}
     <label className="grid gap-1 text-sm">Variable source<select className={field} value={choice} onChange={e=>{setChoice(e.target.value);setFallback("");}}>
-      <optgroup label="Database fields">{fields.map(item=><option key={item.key} value={"field:"+item.key}>{item.label}</option>)}{!fields.length&&<option disabled>No fields available</option>}</optgroup>
-      <option value="new">New variable</option>
+      <optgroup label={tr("Recipient","נמען","Παραλήπτης")}>{fields.filter(item=>!["chat.name","contact.username"].includes(item.key)).map(item=><option key={item.key} value={"field:"+item.key}>{item.label}</option>)}{!fields.length&&<option disabled>No fields available</option>}</optgroup>
+      <option value="new">{tr("Imported or custom variable","משתנה מיובא או מותאם","Εισαγόμενη ή προσαρμοσμένη μεταβλητή")}</option>
     </select></label>
+    <details><summary>{tr("Advanced","מתקדם","Για προχωρημένους")}</summary><div className="flex flex-wrap gap-2">{fields.filter(item=>["chat.name","contact.username"].includes(item.key)).map(item=><Button key={item.key} type="button" variant="outline" onClick={()=>setChoice("field:"+item.key)}>{item.label}</Button>)}<Button type="button" variant="outline" onClick={()=>setChoice("field:recipient.lastWroteToUs")}>{tr("Last wrote to us","כתב לנו לאחרונה","Τελευταίο μήνυμα προς εμάς")}</Button></div></details>
+    {choice.startsWith("field:")&&<p className="text-sm">{tr("Selected","נבחר","Επιλέχθηκε")}: {fields.find(item=>"field:"+item.key===choice)?.label ?? tr("Last wrote to us","כתב לנו לאחרונה","Τελευταίο μήνυμα προς εμάς")}</p>}
+    {choice==="new"&&<p className="text-sm">{tr("The value comes from the recipient import; the default is used if it is missing.","הערך מגיע מייבוא הנמענים; אם הוא חסר, תופיע ברירת המחדל.","Η τιμή προέρχεται από την εισαγωγή παραληπτών· η προεπιλογή χρησιμοποιείται αν λείπει.")}</p>}
     {choice==="new"&&<label className="grid gap-1 text-sm">Variable name<input dir="ltr" className={field} value={name} onChange={e=>setName(e.target.value)} placeholder="first_name"/></label>}
     <label className="grid gap-1 text-sm">Default value<input className={field} dir="auto" value={fallback} onChange={e=>setFallback(e.target.value)}/></label>
     <p className="text-xs text-muted-foreground">Used when the recipient has no value for this variable.</p>
