@@ -39,19 +39,19 @@ function CampaignVariablePicker({catalog,draft,onInsert}:{catalog:VariableCatalo
     setName("");setFallback("");
   }
   return <section aria-label="Campaign variables" className="max-w-xl space-y-3 rounded-lg border p-4">
-    <h3 className="font-semibold">Insert a variable</h3>
+    <h3 className="font-semibold">{tr("Insert a variable","הוספת משתנה","Εισαγωγή μεταβλητής")}</h3>
     {!catalog.available&&<p role="status" className="text-sm text-muted-foreground">Database fields unavailable or loading; you can add a custom variable.</p>}
-    <label className="grid gap-1 text-sm">Variable source<select className={field} value={choice} onChange={e=>{setChoice(e.target.value);setFallback("");}}>
-      <optgroup label={tr("Recipient","נמען","Παραλήπτης")}>{fields.filter(item=>!advancedVariables.includes(item.key as VariableKey)).map(item=><option key={item.key} value={"field:"+item.key}>{item.label}</option>)}{!fields.length&&<option disabled>No fields available</option>}</optgroup>
+    <label className="grid gap-1 text-sm">{tr("Variable source","מקור המשתנה","Πηγή μεταβλητής")}<select className={field} value={choice} onChange={e=>{setChoice(e.target.value);setFallback("");}}>
+      {choice.startsWith("field:")&&advancedVariables.includes(choice.slice(6) as VariableKey)&&<option hidden value={choice}>{variableLabel(choice.slice(6) as VariableKey,i18n.language)}</option>}<optgroup label={tr("Recipient","נמען","Παραλήπτης")}>{fields.filter(item=>!advancedVariables.includes(item.key as VariableKey)).map(item=><option key={item.key} value={"field:"+item.key}>{item.label}</option>)}{!fields.length&&<option disabled>No fields available</option>}</optgroup>
       <option value="new">{tr("Imported or custom variable","משתנה מיובא או מותאם","Εισαγόμενη ή προσαρμοσμένη μεταβλητή")}</option>
     </select></label>
     <details><summary>{tr("Advanced","מתקדם","Για προχωρημένους")}</summary><p className="text-sm">{tr("Last wrote to us is unavailable when the recipient time zone is unknown.","תאריך ההודעה האחרונה אינו זמין כאשר אזור הזמן של הנמען אינו ידוע.","Η ημερομηνία τελευταίου μηνύματος δεν είναι διαθέσιμη όταν η ζώνη ώρας του παραλήπτη είναι άγνωστη.")}</p><div className="flex flex-wrap gap-2">{fields.filter(item=>["chat.name","contact.username"].includes(item.key)).map(item=><Button key={item.key} type="button" variant="outline" onClick={()=>setChoice("field:"+item.key)}>{item.label}</Button>)}</div></details>
     {choice.startsWith("field:")&&<p className="text-sm">{tr("Selected","נבחר","Επιλέχθηκε")}: {fields.find(item=>"field:"+item.key===choice)?.label ?? tr("Last wrote to us","כתב לנו לאחרונה","Τελευταίο μήνυμα προς εμάς")}</p>}
     {choice==="new"&&<p className="text-sm">{tr("The value comes from the recipient import; the default is used if it is missing.","הערך מגיע מייבוא הנמענים; אם הוא חסר, תופיע ברירת המחדל.","Η τιμή προέρχεται από την εισαγωγή παραληπτών· η προεπιλογή χρησιμοποιείται αν λείπει.")}</p>}
-    {choice==="new"&&<label className="grid gap-1 text-sm">Variable name<input dir="ltr" className={field} value={name} onChange={e=>setName(e.target.value)} placeholder="first_name"/></label>}
-    <label className="grid gap-1 text-sm">Default value<input className={field} dir="auto" value={fallback} onChange={e=>setFallback(e.target.value)}/></label>
+    {choice==="new"&&<label className="grid gap-1 text-sm">{tr("Variable name","שם המשתנה","Όνομα μεταβλητής")}<input dir="ltr" className={field} value={name} onChange={e=>setName(e.target.value)} placeholder="first_name"/></label>}
+    <label className="grid gap-1 text-sm">{tr("Default value","ערך ברירת מחדל","Προεπιλεγμένη τιμή")}<input className={field} dir="auto" value={fallback} onChange={e=>setFallback(e.target.value)}/></label>
     <p className="text-xs text-muted-foreground">Used when the recipient has no value for this variable.</p>
-    <Button type="button" disabled={!valid} onClick={insert}>Insert variable</Button>
+    <Button type="button" disabled={!valid} onClick={insert}>{tr("Insert variable","הוספת משתנה","Εισαγωγή μεταβλητής")}</Button>
     {Object.entries(draft.variableDefaults).length>0&&<dl className="space-y-1 text-sm">{Object.entries(draft.variableDefaults).map(([k,v])=><div key={k} className="flex flex-wrap gap-2"><dt><bdi dir="ltr">{k}</bdi></dt><dd dir="auto">{v||"(empty)"}</dd></div>)}</dl>}
   </section>;
 }
