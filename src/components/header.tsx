@@ -13,7 +13,7 @@ import { LanguageToggle } from "./language-toggle";
 import { ModeToggle } from "./mode-toggle";
 
 function Header({ instanceId }: { instanceId?: string }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [logoutConfirmation, setLogoutConfirmation] = useState(false);
   const navigate = useNavigate();
 
@@ -41,7 +41,7 @@ function Header({ instanceId }: { instanceId?: string }) {
           onClick={() => setLogoutConfirmation(true)}
           variant="ghost"
           size="sm"
-          className="gap-2 text-sidebar-foreground hover:bg-sidebar-accent"
+          className="min-h-11 gap-2 text-sidebar-foreground hover:bg-sidebar-accent"
         >
           <LogOut className="h-4 w-4" />
           {t("header.logout.action")}
@@ -49,17 +49,17 @@ function Header({ instanceId }: { instanceId?: string }) {
       </div>
 
       <Dialog onOpenChange={setLogoutConfirmation} open={logoutConfirmation}>
-        <DialogContent>
+        <DialogContent closeLabel={i18n.language.toLowerCase().startsWith('he') ? 'סגירה' : 'Close'} className="[&_[data-slot=dialog-close]]:min-h-12 [&_[data-slot=dialog-close]]:min-w-12">
           <DialogHeader>
             <DialogTitle>{t("header.logout.title")}</DialogTitle>
             <DialogDescription>{t("header.logout.description")}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <div className="flex items-center gap-4">
-              <Button onClick={() => setLogoutConfirmation(false)} size="sm" variant="outline">
+              <Button onClick={() => setLogoutConfirmation(false)} size="sm" variant="outline" className="min-h-11">
                 {t("button.cancel")}
               </Button>
-              <Button onClick={handleClose} variant="destructive">
+              <Button onClick={handleClose} variant="destructive" className="min-h-11">
                 {t("header.logout.action")}
               </Button>
             </div>

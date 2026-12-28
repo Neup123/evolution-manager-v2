@@ -845,10 +845,13 @@ test("Hebrew sign-out dialog exits work at mobile, tablet and desktop sizes",asy
   for(const width of [360,768,1280]){
     await page.setViewportSize({width,height:900});
     await expect(signOut).toBeVisible();
+    expect((await signOut.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await signOut.click(); await expect(dialog).toBeVisible();
+    await expect.poll(async()=>((await dialog.getByRole("button",{name:"סגירה"}).boundingBox())?.width??0)).toBeGreaterThanOrEqual(44);
+    expect((await dialog.getByRole("button",{name:"ביטול"}).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await dialog.getByRole("button",{name:"ביטול"}).click(); await expect(dialog).toBeHidden();
     await signOut.click(); await page.keyboard.press("Escape"); await expect(dialog).toBeHidden();
-    await signOut.click(); await dialog.getByRole("button",{name:"Close"}).click(); await expect(dialog).toBeHidden();
+    await signOut.click(); await dialog.getByRole("button",{name:"סגירה"}).click(); await expect(dialog).toBeHidden();
     await signOut.click(); await page.mouse.click(1,1); await expect(dialog).toBeHidden();
   }
   await signOut.click(); await dialog.getByRole("button",{name:"התנתקות"}).click();
