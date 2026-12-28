@@ -434,6 +434,10 @@ test("saving a campaign persists authored buttons and preserves text-only templa
   const save=draft.getByRole("button",{name:"Save campaign"});
   await expect(save).toBeDisabled();
   await draft.getByLabel("Campaign name").fill("Outreach");
+  await draft.getByLabel("Start date").fill("2027-01-05");
+  await draft.getByLabel("End date").fill("2027-01-15");
+  await draft.getByLabel("Start hour").selectOption("10");
+  await draft.getByLabel("End hour").selectOption("21");
   await draft.getByLabel("Daily cap per number").fill("20");
   await draft.getByLabel("Cross-campaign cooldown (days)").fill("14");
   await draft.getByLabel("Message template").fill("Hello");
@@ -456,7 +460,7 @@ test("saving a campaign persists authored buttons and preserves text-only templa
   await expect(draft.getByText("Campaign saved and templates verified:",{exact:false})).toContainText("created-1");
   await expect(save).toBeDisabled();
   expect(writes).toHaveLength(1);
-  expect(writes[0].body).toEqual({name:"Outreach",audience:{sources:["imported","contacts"],combine:"AND"},templates:{en:{text:"Hello",buttons:[{id:"yes",label:"Yes please"}]},he:{text:"שלום"}},variableDefaults:{},fallbackLanguage:"en",participatingInstances:"all",defaultDailyCap:20,routingRules:[{dimension:"region",recipientValue:"+1",senderValue:"+1",enforcement:"mandatory"}],cooldownDays:14,optOutKeywords:{}});
+  expect(writes[0].body).toEqual({name:"Outreach",startDate:"2027-01-05",endDate:"2027-01-15",sendingWindow:{startHour:10,endHour:21},audience:{sources:["imported","contacts"],combine:"AND"},templates:{en:{text:"Hello",buttons:[{id:"yes",label:"Yes please"}]},he:{text:"שלום"}},variableDefaults:{},fallbackLanguage:"en",participatingInstances:"all",defaultDailyCap:20,routingRules:[{dimension:"region",recipientValue:"+1",senderValue:"+1",enforcement:"mandatory"}],cooldownDays:14,optOutKeywords:{}});
 });
 
 test("campaign save blocks repeat submission when read-back differs",async({page})=>{
