@@ -98,7 +98,7 @@ export async function campaignContactFields(instanceName:string,phone:string):Pr
 }
 
 export type CampaignDefinitionDraft = {
-  name:string; audience:{sources:("imported"|"contacts")[];combine:"AND"|"OR"};
+  name:string; startDate?:string; endDate?:string; sendingWindow?:{startHour:number;endHour:number}; audience:{sources:("imported"|"contacts")[];combine:"AND"|"OR"};
   templates:Record<string,{text:string;buttons?:{id:string;label:string}[]}>;
   variableDefaults:Record<string,string>; fallbackLanguage:string; participatingInstances:"all";
   defaultDailyCap:number; routingRules:{dimension:"language"|"region";recipientValue:string;senderValue:string;enforcement:"prefer"|"mandatory"}[];
