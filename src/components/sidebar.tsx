@@ -70,6 +70,7 @@ function NavItem({ to, icon: Icon, label, isExternal }: { to: string; icon?: typ
   return (
     <NavLink
       to={to}
+      end={to === "/manager"}
       className={({ isActive }) =>
         cn("flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-all", isActive ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-accent hover:text-foreground")
       }>

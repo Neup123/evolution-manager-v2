@@ -30,3 +30,10 @@ jobs:
           name: campaign-manager-owner-screenshots
           path: screenshots/
           if-no-files-found: warn
+  docker-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build manager image from clean checkout
+        run: docker build --tag manager-campaigns-ci:${{ github.sha }} .
