@@ -134,13 +134,20 @@ test("configured outcome and results controls render and download in the manager
       await expect(breakdown.getByRole("columnheader",{name:"Successful"})).toBeVisible();
       await expect(breakdown.getByRole("row",{name:/Number A/}).getByRole("cell").last()).toHaveText("1");
     }
+    await nav.scrollIntoViewIfNeeded();
+    await page.screenshot({path:`screenshots/manager-statistics-top-${width}.png`,fullPage:true});
     for(const format of ["CSV","JSON"]){
       const download=page.waitForEvent("download");
       await page.getByRole("button",{name:"Export "+format}).click();
       expect((await download).suggestedFilename()).toBe("campaign-demo."+format.toLowerCase());
     }
     await page.screenshot({path:`screenshots/manager-statistics-${width}.png`,fullPage:true});
-    await nav.getByRole("button",{name:"Manage campaigns",exact:true}).click();
+    const manageTab=nav.getByRole("button",{name:"Manage campaigns",exact:true});
+    await manageTab.click();
+    await expect(manageTab).toHaveAttribute("aria-current","page");
+    await expect(manageTab).toHaveClass(/font-semibold/);
+    await expect(nav.getByRole("button",{name:"Statistics",exact:true})).not.toHaveAttribute("aria-current","page");
+    await nav.scrollIntoViewIfNeeded();
     await page.screenshot({path:`screenshots/manager-management-${width}.png`,fullPage:true});
     await nav.getByRole("button",{name:"Statistics",exact:true}).click();
   }
