@@ -86,7 +86,7 @@ export async function discoverVariableFields():Promise<VariableField[]> {
   return data.fields.filter((item:unknown):item is VariableField=>{
     if(!item||typeof item!=="object")return false;
     const field=item as Record<string,unknown>;
-    return typeof field.name==="string"&&safeVariableName(field.name)&&typeof field.model==="string"&&typeof field.field==="string"&&safeVariableName(field.field);
+    return typeof field.name==="string"&&["contact.pushName","contact.username","chat.name"].includes(field.name)&&safeVariableName(field.name)&&typeof field.model==="string"&&typeof field.field==="string"&&safeVariableName(field.field);
   });
 }
 export async function campaignContactFields(instanceName:string,phone:string):Promise<Record<string,unknown>|null> {
