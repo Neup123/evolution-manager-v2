@@ -811,8 +811,9 @@ test("automation safety dialog wraps labels and every exit works at responsive w
     expect(cancelBox!.height).toBeGreaterThanOrEqual(44); expect(saveBox!.height).toBeGreaterThanOrEqual(44);
     await cancel.click(); await expect(dialog).toBeHidden();
     await open.click(); await page.keyboard.press("Escape"); await expect(dialog).toBeHidden();
-    await open.click(); const close=dialog.getByRole("button",{name:"Close"}); const closeBox=await close.boundingBox();
-    expect(closeBox!.width).toBeGreaterThanOrEqual(44); expect(closeBox!.height).toBeGreaterThanOrEqual(44);
+    await open.click(); const close=dialog.getByRole("button",{name:"Close"});
+    await expect.poll(async()=>((await close.boundingBox())?.width??0)).toBeGreaterThanOrEqual(44);
+    await expect.poll(async()=>((await close.boundingBox())?.height??0)).toBeGreaterThanOrEqual(44);
     await close.click(); await expect(dialog).toBeHidden();
     await open.click(); await page.mouse.click(1,1); await expect(dialog).toBeHidden();
     await open.click(); await dialog.getByLabel("Template name").fill("Synthetic "+width);
