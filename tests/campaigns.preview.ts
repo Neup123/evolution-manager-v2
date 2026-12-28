@@ -63,6 +63,18 @@ test("planning view shows server-provided capacity and handles unavailable data"
   await expect(capacity.getByRole("row",{name:"sender-b Not set 40 40 40 0 0 0"})).toBeVisible();
   await expect(capacity.getByText("Cold-opening counts are a snapshot.",{exact:false})).toBeVisible();
   await page.screenshot({path:"screenshots/manager-planning-capacity.png",fullPage:true});
+  for(const width of [360,768,1280]){
+    await page.setViewportSize({width,height:900});
+    const table=capacity.getByRole("region",{name:"Capacity table"});
+    const headers=table.getByRole("columnheader");
+    await expect(headers).toHaveCount(8);
+    const boxes=await headers.evaluateAll(items=>items.map(item=>({left:item.getBoundingClientRect().left,right:item.getBoundingClientRect().right})));
+    for(let i=1;i<boxes.length;i++)expect(boxes[i-1].right).toBeLessThanOrEqual(boxes[i].left+1);
+    await table.focus(); await expect(table).toBeFocused();
+    await headers.last().scrollIntoViewIfNeeded(); await expect(headers.last()).toBeVisible();
+    await page.screenshot({path:`screenshots/manager-planning-capacity-${width}.png`,fullPage:true});
+  }
+
   await page.clock.fastForward(15000);
   await expect(capacity.getByText("Capacity details are unavailable from this server.")).toBeVisible();
   await page.clock.fastForward(15000);
