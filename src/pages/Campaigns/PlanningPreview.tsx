@@ -7,7 +7,7 @@ import { PlanningSnapshot, type Preview } from "./PlanningSnapshot";
 
 export function PlanningPreview({campaigns}:{campaigns:{id:string;name:string}[]}){
   const { i18n } = useTranslation();
-  const language = i18n.resolvedLanguage?.split("-")[0];
+  const language = i18n.language?.split("-")[0];
   const tr = (en: string, he: string, el: string) => language === "he" ? he : language === "el" ? el : en;
   const safetyNotice = language === "he" ? "מספר שהגנת האוטומציה או מעקב הפניות שלו כבויים אינו נכלל בתכנון קמפיין, כי לא ניתן לוודא את המכסה היומית." : language === "el" ? "Ένας αριθμός αποκλείεται από τον προγραμματισμό αν η προστασία αυτοματισμού ή η παρακολούθηση νέων επαφών είναι απενεργοποιημένη, επειδή δεν μπορεί να ελεγχθεί το ημερήσιο όριο." : "A number is excluded from campaign planning when automation protection or outreach tracking is disabled, because its daily usage cannot be verified.";
   const [chosen,setChosen]=useState("");
