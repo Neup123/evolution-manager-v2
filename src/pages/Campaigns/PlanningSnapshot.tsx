@@ -8,14 +8,14 @@ import { PlanningBlockers } from "./PlanningBlockers";
 import { PlanningStickiness } from "./PlanningStickiness";
 
 type Assignment={phone:string;timezone?:string|null;sendBlockers?:string[];outreachCategory?:unknown;blockers?:unknown;capBlocks?:unknown;previousInstanceId?:unknown;sticky?:unknown;stickinessSatisfied?:unknown}&({instanceId:string;language:string}|{excluded:string});
-function outreachLabel(value:unknown):string {
-  switch(value){
-    case "NEW": return "New";
-    case "DORMANT": return "Dormant";
-    case "ENGAGED": return "Engaged";
-    case "NON_DIRECT": return "Non-direct";
-    default: return "Category unavailable";
-  }
+function outreachLabel(value:unknown, locale:string):string {
+  const values:Record<string,[string,string,string]>={
+    NEW:["New","חדש","Νέα επαφή"], DORMANT:["Dormant","לא פעיל","Ανενεργή επαφή"],
+    ENGAGED:["Engaged","פעיל","Ενεργή επαφή"], NON_DIRECT:["Non-direct","לא ישיר","Μη άμεση επαφή"],
+    unknown:["Category unavailable","הסוג אינו זמין","Η κατηγορία δεν είναι διαθέσιμη"],
+  };
+  const entry=values[typeof value==="string"?value:""]??values.unknown;
+  return entry[locale==="he"?1:locale==="el"?2:0];
 }
 export type Preview={asOf:string;recipientCount:number;assignedCount:number;assignments:Assignment[];numbers?:unknown;variableSources?:unknown};
 
@@ -55,7 +55,7 @@ export function PlanningSnapshot({snapshot}:{snapshot:Preview}){
         <PlanningRegions numbers={snapshot.numbers}/>
         {groups.size>0&&<section aria-label="Assignments by sending number" className="rounded-lg border p-3 space-y-2"><h3 className="font-semibold">{tr("Assignments by sending number","שיוכים לפי מספר שולח","Αναθέσεις ανά αριθμό αποστολής")}</h3><div className="overflow-x-auto"><table className="w-full text-sm text-start"><thead><tr><th scope="col">{tr("Sending number ID","מזהה מספר שולח","Αναγνωριστικό αριθμού")}</th><th scope="col">{tr("Language","שפה","Γλώσσα")}</th><th scope="col">{tr("Recipients","נמענים","Παραλήπτες")}</th></tr></thead><tbody>{Array.from(groups).flatMap(([sender,languages])=>Array.from(languages).map(([language,count])=><tr key={JSON.stringify([sender,language])} className="border-t"><td><bdi>{sender}</bdi></td><td><bdi>{language}</bdi></td><td>{count}</td></tr>))}</tbody></table></div></section>}
         <p className="text-sm text-muted-foreground">{tr("Outreach category is reported by the preview; category alone does not determine capacity use.","סוג הפנייה מדווח בתצוגה המקדימה; הסוג לבדו אינו קובע את ניצול הקיבולת.","Η κατηγορία επαφής εμφανίζεται στην προεπισκόπηση· από μόνη της δεν καθορίζει τη χρήση χωρητικότητας.")}</p>
-        <div className="overflow-x-auto"><table className="w-full text-start text-sm"><thead><tr><th scope="col">{tr("Recipient","נמען","Παραλήπτης")}</th><th scope="col">{labels.timezone}</th><th scope="col">{labels.readiness}</th><th scope="col">{tr("Sending number ID","מזהה מספר שולח","Αναγνωριστικό αριθμού")}</th><th scope="col">{tr("Language","שפה","Γλώσσα")}</th><th scope="col">{tr("Outreach category","סוג פנייה","Κατηγορία επαφής")}</th><th scope="col">{tr("Exclusion reason","סיבת החרגה","Αιτία εξαίρεσης")}</th><th scope="col">{tr("Reported blockers","חסמים שדווחו","Αναφερόμενα εμπόδια")}</th><th scope="col">{tr("Previous sender","שולח קודם","Προηγούμενος αποστολέας")}</th><th scope="col">{tr("Reported cap constraints","מגבלות מכסה שדווחו","Αναφερόμενα όρια")}</th></tr></thead><tbody>{snapshot.assignments.map(row=><tr key={row.phone} className="border-t"><td><bdi dir="ltr">{row.phone}</bdi></td><td><bdi dir="ltr">{row.timezone ?? labels.unknown}</bdi></td><td>{row.sendBlockers?.map(item=>item==="coordinates_missing"?labels.missing:item==="timezone_unknown"?labels.unknown:item).join(", ") || labels.none}</td><td>{"instanceId" in row?row.instanceId:"—"}</td><td>{"language" in row?row.language:"—"}</td><td>{"instanceId" in row?outreachLabel(row.outreachCategory):"—"}</td><td>{"excluded" in row?row.excluded:"—"}</td><td>{"excluded" in row?<PlanningBlockers blockers={row.blockers}/>:"—"}</td><td><PlanningStickiness row={row}/></td><td>{"excluded" in row?<PlanningCapBlocks blocks={row.capBlocks}/>:"—"}</td></tr>)}</tbody></table></div>
+        <div className="overflow-x-auto"><table className="w-full text-start text-sm"><thead><tr><th scope="col">{tr("Recipient","נמען","Παραλήπτης")}</th><th scope="col">{labels.timezone}</th><th scope="col">{labels.readiness}</th><th scope="col">{tr("Sending number ID","מזהה מספר שולח","Αναγνωριστικό αριθμού")}</th><th scope="col">{tr("Language","שפה","Γλώσσα")}</th><th scope="col">{tr("Outreach category","סוג פנייה","Κατηγορία επαφής")}</th><th scope="col">{tr("Exclusion reason","סיבת החרגה","Αιτία εξαίρεσης")}</th><th scope="col">{tr("Reported blockers","חסמים שדווחו","Αναφερόμενα εμπόδια")}</th><th scope="col">{tr("Previous sender","שולח קודם","Προηγούμενος αποστολέας")}</th><th scope="col">{tr("Reported cap constraints","מגבלות מכסה שדווחו","Αναφερόμενα όρια")}</th></tr></thead><tbody>{snapshot.assignments.map(row=><tr key={row.phone} className="border-t"><td><bdi dir="ltr">{row.phone}</bdi></td><td><bdi dir="ltr">{row.timezone ?? labels.unknown}</bdi></td><td>{row.sendBlockers?.map(item=>item==="coordinates_missing"?labels.missing:item==="timezone_unknown"?labels.unknown:item).join(", ") || labels.none}</td><td>{"instanceId" in row?row.instanceId:"—"}</td><td>{"language" in row?row.language:"—"}</td><td>{"instanceId" in row?outreachLabel(row.outreachCategory,locale ?? "en"):"—"}</td><td>{"excluded" in row?row.excluded:"—"}</td><td>{"excluded" in row?<PlanningBlockers blockers={row.blockers}/>:"—"}</td><td><PlanningStickiness row={row}/></td><td>{"excluded" in row?<PlanningCapBlocks blocks={row.capBlocks}/>:"—"}</td></tr>)}</tbody></table></div>
         {!snapshot.assignments.length&&<p>{tr("No recipients in this snapshot.", "אין נמענים בתמונת מצב זו.", "Δεν υπάρχουν παραλήπτες σε αυτό το στιγμιότυπο.")}</p>}
   </>;
 }
