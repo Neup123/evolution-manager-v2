@@ -29,6 +29,11 @@ interface SaveCredentialsParams {
 }
 
 export const saveToken = async (params: SaveCredentialsParams) => {
+  const nextUrl = params.url?.replace(/\/$/, "");
+  if ((params.token && params.token !== localStorage.getItem(TOKEN_ID.TOKEN)) ||
+      (nextUrl && nextUrl !== localStorage.getItem(TOKEN_ID.API_URL))) {
+    try { sessionStorage.removeItem("campaign.creationDraft.v1"); } catch { /* Session storage may be unavailable. */ }
+  }
   if (params.url) {
     const urlFormatted = params.url.endsWith("/") ? params.url.slice(0, -1) : params.url;
     localStorage.setItem(TOKEN_ID.API_URL, urlFormatted);
@@ -44,6 +49,7 @@ export const saveToken = async (params: SaveCredentialsParams) => {
 };
 
 export const logout = () => {
+  try { sessionStorage.removeItem("campaign.creationDraft.v1"); } catch { /* Session storage may be unavailable. */ }
   localStorage.removeItem(TOKEN_ID.API_URL);
   localStorage.removeItem(TOKEN_ID.TOKEN);
   localStorage.removeItem(TOKEN_ID.VERSION);

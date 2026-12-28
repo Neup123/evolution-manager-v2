@@ -668,3 +668,32 @@ test("reply board keeps drafts and original senders separate for the same phone 
   await expect.poll(()=>sent.length).toBe(2);
   expect(sent).toEqual([{campaign:"alpha",phone,instanceId:"sender-a",text:"Reply A"},{campaign:"beta",phone,instanceId:"sender-b",text:"Reply B"}]);
 });
+
+test("unsaved creation draft survives reload in the same authenticated tab",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/**",r=>r.fulfill({status:404,json:{}}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
+  await page.goto("/manager/campaigns"); await page.getByRole("button",{name:"Create campaign",exact:true}).click();
+  let draft=page.getByRole("region",{name:"Campaign creation draft"});
+  await draft.getByLabel("Campaign name").fill("Reload draft");
+  await draft.getByLabel("Add language code").fill("he"); await draft.getByRole("button",{name:"Add language",exact:true}).click();
+  await draft.getByLabel("Message template").fill("שלום");
+  await expect.poll(()=>page.evaluate(()=>(sessionStorage.getItem("campaign.creationDraft.v1")?.includes("Reload draft") && sessionStorage.getItem("campaign.creationDraft.v1")?.includes("שלום")))).toBe(true);
+  await page.reload(); await page.getByRole("button",{name:"Create campaign",exact:true}).click();
+  draft=page.getByRole("region",{name:"Campaign creation draft"});
+  await expect(draft.getByLabel("Campaign name")).toHaveValue("Reload draft");
+  await expect(draft.getByLabel("Template language")).toHaveValue("he");
+  await expect(draft.getByLabel("Message template")).toHaveValue("שלום");
+});
+
+
+test("Hebrew campaign navigation and management labels",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","he");});
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
+  await page.goto("/manager/campaigns");
+  await expect(page.getByRole("link",{name:"קמפיינים"})).toBeVisible();
+  await page.getByRole("button",{name:"ניהול קמפיינים"}).click();
+  await expect(page.getByRole("region",{name:"ניהול קמפיינים"}).getByRole("combobox",{name:"קמפיין"})).toBeVisible();
+});
