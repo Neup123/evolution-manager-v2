@@ -244,7 +244,7 @@ test("planning selector and localized retry work at mobile, tablet and desktop w
   let fail=true;
   await page.route("**/campaigns/*/preview",r=>fail?r.fulfill({status:503,json:{}}):r.fulfill({json:{asOf:"2026-12-25T10:00:00Z",recipientCount:0,assignedCount:0,assignments:[]}}));
   await page.goto("/manager/campaigns");
-  for(const [lang,title,selector,retry] of [["en-US","Planning preview","Preview campaign","Retry"],["he","תצוגה מקדימה של התכנון","קמפיין לתצוגה","נסה שוב"],["el","Προεπισκόπηση προγραμματισμού","Καμπάνια προεπισκόπησης","Δοκιμή ξανά"]]){
+  for(const [lang,title,selector,retry,capacity,creation] of [["en-US","Planning preview","Preview campaign","Retry","Sending number capacity","Campaign template draft"],["he","תצוגה מקדימה של התכנון","קמפיין לתצוגה","נסה שוב","קיבולת מספרים שולחים","טיוטת תבנית קמפיין"],["el","Προεπισκόπηση προγραμματισμού","Καμπάνια προεπισκόπησης","Δοκιμή ξανά","Χωρητικότητα αριθμών αποστολής","Πρόχειρο προτύπου καμπάνιας"]]){
     await page.evaluate(value=>localStorage.setItem("i18nextLng",value),lang); await page.reload();
     await page.getByRole("navigation",{name:"Campaign views"}).getByRole("button").nth(4).click();
     await expect(page.getByRole("heading",{name:title,exact:true})).toBeVisible();
@@ -261,7 +261,12 @@ test("planning selector and localized retry work at mobile, tablet and desktop w
       await page.screenshot({path:`screenshots/manager-planning-${lang}-${width}.png`,fullPage:true});
     }
     fail=false; await page.getByRole("button",{name:retry,exact:true}).click();
-    await expect(page.locator("time")).toBeVisible(); fail=true;
+    await expect(page.locator("time")).toBeVisible();
+    await expect(page.getByRole("heading",{name:capacity,exact:true})).toBeVisible();
+    for(const width of [360,768,1280]){await page.setViewportSize({width,height:900});await page.screenshot({path:`screenshots/manager-planning-localized-${lang}-${width}.png`,fullPage:true});}
+    await page.getByRole("navigation",{name:"Campaign views"}).getByRole("button").nth(3).click();
+    await expect(page.getByRole("heading",{name:creation,exact:true})).toBeVisible();
+    fail=true;
   }
   for(const [name,code] of [["עברית","he"],["Ελληνικά","el"]]){
     await page.locator("button:has(svg.lucide-languages)").click();
