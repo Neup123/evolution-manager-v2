@@ -14,7 +14,7 @@ export function ReplyVariables({instanceName,phone,onInsert,disabled}:{instanceN
   const contact=useQuery({queryKey:["campaign-variable-contact",instanceName,phone],queryFn:()=>campaignContactFields(instanceName!,phone),enabled:open&&!!instanceName,retry:false});
   const selected=fields.data?.find(field=>field.name===choice);
   const pushName=typeof contact.data?.pushName==="string"?contact.data.pushName.trim():"";
-  const raw=choice==="recipient.phone"?phone:choice==="recipient.firstName"?(pushName&&!/^\\p{N}+$/u.test(pushName)?pushName.split(/\\s+/u)[0]:""):selected?.model==="Contact"?contact.data?.[selected.field]:undefined;
+  const raw=choice==="recipient.phone"?phone:choice==="recipient.firstName"?(pushName&&!/^\p{N}+$/u.test(pushName)?pushName.split(/\s+/u)[0]:""):selected?.model==="Contact"?contact.data?.[selected.field]:undefined;
   const saved=typeof raw==="string"||typeof raw==="number"||typeof raw==="boolean"?String(raw):"";
   const resolved=value||saved;
   const valid=choice==="manual"||recipientVariables.includes(choice as VariableKey)||advancedVariables.includes(choice as VariableKey);

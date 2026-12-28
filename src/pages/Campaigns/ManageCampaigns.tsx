@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@evoapi/design-system/button";
 import { apiGlobal } from "@/lib/queries/api";
-import { discoverVariableFields } from "@/lib/queries/campaigns";
 import { CampaignButtons } from "./CampaignButtons";
 
 type Item={id:string;name?:string;state?:string};
@@ -18,8 +17,6 @@ export function ManageCampaigns({campaigns,onChanged}:{campaigns:Item[];onChange
   const [templates,setTemplates]=useState<Definition["templates"]>({});const [defaults,setDefaults]=useState<Record<string,string>>({});
   const [fallback,setFallback]=useState("");const [newLanguage,setNewLanguage]=useState("");const [newVariable,setNewVariable]=useState("");const [selectedField,setSelectedField]=useState("");
   const [advanced,setAdvanced]=useState<Record<string,string>>({});const [webhookMode,setWebhookMode]=useState<"keep"|"replace"|"remove">("keep");const [webhookUrl,setWebhookUrl]=useState("");const [webhookSecret,setWebhookSecret]=useState("");
-  const fields=useQuery({queryKey:["campaign-variable-fields"],queryFn:discoverVariableFields,enabled:editingRequested(),retry:false});
-  function editingRequested(){return !!id;}
   const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");const [confirm,setConfirm]=useState(false);
   const selected=campaigns.find(c=>c.id===id);
   const query=useQuery({queryKey:["campaign-manage",id],enabled:!!id,retry:false,queryFn:async()=>{
