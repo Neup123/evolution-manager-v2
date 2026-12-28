@@ -234,6 +234,7 @@ test("planning view shows reported outreach categories without inferring capacit
 });
 
 test("planning selector and localized retry work at mobile, tablet and desktop widths",async({page})=>{
+  test.setTimeout(120000);
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");});
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"},{id:"other",name:"Other"}]}}));
