@@ -85,12 +85,13 @@ function NavItem({ to, icon: Icon, label, isExternal }: { to: string; icon?: typ
 function ExternalLinks() {
   const { t, i18n } = useTranslation();
   const he = i18n.language.toLowerCase().startsWith("he");
+  const el = i18n.language.toLowerCase().startsWith("el");
   const apiUrl = getToken(TOKEN_ID.API_URL)?.replace(/\/$/, "") ?? "";
   return (
     <>
       <NavItem to="https://github.com/Neup123/evolution-api/tree/main/docs" icon={FileQuestion} label={he ? "תיעוד" : t("sidebar.documentation")} isExternal />
       <NavItem to={`${apiUrl}/docs`} icon={CircleHelp} label="Swagger" isExternal />
-      <NavItem to={`${apiUrl}/webhooks/docs`} icon={RadioTower} label={he ? "אירועי Webhook" : "Webhook Events"} isExternal />
+      <NavItem to={`${apiUrl}/webhooks/docs`} icon={RadioTower} label={he ? "אירועי Webhook" : el ? "Συμβάντα Webhook" : "Webhook Events"} isExternal />
       <NavItem to="https://evolution-api.com/discord" icon={MessageCircle} label={t("sidebar.discord")} isExternal />
     </>
   );
@@ -99,11 +100,12 @@ function ExternalLinks() {
 function MainSidebar() {
   const { t, i18n } = useTranslation();
   const he = i18n.language.toLowerCase().startsWith("he");
+  const el = i18n.language.toLowerCase().startsWith("el");
   return (
     <SidebarShell footer={<ExternalLinks />}>
       <NavItem to="/manager" icon={LayoutDashboard} label={he ? "לוח בקרה" : t("sidebar.dashboard")} />
-      {getProvider() === "api" && <NavItem to="/manager/campaigns" icon={MessageCircle} label={he ? "קמפיינים" : "Campaigns"} />}
-      {shouldShow("settingsTemplates") && <NavItem to="/manager/settings-templates" icon={SlidersHorizontal} label={he ? "תבניות הגדרות" : "Settings templates"} />}
+      {getProvider() === "api" && <NavItem to="/manager/campaigns" icon={MessageCircle} label={he ? "קמפיינים" : el ? "Καμπάνιες" : "Campaigns"} />}
+      {shouldShow("settingsTemplates") && <NavItem to="/manager/settings-templates" icon={SlidersHorizontal} label={he ? "תבניות הגדרות" : el ? "Πρότυπα ρυθμίσεων" : "Settings templates"} />}
     </SidebarShell>
   );
 }
