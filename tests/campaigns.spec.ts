@@ -3,6 +3,10 @@ const variableCatalogFixture = [
   {name:"contact.pushName",model:"Contact",field:"pushName",group:"recipient",label:{en:"WhatsApp name",he:"שם בוואטסאפ",el:"Όνομα WhatsApp"},example:{en:"David Cohen",he:"דוד כהן",el:"Δαβίδ Κοέν"}},
   {name:"chat.name",model:"Chat",field:"name",group:"advanced",label:{en:"Saved chat name",he:"שם שיחה שמור",el:"Αποθηκευμένο όνομα"},example:{en:"David",he:"דוד",el:"Δαβίδ"}},
   {name:"recipient.lastWroteToUs",model:"Recipient",field:"lastWroteToUs",group:"advanced",label:{en:"Last wrote to us",he:"כתב לנו לאחרונה",el:"Τελευταίο μήνυμα"},example:{en:"1 Jan 2027",he:"1 בינו׳ 2027",el:"1 Ιαν 2027"}},
+  {name:"recipient.language",model:"Recipient",field:"language",group:"recipient",label:{en:"Recipient language",he:"שפת הנמען",el:"Γλώσσα παραλήπτη"},example:{en:"he",he:"he",el:"he"}},
+  {name:"recipient.region",model:"Recipient",field:"region",group:"recipient",label:{en:"Recipient routing region",he:"אזור הניתוב של הנמען",el:"Περιοχή δρομολόγησης"},example:{en:"+30",he:"+30",el:"+30"}},
+  {name:"sender.name",model:"Sender",field:"name",group:"recipient",label:{en:"Sender name",he:"שם השולח",el:"Όνομα αποστολέα"},example:{en:"Athens",he:"אתונה",el:"Αθήνα"}},
+  {name:"campaign.name",model:"Campaign",field:"name",group:"recipient",label:{en:"Campaign name",he:"שם הקמפיין",el:"Όνομα καμπάνιας"},example:{en:"Community update",he:"עדכון קהילתי",el:"Ενημέρωση κοινότητας"}}
 ];
 import "./campaigns.variables";
 import "./campaigns.preview";
@@ -302,7 +306,7 @@ test("variable picker uses field catalog and saved contact values without sendin
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
   await page.route("**/campaigns/variable-fields",r=>r.fulfill({json:{fields:variableCatalogFixture}}));
   await page.route("**/campaigns/demo/**",r=>{
-    if(r.request().url().endsWith("/reply-variables")) return r.fulfill({json:{values:{"contact.pushName":"Miriam","recipient.firstName":"Miriam","recipient.phone":"+12025550101","recipient.lastWroteToUs":"Jan 5, 2026"},imported:{greeting:"Welcome"},timezoneKnown:true}});
+    if(r.request().url().endsWith("/reply-variables")) return r.fulfill({json:{values:{"contact.pushName":"Miriam","recipient.firstName":"Miriam","recipient.phone":"+12025550101","recipient.lastWroteToUs":"Jan 5, 2026","recipient.language":"en","recipient.region":"+30","sender.name":"Number A","campaign.name":"Demo"},imported:{greeting:"Welcome"},timezoneKnown:true}});
     if(r.request().url().endsWith("/replies")){
       if(r.request().method()==="POST"){sends.push(r.request().postDataJSON());return r.fulfill({status:201,json:{}});}
       return r.fulfill({json:{conversations:[{campaignId:"demo",phone:"+12025550101",instanceId:"a",language:"en",optedOut:false,replies:[]}]}});
@@ -319,6 +323,9 @@ test("variable picker uses field catalog and saved contact values without sendin
   const template=page.getByRole("region",{name:"Campaign creation draft"});
   await expect(template.getByLabel("Variable source").locator("option[value='field:contact.pushName']")).toHaveCount(1);
   await expect(template.getByLabel("Variable source").locator("option[value='field:recipient.phone']")).toHaveCount(0);
+  for(const name of ["recipient.language","recipient.region","sender.name","campaign.name"]) {
+    await expect(template.getByLabel("Variable source").locator("option[value='field:"+name+"']")).toHaveCount(1);
+  }
   await template.getByLabel("Variable source").selectOption("field:contact.pushName");
   await template.getByLabel("Default value").fill("friend");
   await template.getByRole("button",{name:"Insert variable"}).click();
@@ -329,6 +336,8 @@ test("variable picker uses field catalog and saved contact values without sendin
   await page.getByRole("button",{name:/12025550101/}).click();
   await page.getByText("Insert a variable value",{exact:true}).click();
   const picker=page.locator("details").filter({hasText:"Insert a variable value"});
+  await picker.getByLabel("Variable",{exact:true}).selectOption("sender.name");
+  await expect(picker.getByText("Saved value:",{exact:false})).toContainText("Number A");
   await picker.getByLabel("Variable",{exact:true}).selectOption("contact.pushName");
   await expect(picker.getByText("Saved value:",{exact:false})).toContainText("Miriam");
   await picker.getByRole("button",{name:"Insert value"}).click();
