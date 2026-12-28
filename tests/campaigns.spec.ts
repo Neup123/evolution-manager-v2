@@ -91,6 +91,14 @@ test("configured outcome and results controls render and download in the manager
   await page.getByRole("button",{name:"Statistics",exact:true}).click();
   await expect(page.getByText("Confirmed appointment: 1 · 100%")).toBeVisible();
   await page.screenshot({path:"screenshots/manager-statistics.png",fullPage:true});
+  for(const width of [360,768,1280]){
+    await page.setViewportSize({width,height:900});
+    await page.screenshot({path:`screenshots/manager-statistics-${width}.png`,fullPage:true});
+    await page.getByRole("button",{name:"Manage campaigns",exact:true}).click();
+    await page.screenshot({path:`screenshots/manager-management-${width}.png`,fullPage:true});
+    await page.getByRole("button",{name:"Statistics",exact:true}).click();
+  }
+  await page.setViewportSize({width:1440,height:1000});
   for(const format of ["CSV","JSON"]){
     const download=page.waitForEvent("download");
     await page.getByRole("button",{name:"Export "+format}).click();
