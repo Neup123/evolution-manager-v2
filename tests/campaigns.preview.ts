@@ -243,7 +243,7 @@ test("planning selector and localized retry work at mobile, tablet and desktop w
   await page.goto("/manager/campaigns");
   for(const [lang,title,selector,retry] of [["en-US","Planning preview","Preview campaign","Retry"],["he","תצוגה מקדימה של התכנון","קמפיין לתצוגה","נסה שוב"],["el","Προεπισκόπηση προγραμματισμού","Καμπάνια προεπισκόπησης","Δοκιμή ξανά"]]){
     await page.evaluate(value=>localStorage.setItem("i18nextLng",value),lang); await page.reload();
-    await page.getByRole("button",{name:"Planning preview",exact:true}).click();
+    await page.getByRole("navigation",{name:"Campaign views"}).getByRole("button").nth(4).click();
     await expect(page.getByRole("heading",{name:title,exact:true})).toBeVisible();
     const select=page.getByLabel(selector,{exact:true});
     for(const width of [360,768,1280]){
