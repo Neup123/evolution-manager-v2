@@ -60,9 +60,9 @@ function CampaignVariablePicker({catalog,draft,onInsert}:{catalog:VariableCatalo
 export default function Campaigns() {
   const {i18n}=useTranslation();
   const rtl = i18n.dir(i18n.language) === "rtl";
-  const tr = (en:string,he:string) => rtl?he:en;
-  const timestamp = (value:string) => new Date(value).toLocaleString(rtl?"he-IL":"en-GB",{dateStyle:"medium",timeStyle:"short"});
-  const unavailable = tr("Could not load campaign results. Check the API connection and try again.","לא ניתן לטעון את תוצאות הקמפיין. בדקו את החיבור ונסו שוב.");
+  const tr = (en:string,he:string,el?:string) => rtl?he:i18n.language.split("-")[0]==="el"?(el??en):en;
+  const timestamp = (value:string) => new Date(value).toLocaleString(rtl?"he-IL":i18n.language.split("-")[0]==="el"?"el-GR":"en-GB",{dateStyle:"medium",timeStyle:"short"});
+  const unavailable = tr("Could not load campaign results. Check the API connection and try again.","לא ניתן לטעון את תוצאות הקמפיין. בדקו את החיבור ונסו שוב.","Δεν ήταν δυνατή η φόρτωση των αποτελεσμάτων. Ελέγξτε τη σύνδεση και δοκιμάστε ξανά.");
   const [input,setInput]=useState("");
   const [manualIds,setIds]=useState<string[]>([]);
   const catalog=useQuery({queryKey:["campaign-catalog"],queryFn:discoverCampaigns,retry:false});
@@ -73,13 +73,13 @@ export default function Campaigns() {
   function updateFilters(next:ReplyFilters){
     setFilters(next);
     setSelected("");
-    if(!writeReplyFilters(next))setError("Reply filters could not be saved in this browser.");
+    if(!writeReplyFilters(next))setError(tr("Reply filters could not be saved in this browser.","לא ניתן לשמור את מסנני התשובות בדפדפן זה.","Δεν ήταν δυνατή η αποθήκευση των φίλτρων σε αυτό το πρόγραμμα περιήγησης."));
   }
   const [drafts,setDrafts]=useState<Record<string,string>>({});
   const [quickReplies,setQuickReplies]=useState<QuickReply[]>(readQuickReplies);
   function updateQuickReplies(next:QuickReply[]){
     setQuickReplies(next);
-    if(!writeQuickReplies(next))setError("Quick replies could not be saved in this browser.");
+    if(!writeQuickReplies(next))setError(tr("Quick replies could not be saved in this browser.","לא ניתן לשמור תשובות מהירות בדפדפן זה.","Δεν ήταν δυνατή η αποθήκευση των γρήγορων απαντήσεων."));
   }
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
@@ -219,22 +219,22 @@ export default function Campaigns() {
     if(!active||busy||!(drafts[selected]??"").trim())return;
     const key=selected;setBusy(true);setError("");
     try{await sendCampaignReply(active,drafts[key]);setDrafts(d=>({...d,[key]:""}));await replies.refetch();await history.refetch();}
-    catch{setError(tr("Could not send reply. Check the conversation before retrying.","לא ניתן לשלוח את התשובה. בדקו את השיחה לפני ניסיון נוסף."));}finally{setBusy(false);}
+    catch{setError(tr("Could not send reply. Check the conversation before retrying.","לא ניתן לשלוח את התשובה. בדקו את השיחה לפני ניסיון נוסף.","Η απάντηση δεν στάλθηκε. Ελέγξτε τη συνομιλία πριν δοκιμάσετε ξανά."));}finally{setBusy(false);}
   }
   async function loadOlder(){
     if(!active||busy)return;
     const key=selected;const cursor=key in cursors?cursors[key]:history.data?.nextCursor;if(!cursor)return;setBusy(true);setError("");
     try{const result=await campaignHistory(active,cursor);setOlder(o=>({...o,[key]:[...(o[key]??[]),...result.messages]}));setCursors(c=>({...c,[key]:result.nextCursor}));}
-    catch{setError(tr("Could not load older messages.","לא ניתן לטעון הודעות קודמות."));}finally{setBusy(false);}
+    catch{setError(tr("Could not load older messages.","לא ניתן לטעון הודעות קודמות.","Δεν ήταν δυνατή η φόρτωση παλαιότερων μηνυμάτων."));}finally{setBusy(false);}
   }
   const canMark=!!active&&!!statuses.data?.some(s=>s.id===edit.statusId)&&!!actor.trim()&&!busy&&(edit.statusId!==current?.statusId||edit.note!==(current?.note??""));
   async function mark(){
     if(!active||!canMark)return;
     setBusy(true);setError("");
-    try{await campaignResults.mark(active.campaignId,active.phone,edit.statusId,edit.note,actor.trim());await outcomes.refetch();if(statsId===active.campaignId)await stats.refetch();}catch{setError(tr("Could not save outcome.","לא ניתן לשמור את התוצאה."));}finally{setBusy(false);}
+    try{await campaignResults.mark(active.campaignId,active.phone,edit.statusId,edit.note,actor.trim());await outcomes.refetch();if(statsId===active.campaignId)await stats.refetch();}catch{setError(tr("Could not save outcome.","לא ניתן לשמור את התוצאה.","Δεν ήταν δυνατή η αποθήκευση του αποτελέσματος."));}finally{setBusy(false);}
   }
   async function download(format:"csv"|"json"){
-    setError("");try{await campaignResults.download(statsId,format);}catch{setError("Export unavailable. Try again when the results API is supported.");}
+    setError("");try{await campaignResults.download(statsId,format);}catch{setError(tr("Export unavailable. Check the connection and try again.","הייצוא אינו זמין. בדקו את החיבור ונסו שוב.","Η εξαγωγή δεν είναι διαθέσιμη. Ελέγξτε τη σύνδεση και δοκιμάστε ξανά."));}
   }
   return <section dir={rtl?"rtl":"ltr"} className="mx-auto max-w-6xl space-y-4">
     <h1 className="text-xl font-semibold">{tr("Campaigns","קמפיינים")}</h1>
@@ -268,17 +268,17 @@ export default function Campaigns() {
           {unreadQuery.isFetching?<p role="status">{tr("Loading unread counts…","טוען נתוני הודעות שלא נקראו…")}</p>:rows.some(r=>unreadCount(r)===undefined)?<p role="status">{tr("Unread status is unavailable for some conversations; they are excluded from this filter.","נתוני הודעות שלא נקראו אינם זמינים בחלק מהשיחות; הן אינן מוצגות בסינון זה.")}</p>:null}
           <Button type="button" variant="outline" disabled={unreadQuery.isFetching||unreadInstances.length===0} onClick={()=>unreadQuery.refetch()}>{tr("Refresh unread counts","רענון נתוני הודעות שלא נקראו")}</Button>
         </div>}
-        {replies.isFetching?<p role="status">Loading conversations…</p>:replies.isError?<><p role="alert">Could not load conversations.</p><Button onClick={()=>replies.refetch()}>Retry</Button></>:!visible.length?<div className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground" role="status">{rows.length?tr("No conversations match your filters.","אין שיחות התואמות לסינון.") :tr("No campaign conversations.","אין שיחות בקמפיינים.")}{rows.length>0&&<div className="mt-2"><Button variant="outline" onClick={()=>updateFilters({...emptyReplyFilters})}>{tr("Clear filters","ניקוי סינון")}</Button></div>}</div>:visible.map(r=><button key={threadKey(r)} className="block w-full rounded border p-3 text-start" aria-pressed={selected===threadKey(r)} onClick={()=>setSelected(threadKey(r))}><bdi dir="ltr">{r.phone}</bdi><p className="text-xs">{label(r)} · {r.language} · {r.campaignId}</p><p dir="auto">{r.replies.at(-1)?.text.split(/(\+\d[\d -]{5,}\d)/g).map((part,index)=>part.startsWith("+")?<bdi key={index} dir="ltr">{part}</bdi>:part)}</p>{r.optedOut?<p>{tr("Opted out","הוסר מרשימת התפוצה")}</p>:r.replies.at(-1)?.direction==="inbound"?<p>{tr("Waiting","ממתין")}</p>:null}</button>)}
+        {replies.isFetching?<p role="status">{tr("Loading conversations…","טוען שיחות…","Φόρτωση συνομιλιών…")}</p>:replies.isError?<><p role="alert">{tr("Could not load conversations.","לא ניתן לטעון שיחות.","Δεν ήταν δυνατή η φόρτωση συνομιλιών.")}</p><Button onClick={()=>replies.refetch()}>{tr("Retry","נסה שוב","Δοκιμή ξανά")}</Button></>:!visible.length?<div className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground" role="status">{rows.length?tr("No conversations match your filters.","אין שיחות התואמות לסינון.") :tr("No campaign conversations.","אין שיחות בקמפיינים.")}{rows.length>0&&<div className="mt-2"><Button variant="outline" onClick={()=>updateFilters({...emptyReplyFilters})}>{tr("Clear filters","ניקוי סינון")}</Button></div>}</div>:visible.map(r=><button key={threadKey(r)} className="block w-full rounded border p-3 text-start" aria-pressed={selected===threadKey(r)} onClick={()=>setSelected(threadKey(r))}><bdi dir="ltr">{r.phone}</bdi><p className="text-xs">{label(r)} · {r.language} · {r.campaignId}</p><p dir="auto">{r.replies.at(-1)?.text.split(/(\+\d[\d -]{5,}\d)/g).map((part,index)=>part.startsWith("+")?<bdi key={index} dir="ltr">{part}</bdi>:part)}</p>{r.optedOut?<p>{tr("Opted out","הוסר מרשימת התפוצה")}</p>:r.replies.at(-1)?.direction==="inbound"?<p>{tr("Waiting","ממתין")}</p>:null}</button>)}
       </aside>
       <article className={active?"min-w-0 space-y-3 rounded border p-3":"hidden rounded border p-3 md:block"} aria-label="Selected conversation" onKeyDown={e=>{if(e.key==="Escape"&&!e.nativeEvent.isComposing)setSelected("");}}>
         {!active?<div className="flex min-h-40 items-center justify-center p-4 text-center text-sm text-muted-foreground"><p>{replies.isFetching?tr("Loading conversations…","טוען שיחות…"):replies.isError?tr("Conversations unavailable.","השיחות אינן זמינות."):!visible.length?tr("No conversations to display.","אין שיחות להצגה."):tr("Choose a conversation.","בחרו שיחה.")}</p></div>:<>
           <header className="flex flex-wrap items-center gap-2"><Button variant="outline" onClick={()=>setSelected("")}>{tr("Back","חזרה")}</Button><bdi dir="ltr" className="font-semibold">{active.phone}</bdi><span>{label(active)}</span>{current&&<span style={{borderInlineStart:"4px solid "+(statuses.data?.find(s=>s.id===current.statusId)?.color??"currentColor"),paddingInlineStart:6}}>{statuses.data?.find(s=>s.id===current.statusId)?.name??"Outcome unavailable"}</span>}</header>
-          {statuses.isFetching||outcomes.isFetching?<p role="status">{tr("Loading outcomes…","טוען תוצאות…")}</p>:statuses.isError||outcomes.isError?<><p role="alert">{unavailable}</p><Button type="button" onClick={()=>{statuses.refetch();outcomes.refetch();}}>{tr("Retry outcomes","נסה שוב לטעון תוצאות")}</Button></>:outcomes.data&&Array.isArray(statuses.data)?<div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
+          {statuses.isFetching||outcomes.isFetching?<p role="status">{tr("Loading outcomes…","טוען תוצאות…")}</p>:statuses.isError||outcomes.isError?<><p role="alert">{unavailable}</p><Button type="button" onClick={()=>{statuses.refetch();outcomes.refetch();}}>{tr("Retry outcomes","נסה שוב לטעון תוצאות","Δοκιμή ξανά για τα αποτελέσματα")}</Button></>:outcomes.data&&Array.isArray(statuses.data)?<div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
             <label className="grid min-w-0 gap-1 text-sm">{tr("Outcome status","סטטוס טיפול")}<select className={field+" w-full min-h-11"} aria-label="Outcome status" value={edit.statusId} onChange={e=>setEdits(v=>({...v,[selected]:{...edit,statusId:e.target.value}}))}><option value="">{tr("Select status","בחירת סטטוס")}</option>{statuses.data.map(s=><option key={s.id} value={s.id} style={{color:s.color}}>{s.name}</option>)}</select></label>
             <input className={field} aria-label="Outcome note" placeholder={tr("Optional note","הערה (לא חובה)")} value={edit.note} onChange={e=>setEdits(v=>({...v,[selected]:{...edit,note:e.target.value}}))}/><div className="flex min-w-0 items-center gap-2 sm:col-span-2"><input className={field+" flex-1"} aria-label="Marked by" placeholder={tr("Your name","שמך")} value={actor} onChange={e=>setActor(e.target.value)}/><Button disabled={!canMark} onClick={()=>mark()}>{tr("Save outcome","שמירה")}</Button></div>
             <small className="sm:col-span-2">{current?.markedBy} {current?.markedAt&&<bdi dir="ltr">{timestamp(current.markedAt)}</bdi>}</small>
           </div>:<p>{unavailable}</p>}
-          {history.isFetching?<p role="status">Loading history…</p>:history.isError?<><p role="alert">Could not load history.</p><Button onClick={()=>history.refetch()}>Retry history</Button></>:null}
+          {history.isFetching?<p role="status">{tr("Loading history…","טוען היסטוריה…","Φόρτωση ιστορικού…")}</p>:history.isError?<><p role="alert">{tr("Could not load history.","לא ניתן לטעון היסטוריה.","Δεν ήταν δυνατή η φόρτωση του ιστορικού.")}</p><Button onClick={()=>history.refetch()}>{tr("Retry history","נסה שוב לטעון היסטוריה","Δοκιμή ξανά για το ιστορικό")}</Button></>:null}
           {((selected in cursors?cursors[selected]:history.data?.nextCursor))&&<Button variant="outline" disabled={busy} onClick={()=>loadOlder()}>Load older messages</Button>}
           {history.data&&!messages.some(m=>m.campaignStart)&&<p className="text-xs text-muted-foreground">Campaign start marker has not been found in the loaded archive history.</p>}
           <div role="log" className="max-h-[50vh] space-y-2 overflow-auto rounded bg-muted/30 p-3">{messages.map((m)=>{
@@ -292,7 +292,7 @@ export default function Campaigns() {
       </article>
     </div>:<section className="space-y-3" aria-label="Campaign statistics">
       <select className={field} aria-label="Statistics campaign" value={statsId} onChange={e=>setStatsId(e.target.value)}>{ids.map(id=><option key={id} value={id}>{catalog.data?.find(c=>c.id===id)?.name??id}</option>)}</select>
-      {stats.isFetching?<p role="status">{tr("Loading statistics…","טוען סטטיסטיקה…")}</p>:stats.isError?<><p role="alert">{unavailable}</p><Button onClick={()=>stats.refetch()}>{tr("Retry statistics","נסה שוב לטעון סטטיסטיקה")}</Button></>:stats.data?.totals?<><StatisticsTotals totals={stats.data.totals} rtl={rtl}/>
+      {stats.isFetching?<p role="status">{tr("Loading statistics…","טוען סטטיסטיקה…")}</p>:stats.isError?<><p role="alert">{unavailable}</p><Button onClick={()=>stats.refetch()}>{tr("Retry statistics","נסה שוב לטעון סטטיסטיקה","Δοκιμή ξανά για τα στατιστικά")}</Button></>:stats.data?.totals?<><StatisticsTotals totals={stats.data.totals} rtl={rtl}/>
       <h2>Outcomes by status</h2>{stats.data.byStatus?.map(s=><p key={s.status.id} style={{borderInlineStart:"4px solid "+s.status.color,paddingInlineStart:8}}>{s.status.name}: {s.count} · {s.rate}%</p>)}
       <StatisticsBreakdown bySender={stats.data.bySender} byLanguage={stats.data.byLanguage} instances={instances.data??[]} language={i18n.language}/>
       <h2>Activity over time</h2>{stats.data.timeline?.map(day=><div key={day.day}><bdi>{new Intl.DateTimeFormat(i18n.language,{dateStyle:"medium",timeZone:"UTC"}).format(new Date(day.day+"T12:00:00Z"))}</bdi>{(["sent","replied","optedOut","successes"] as const).map(k=><div key={k}>{({sent:tr("Sent","נשלחו"),replied:tr("Replied","השיבו"),optedOut:tr("Opted out","הוסרו"),successes:tr("Successful","הצלחות")} as const)[k]} <progress aria-label={k+" "+day.day} max={Math.max(1,...stats.data!.timeline.map(d=>d[k]))} value={day[k]}/> {day[k]}</div>)}</div>)}
