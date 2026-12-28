@@ -333,7 +333,7 @@ test("variable picker uses field catalog and saved contact values without sendin
   await expect(picker.getByRole("button",{name:"Insert value"})).toBeEnabled();
   await picker.getByRole("button",{name:"Insert value"}).click();
   await expect(reply).toHaveValue("Miriam City Hello");
-  await expect(picker.getByText(/API-supplied recipient variables are not available/)).toBeVisible();
+  await expect(picker.getByText(/Custom values come from the recipient import/)).toBeVisible();
   await page.screenshot({path:"screenshots/manager-reply-variables.png",fullPage:true});
   expect(sends).toEqual([]);
 });
@@ -524,6 +524,7 @@ test("variable pickers insert at the selected cursor in both composers",async({p
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
   await page.route("**/campaigns/**",r=>{
     const url=r.request().url();if(r.request().method()!=="GET")writes.push(url);
+    if(url.endsWith("/reply-variables"))return r.fulfill({json:{values:{"contact.pushName":"Miriam"},imported:{},timezoneKnown:true}});
     if(url.endsWith("/variable-fields"))return r.fulfill({json:{fields:[{name:"contact.pushName",model:"Contact",field:"pushName",type:"String",nullable:true}]}});
     if(url.endsWith("/replies"))return r.fulfill({json:{conversations:[{campaignId:"demo",phone:"+12025550101",instanceId:"a",language:"en",optedOut:false,replies:[]}]}});
     return r.fulfill({status:404,json:{}});
@@ -555,7 +556,7 @@ test("variable pickers insert at the selected cursor in both composers",async({p
   await page.getByText("Insert a variable value",{exact:true}).click();
   const picker=page.locator("details").filter({hasText:"Insert a variable value"});
   await picker.getByLabel("Variable",{exact:true}).selectOption("contact.pushName");
-  await expect(picker.getByText("Saved contact value:",{exact:false})).toContainText("Miriam");
+  await expect(picker.getByText("Saved value:",{exact:false})).toContainText("Miriam");
   await picker.getByRole("button",{name:"Insert value"}).click();
   await expect(reply).toHaveValue("Dear Miriam!");
   await expect(reply).toBeFocused();
@@ -578,7 +579,7 @@ test("variable picker explains an empty database catalog",async({page})=>{
   await page.getByRole("button",{name:/12025550101/}).click();
   await page.getByText("Insert a variable value",{exact:true}).click();
   const picker=page.locator("details").filter({hasText:"Insert a variable value"});
-  await expect(picker.getByText("No database fields available.")).toBeVisible();
+  await expect(picker.getByText("Values unavailable.")).toBeVisible();
   await expect(picker.getByRole("button",{name:"Insert value"})).toBeDisabled();
   await picker.getByLabel("Variable",{exact:true}).selectOption("manual");
   await picker.getByLabel("Value to insert").fill("Hello");
