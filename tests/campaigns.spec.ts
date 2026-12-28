@@ -28,7 +28,7 @@ test("manager campaigns route loads authenticated replies and historical context
   expect(await log.innerText()).toMatch(/Earlier message[\s\S]*תחילת הקמפיין[\s\S]*Campaign message/);
   await expect(page.getByRole("button",{name:"תשובות",exact:true})).toBeVisible();
   await expect(log).toContainText("שלום");
-  await expect(page.getByText("Unavailable until the campaign results API is supported.")).toBeVisible();
+  await expect(page.getByText("Could not load campaign results. Check the API connection and try again.")).toBeVisible();
   await page.screenshot({path:"screenshots/manager-rtl-history.png",fullPage:true});
   await page.getByRole("textbox",{name:"Write a reply"}).fill("Answer");
   const sent=page.waitForRequest(r=>r.method()==="POST"&&r.url().endsWith("/replies"));
