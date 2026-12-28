@@ -20,8 +20,8 @@ test("campaign variable picker keeps unavailable catalog honest and inserts draf
   const draft=page.getByRole("region",{name:"Campaign creation draft"});
   const picker=draft.getByRole("region",{name:"Campaign variables"});
   await expect(picker.getByRole("status")).toContainText("Database fields unavailable");
-  await expect(picker.locator("optgroup[label='Database fields'] option")).toHaveCount(1);
-  await expect(picker.locator("optgroup[label='Database fields'] option")).toHaveJSProperty("disabled",true);
+  await expect(picker.locator("optgroup[label='Recipient'] option")).toHaveCount(1);
+  await expect(picker.locator("optgroup[label='Recipient'] option")).toHaveJSProperty("disabled",true);
   await expect(picker.getByLabel("Variable source")).toHaveValue("new");
   const insert=picker.getByRole("button",{name:"Insert variable"});
   const name=picker.getByLabel("Variable name");
