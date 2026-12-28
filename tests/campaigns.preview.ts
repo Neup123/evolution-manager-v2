@@ -237,9 +237,9 @@ test("planning selector and localized retry work at mobile, tablet and desktop w
   test.setTimeout(120000);
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");});
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
-  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"},{id:"other",name:"Other"}]}}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo",state:"draft"},{id:"other",name:"Other",state:"draft"}]}}));
   await page.route("**/campaigns/*/replies",r=>r.fulfill({json:{conversations:[]}}));
-  await page.route("**/campaigns/demo",r=>r.fulfill({json:{sendingWindow:{startHour:9,endHour:22}}}));
+  await page.route("**/campaigns/demo",r=>r.fulfill({json:{id:"demo",name:"Demo",templates:{en:{text:"Hello"}},variableDefaults:{},defaultDailyCap:45,cooldownDays:14,fallbackLanguage:"en",sendingWindow:{startHour:9,endHour:22}}}));
   await page.route("**/campaigns/other",r=>r.fulfill({json:{sendingWindow:{startHour:9,endHour:22}}}));
   let fail=true;
   await page.route("**/campaigns/*/preview",r=>fail?r.fulfill({status:503,json:{}}):r.fulfill({json:{asOf:"2026-12-25T10:00:00Z",recipientCount:0,assignedCount:0,assignments:[]}}));
@@ -275,6 +275,20 @@ test("planning selector and localized retry work at mobile, tablet and desktop w
     for(const width of [360,768,1280]){await page.setViewportSize({width,height:900});await page.screenshot({path:`screenshots/manager-planning-localized-${lang}-${width}.png`,fullPage:true});}
     await page.getByRole("navigation",{name:"Campaign views"}).getByRole("button").nth(3).click();
     await expect(page.getByRole("heading",{name:creation,exact:true})).toBeVisible();
+    if(lang==="el"){
+      await page.getByRole("navigation",{name:"Campaign views"}).getByRole("button").nth(0).click();
+      const manage=page.getByRole("region",{name:"Διαχείριση καμπανιών"});
+      await manage.getByLabel("Καμπάνια",{exact:true}).selectOption("demo");
+      for(const width of [360,768,1280]){
+        await page.setViewportSize({width,height:900});
+        await manage.getByRole("button",{name:"Διαγραφή πρόχειρου"}).click();
+        const confirmation=manage.getByRole("group",{name:"Επιβεβαίωση διαγραφής"});
+        await expect(confirmation).toBeVisible(); await confirmation.getByRole("button",{name:"Ακύρωση"}).click(); await expect(confirmation).toBeHidden();
+        await manage.getByRole("button",{name:"Επεξεργασία πρόχειρου"}).click();
+        await expect(manage.getByLabel("Όνομα καμπάνιας")).toHaveValue("Demo");
+        await manage.getByRole("button",{name:"Ακύρωση επεξεργασίας"}).click();
+      }
+    }
     fail=true;
   }
   for(const [name,code] of [["עברית","he"],["Ελληνικά","el"]]){
