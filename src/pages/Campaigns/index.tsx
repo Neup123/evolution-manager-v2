@@ -1,5 +1,5 @@
 import { List, MessageCircle, BarChart3, Plus, CalendarDays, History } from "lucide-react";
-import { variableLabel, variableExample, recipientVariables, advancedVariables, variableText, type VariableKey } from "./variable-catalog";
+import { useVariableCatalog, variableText, type VariableKey } from "./variable-catalog";
 import { ManageCampaigns } from "./ManageCampaigns";
 import { useEffect, useRef, useState } from "react";
 import { emptyReplyFilters, readReplyFilters, writeReplyFilters, type ReplyFilters } from "./replyFilterStorage";
@@ -15,7 +15,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@evoapi/design-system/button";
 import { useFetchInstances } from "@/lib/queries/instance/fetchInstances";
 import { newDraftCredentialScope } from "@/lib/queries/token";
-import { campaignHistory, campaignResults, campaignUnreadCounts, createCampaign, confirmCampaignTemplates, discoverCampaigns, discoverVariableFields, listCampaignReplies, mergeHistory, sendCampaignReply, threadKey, type CampaignThread, type CampaignMessage } from "@/lib/queries/campaigns";
+import { campaignHistory, campaignResults, campaignUnreadCounts, createCampaign, confirmCampaignTemplates, discoverCampaigns, listCampaignReplies, mergeHistory, sendCampaignReply, threadKey, type CampaignThread, type CampaignMessage } from "@/lib/queries/campaigns";
 
 const timestamp = (value:string) => new Date(value).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"});
 const unavailable = "Could not load campaign results. Check the API connection and try again.";
@@ -26,6 +26,7 @@ type VariableCatalog = { available: false } | { available: true; fields: readonl
 type CampaignTemplateDraft = { text: string; variableDefaults: Record<string, string> };
 function CampaignVariablePicker({catalog,draft,onInsert}:{catalog:VariableCatalog;draft:CampaignTemplateDraft;onInsert:(key:string,fallback:string)=>void}) {
   const { i18n } = useTranslation();
+  const {advancedVariables,variableLabel}=useVariableCatalog();
   const locale = i18n.language.toLowerCase().split("-")[0];
   const tr = (en:string,he:string,el:string) => variableText(locale,en,he,el);
   const [choice,setChoice]=useState("new");
@@ -189,7 +190,7 @@ export default function Campaigns() {
     }catch{setSaveUncertain(true);setSaveError(created?"Campaign "+created+" was created, but its saved templates could not be verified. Check the campaign before retrying.":"Save could not be confirmed. Check the campaign list before retrying to avoid duplicates.");}
     finally{setSaveBusy(false);}
   }
-  const variableFields=useQuery({queryKey:["campaign-variable-fields"],queryFn:discoverVariableFields,enabled:view==="create",retry:false});
+  const {query:variableFields,recipientVariables,advancedVariables,variableLabel,variableExample}=useVariableCatalog();
   const [chosenStatsId,setStatsId]=useState("");
   const statsId=ids.includes(chosenStatsId)?chosenStatsId:ids[0]??"";
   const [older,setOlder]=useState<Record<string,CampaignMessage[]>>({});

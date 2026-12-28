@@ -78,16 +78,20 @@ export async function campaignUnreadCounts(instances:{id:string;name:string}[]):
   return Object.fromEntries(results);
 }
 
-export type VariableField = { name:string; model:string; field:string };
+export type VariableField = {
+  name:string; model:string; field:string; group:"recipient"|"advanced";
+  label:Record<"en"|"he"|"el",string>; example:Record<"en"|"he"|"el",string>;
+};
 const safeVariableName=(name:string)=>/^[\w.-]+$/.test(name)&&!name.split(".").some(part=>["__proto__","prototype","constructor"].includes(part));
 export async function discoverVariableFields():Promise<VariableField[]> {
   const {data}=await apiGlobal.get("/campaigns/variable-fields");
   if(!Array.isArray(data?.fields))throw new Error("Invalid variable field catalog");
-  return data.fields.filter((item:unknown):item is VariableField=>{
-    if(!item||typeof item!=="object")return false;
-    const field=item as Record<string,unknown>;
-    return typeof field.name==="string"&&["contact.pushName","contact.username","chat.name"].includes(field.name)&&safeVariableName(field.name)&&typeof field.model==="string"&&typeof field.field==="string"&&safeVariableName(field.field);
-  });
+  const locales=["en","he","el"] as const;
+  if(!data.fields.every((item:VariableField)=>item&&typeof item.name==="string"&&safeVariableName(item.name)&&
+    (item.group==="recipient"||item.group==="advanced")&&item.label&&item.example&&
+    locales.every(locale=>typeof item.label[locale]==="string"&&typeof item.example[locale]==="string")))
+    throw new Error("Invalid variable field catalog");
+  return data.fields;
 }
 export async function campaignContactFields(instanceName:string,phone:string):Promise<Record<string,unknown>|null> {
   if(!/^\+[1-9]\d+$/.test(phone))throw new Error("Invalid recipient phone");

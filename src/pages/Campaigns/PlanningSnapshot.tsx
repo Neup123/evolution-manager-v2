@@ -1,3 +1,4 @@
+import { useVariableCatalog } from "./variable-catalog";
 import { formatCampaignDateTime } from "./campaign-date";
 import { useTranslation } from "react-i18next";
 import { PlanningQuotas } from "./PlanningQuotas";
@@ -19,6 +20,8 @@ function outreachLabel(value:unknown):string {
 export type Preview={asOf:string;recipientCount:number;assignedCount:number;assignments:Assignment[];numbers?:unknown;variableSources?:unknown};
 
 function VariableSources({data}:{data:unknown}) {
+  const {variableLabel}=useVariableCatalog();
+  const {i18n}=useTranslation();
   const valid=data!==null&&typeof data==="object"&&!Array.isArray(data)&&Object.values(data).every(value=>{
     if(!value||typeof value!=="object"||Array.isArray(value))return false;
     const row=value as Record<string,unknown>;
@@ -28,7 +31,7 @@ function VariableSources({data}:{data:unknown}) {
   const entries=Object.entries(data as Record<string,Record<string,number>>);
   return <section aria-label="Variable sources" className="space-y-2 rounded-lg border p-3"><h3 className="font-semibold">Variable sources</h3>
     <p className="text-sm">Older stored values without provenance are counted as unknown. Excluded recipients are unassigned.</p>
-    {entries.length===0?<p>No campaign variables.</p>:<div className="overflow-x-auto"><table className="w-full text-start text-sm"><thead><tr><th>Variable</th><th>Custom</th><th>Database</th><th>Default</th><th>Unknown stored</th><th>Missing</th><th>Unassigned</th></tr></thead><tbody>{entries.map(([name,row])=><tr key={name}><td>{name}</td><td>{row.custom}</td><td>{row.database}</td><td>{row.default}</td><td>{row.unknownStored}</td><td>{row.missing}</td><td>{row.unassigned}</td></tr>)}</tbody></table></div>}</section>;
+    {entries.length===0?<p>No campaign variables.</p>:<div className="overflow-x-auto"><table className="w-full text-start text-sm"><thead><tr><th>Variable</th><th>Custom</th><th>Database</th><th>Default</th><th>Unknown stored</th><th>Missing</th><th>Unassigned</th></tr></thead><tbody>{entries.map(([name,row])=><tr key={name}><td>{variableLabel(name,i18n.language)||name}</td><td>{row.custom}</td><td>{row.database}</td><td>{row.default}</td><td>{row.unknownStored}</td><td>{row.missing}</td><td>{row.unassigned}</td></tr>)}</tbody></table></div>}</section>;
 }
 
 export function PlanningSnapshot({snapshot}:{snapshot:Preview}){

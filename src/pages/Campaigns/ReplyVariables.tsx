@@ -3,10 +3,11 @@ import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@evoapi/design-system/button";
 import { apiGlobal } from "@/lib/queries/api";
-import { variableLabel, variableExample, recipientVariables, advancedVariables, variableText, type VariableKey } from "./variable-catalog";
+import { useVariableCatalog, variableText, type VariableKey } from "./variable-catalog";
 
 type ReplyContext={values:Record<string,string>;imported:Record<string,string>;timezoneKnown:boolean};
 export function ReplyVariables({campaignId,phone,onInsert,disabled}:{campaignId:string;instanceName?:string;phone:string;onInsert:(value:string)=>void;disabled:boolean}) {
+  const {recipientVariables,advancedVariables,variableLabel,variableExample}=useVariableCatalog();
   const {i18n}=useTranslation(); const tr=(en:string,he:string,el:string)=>variableText(i18n.language,en,he,el);
   const [open,setOpen]=useState(false);const [choice,setChoice]=useState("");const [value,setValue]=useState("");
   const context=useQuery({queryKey:["campaign-reply-variables",campaignId,phone],enabled:open,retry:false,queryFn:async():Promise<ReplyContext>=>{const {data}=await apiGlobal.get("/campaigns/"+encodeURIComponent(campaignId)+"/recipients/"+encodeURIComponent(phone)+"/reply-variables");if(!data||typeof data.values!=="object"||typeof data.imported!=="object"||typeof data.timezoneKnown!=="boolean")throw Error("Invalid reply context");return data;}});

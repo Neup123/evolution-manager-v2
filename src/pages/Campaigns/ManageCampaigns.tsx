@@ -1,5 +1,5 @@
 import { Pencil, Trash2 } from "lucide-react";
-import { variableLabel, variableExample, recipientVariables, advancedVariables, variableText, type VariableKey } from "./variable-catalog";
+import { useVariableCatalog, variableText, type VariableKey } from "./variable-catalog";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
@@ -11,6 +11,7 @@ type Item={id:string;name?:string;state?:string};
 type Definition={id:string;name:string;startDate?:string;endDate?:string;sendingWindow?:{startHour:number;endHour:number};audience:unknown;participatingInstances:unknown;routingRules:unknown;optOutKeywords:unknown;outcomeStatuses?:unknown;inboundTrigger?:unknown;webhook?:{targetUrl:string;configured:boolean};defaultDailyCap:number;cooldownDays:number;fallbackLanguage:string;templates:Record<string,{text:string;buttons?:{id:string;label:string}[]}>;variableDefaults:Record<string,string>};
 const field="rounded border bg-background p-2";
 export function ManageCampaigns({campaigns,onChanged}:{campaigns:Item[];onChanged:()=>void}){
+  const {recipientVariables,advancedVariables,variableLabel,variableExample}=useVariableCatalog();
   const {i18n}=useTranslation(); const he=i18n.language.toLowerCase().startsWith("he");
   const tr=(en:string,heb:string)=>he?heb:en;
   const [useDefaultWindow,setUseDefaultWindow]=useState(true);const [startDate,setStartDate]=useState("");const [endDate,setEndDate]=useState("");const [startHour,setStartHour]=useState(9);const [endHour,setEndHour]=useState(22);
