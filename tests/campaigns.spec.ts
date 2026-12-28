@@ -35,7 +35,7 @@ test("manager campaigns route loads authenticated replies and historical context
   await page.getByRole("textbox",{name:"Write a reply"}).press("Enter");
   await sent;
   await page.getByRole("button",{name:"סטטיסטיקה",exact:true}).click();
-  await expect(page.getByRole("alert")).toContainText("Unavailable");
+  await expect(page.getByRole("alert")).toContainText("Could not load campaign results");
   await page.screenshot({path:"screenshots/manager-statistics-unavailable.png",fullPage:true});
 });
 
@@ -481,7 +481,7 @@ test("campaign save blocks repeat submission when read-back differs",async({page
   await draft.getByLabel("Button label").fill("Yes");
   await draft.getByRole("button",{name:"Add button"}).click();
   await draft.getByRole("button",{name:"Save campaign"}).click();
-  await expect(draft.getByRole("alert")).toContainText("created-2 was created, but its saved templates could not be verified");
+  await expect(draft.getByText("Campaign created-2 was created, but its saved templates could not be verified. Check the campaign before retrying.")).toBeVisible();
   await expect(draft.getByRole("button",{name:"Save campaign"})).toBeDisabled();
   expect(creates).toBe(1);
 });

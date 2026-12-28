@@ -12,6 +12,7 @@ test("planning preview refreshes read-only assignments without locking",async({p
     const assignments=[{phone:"+12025550101",instanceId:"sender-a",language:"en"},refreshed?{phone:"+12025550102",instanceId:"sender-b",language:"he"}:{phone:"+12025550102",excluded:"cooldown"}];
     return r.fulfill({json:{asOf:refreshed?"2026-12-25T10:01:00Z":"2026-12-25T10:00:00Z",recipientCount:2,assignedCount:refreshed?2:1,assignments,variableSources:{"contact.pushName":{custom:0,database:1,default:0,unknownStored:0,missing:0,unassigned:1}}}});
   });
+  await page.clock.install();
   await page.goto("/manager/campaigns");
   const firstResponse=page.waitForResponse(response=>new URL(response.url()).pathname==="/campaigns/demo/preview"&&response.request().method()==="GET");
   await page.getByRole("button",{name:"Planning preview",exact:true}).click();
@@ -26,7 +27,7 @@ test("planning preview refreshes read-only assignments without locking",async({p
   await expect(view.locator("dd")).toHaveText(["2","1"]);
   await page.screenshot({path:"screenshots/manager-planning-preview.png",fullPage:true});
   refreshed=true;
-  await view.getByRole("button",{name:"Refresh preview"}).click();
+  await page.clock.fastForward(15000);
   await expect(view.locator("time")).toHaveText("2026-12-25T10:01:00Z");
   await expect(summary.getByRole("row",{name:"sender-b he 1"})).toBeVisible();
   await expect(summary.getByRole("row",{name:"sender-a en 1"})).toBeVisible();
@@ -50,6 +51,7 @@ test("planning view shows server-provided capacity and handles unavailable data"
     response++;
     return r.fulfill({json:{asOf:"2026-12-25T10:00:00Z",recipientCount:1,assignedCount:1,assignments:[{phone:"+12025550101",instanceId:"sender-a",language:"en"}],...(numbers===undefined?{}:{numbers})}});
   });
+  await page.clock.install();
   await page.goto("/manager/campaigns");
   await page.getByRole("button",{name:"Planning preview",exact:true}).click();
   const view=page.getByRole("region",{name:"Planning preview"});
@@ -58,11 +60,11 @@ test("planning view shows server-provided capacity and handles unavailable data"
   await expect(capacity.getByRole("row",{name:"sender-b Not set 40 40 40 0 0 0"})).toBeVisible();
   await expect(capacity.getByText("Cold-opening counts are a snapshot.",{exact:false})).toBeVisible();
   await page.screenshot({path:"screenshots/manager-planning-capacity.png",fullPage:true});
-  await view.getByRole("button",{name:"Refresh preview"}).click();
+  await page.clock.fastForward(15000);
   await expect(capacity.getByText("Capacity details are unavailable from this server.")).toBeVisible();
-  await view.getByRole("button",{name:"Refresh preview"}).click();
+  await page.clock.fastForward(15000);
   await expect(capacity.getByText("Capacity details are unavailable from this server.")).toBeVisible();
-  await view.getByRole("button",{name:"Refresh preview"}).click();
+  await page.clock.fastForward(15000);
   await expect(capacity.getByText("No sending numbers in this snapshot.")).toBeVisible();
   expect(methods).toEqual(["GET","GET","GET","GET"]);
 });
@@ -136,6 +138,7 @@ test("planning view uses the server region breakdown without guessing missing re
     const numbers=calls===1?[{instanceId:"sender-a",plannedRecipients:3,breakdown:[{language:"en",region:"+1",recipients:2},{language:"he",region:null,recipients:1}]},{instanceId:"sender-b",plannedRecipients:1,breakdown:[{language:"en",region:"+30",recipients:1}]}]:calls===2?[{instanceId:"sender-a",plannedRecipients:4,breakdown:[{language:"en",region:"+1",recipients:2}]}]:calls===3?[{instanceId:"sender-a"}]:[];
     return r.fulfill({json:{asOf:"2026-12-25T10:00:00Z",recipientCount:0,assignedCount:0,assignments:[],numbers}});
   });
+  await page.clock.install();
   await page.goto("/manager/campaigns");
   await page.getByRole("button",{name:"Planning preview",exact:true}).click();
   const view=page.getByRole("region",{name:"Planning preview"});
@@ -144,12 +147,12 @@ test("planning view uses the server region breakdown without guessing missing re
   await expect(breakdown.getByRole("row",{name:"sender-a he Not reported 1"})).toBeVisible();
   await expect(breakdown.getByRole("row",{name:"sender-b en +30 1"})).toBeVisible();
   await page.screenshot({path:"screenshots/manager-planning-regions.png",fullPage:true});
-  await view.getByRole("button",{name:"Refresh preview"}).click();
+  await page.clock.fastForward(15000);
   await expect(breakdown.getByText("Language and region breakdown is unavailable from this server.")).toBeVisible();
-  await view.getByRole("button",{name:"Refresh preview"}).click();
+  await page.clock.fastForward(15000);
   await expect.poll(()=>calls).toBe(3);
   await expect(breakdown.getByText("Language and region breakdown is unavailable from this server.")).toBeVisible();
-  await view.getByRole("button",{name:"Refresh preview"}).click();
+  await page.clock.fastForward(15000);
   await expect(breakdown.getByText("No assigned recipients in this breakdown.")).toBeVisible();
   expect(methods).toEqual(["GET","GET","GET","GET"]);
 });
