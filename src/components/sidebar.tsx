@@ -35,7 +35,7 @@ function SidebarShell({ children, footer }: { children: React.ReactNode; footer?
   const logoSrc = "/assets/images/evolution-logo.png";
 
   return (
-    <aside className="hidden md:flex bg-sidebar text-sidebar-foreground flex-col w-56 border-r border-sidebar-border">
+    <aside className="hidden md:flex bg-sidebar text-sidebar-foreground flex-col w-56 border-e border-sidebar-border">
       <div className="h-16 flex items-center px-4 border-b border-sidebar-border">
         <img src={logoSrc} alt="Evolution API" className="h-7" />
       </div>
@@ -187,9 +187,9 @@ function InstanceSidebar() {
                 )}>
                 <menu.icon className={cn("h-5 w-5 flex-shrink-0", groupActive && "text-primary")} />
                 <span>{menu.title}</span>
-                <ChevronDown className="ml-auto h-4 w-4 transition-transform data-[state=open]:rotate-180" />
+                <ChevronDown className="ms-auto h-4 w-4 transition-transform data-[state=open]:rotate-180" />
               </CollapsibleTrigger>
-              <CollapsibleContent className="ml-7 mt-1 flex flex-col gap-1 border-l border-sidebar-border pl-3">
+              <CollapsibleContent className="ms-7 mt-1 flex flex-col gap-1 border-s border-sidebar-border ps-3">
                 {menu.children.map((child) => (
                   <NavLink
                     key={child.id}

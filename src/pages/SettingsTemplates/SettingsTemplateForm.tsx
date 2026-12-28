@@ -1,5 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useId } from "react";
+import { useTranslation } from "react-i18next";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@evoapi/design-system/button";
@@ -116,6 +117,9 @@ export function SettingsTemplateForm({
   onCancel: () => void;
   onSave: (value: { name: string; settings: TemplateSettings }) => Promise<void>;
 }) {
+  const { i18n } = useTranslation();
+  const language = i18n.language.toLowerCase().split("-")[0];
+  const campaignSafetyNotice = language === "he" ? "שליחת קמפיינים דורשת שהגנת האוטומציה ומגבלת הפניות למספר יהיו פעילות. אם אחת מהן כבויה, המספר לא ייכלל בקמפיין כי לא ניתן לוודא את המכסה." : language === "el" ? "Οι καμπάνιες απαιτούν ενεργή προστασία αυτοματισμού και όριο νέων επαφών για τον αριθμό. Αν ένα από αυτά είναι ανενεργό, ο αριθμός αποκλείεται επειδή δεν μπορεί να ελεγχθεί το όριο." : "Campaigns require both outbound safety and the number’s outreach limit to be enabled. If either is off, the number is excluded because its daily usage cannot be verified.";
   const timeZoneList = useId();
   const form = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema), defaultValues: defaults });
   useEffect(() => {
@@ -236,6 +240,7 @@ export function SettingsTemplateForm({
             <p className="text-sm text-muted-foreground">Shared controls for automated API, n8n, and chatbot sends.</p>
           </div>
           <FormSwitch name="automationEnabled" label="Enable outbound safety policy" />
+          <p className="text-sm text-muted-foreground" role="note">{campaignSafetyNotice}</p>
           <Group title="Typing indicator duration">
             <FormSwitch name="typingEnabled" label="Show typing status before sending" />
             <FormSwitch name="typingApplyToMediaCaptions" label="Calculate typing duration for photo and video captions too" />
