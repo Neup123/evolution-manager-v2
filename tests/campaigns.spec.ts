@@ -317,7 +317,8 @@ test("variable picker uses field catalog and saved contact values without sendin
   await picker.getByRole("button",{name:"Insert value"}).click();
   const reply=page.getByRole("textbox",{name:"Write a reply"});
   await expect(reply).toHaveValue("Miriam");
-  await picker.getByLabel("Variable",{exact:true}).selectOption("chat.name");
+  await picker.getByText("Advanced",{exact:true}).click();
+  await picker.getByRole("button",{name:"Saved chat name · David"}).click();
   await expect(picker.getByText("Value unavailable from the contact lookup; enter a value below.")).toBeVisible();
   await picker.getByLabel("Value to insert").fill(" City");
   await picker.getByRole("button",{name:"Insert value"}).click();
