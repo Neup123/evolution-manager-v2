@@ -122,8 +122,8 @@ test("configured outcome and results controls render and download in the manager
     const breakdown=page.getByRole("region",{name:"By sending number"});
     if(width<1280) {
       await expect(breakdown.getByRole("heading",{name:"Number A"})).toBeVisible();
-      await expect(breakdown.getByRole("term",{name:"Successful"})).toBeVisible();
-      await expect(breakdown.getByRole("term",{name:"Successful"}).locator("..").getByRole("definition")).toHaveText("1");
+      await expect(breakdown.locator("dt").filter({hasText:"Successful"})).toBeVisible();
+      await expect(breakdown.locator("dt").filter({hasText:"Successful"}).locator("..").locator("dd")).toHaveText("1");
     } else {
       await expect(breakdown.getByRole("rowheader",{name:"Number A"})).toBeVisible();
       await expect(breakdown.getByRole("columnheader",{name:"Successful"})).toBeVisible();
