@@ -782,12 +782,42 @@ test("creation preview responds at mobile tablet and desktop widths",async({page
 });
 
 
-test("capture automation safety guidance at responsive widths",async({page})=>{
+test("automation safety dialog wraps labels and every exit works at responsive widths",async({page})=>{
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const saves:unknown[]=[];
   await page.route("**/settings-template/list",r=>r.fulfill({json:[]}));
+  await page.route("**/settings-template/create",async r=>{saves.push(r.request().postDataJSON());await r.fulfill({json:{id:"synthetic-template"}});});
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
   await page.goto("/manager/settings-templates");
-  await page.getByRole("button",{name:"New template"}).click();
-  const notice=page.getByText("Campaigns require both outbound safety", {exact:false}); await expect(notice).toBeVisible();
-  for(const width of [360,768,1280]){await page.setViewportSize({width,height:900});await notice.scrollIntoViewIfNeeded();await page.screenshot({path:`screenshots/manager-safety-settings-${width}.png`,fullPage:true});}
+  const open=page.getByRole("button",{name:"New template"});
+  const dialog=page.getByRole("dialog",{name:"New template"});
+  for(const width of [360,768,1280]){
+    await page.setViewportSize({width,height:900});
+    await open.click();
+    await expect(dialog).toBeVisible();
+    const notice=dialog.getByText("Campaigns require both outbound safety",{exact:false});
+    await notice.scrollIntoViewIfNeeded();
+    const label=dialog.getByText("Enable outbound safety policy",{exact:true});
+    await expect(label).toBeVisible();
+    expect(await label.evaluate(el=>getComputedStyle(el).wordBreak)).toBe("normal");
+    await page.screenshot({path:`screenshots/manager-safety-settings-${width}.png`,fullPage:true});
+    const cancel=dialog.getByRole("button",{name:"Cancel",exact:true});
+    const save=dialog.getByRole("button",{name:"Save template",exact:true});
+    await cancel.scrollIntoViewIfNeeded();
+    const [bounds,cancelBox,saveBox]=await Promise.all([dialog.boundingBox(),cancel.boundingBox(),save.boundingBox()]);
+    expect(bounds).not.toBeNull(); expect(cancelBox).not.toBeNull(); expect(saveBox).not.toBeNull();
+    expect(cancelBox!.y+cancelBox!.height).toBeLessThanOrEqual(bounds!.y+bounds!.height+1);
+    expect(saveBox!.y+saveBox!.height).toBeLessThanOrEqual(bounds!.y+bounds!.height+1);
+    expect(cancelBox!.height).toBeGreaterThanOrEqual(44); expect(saveBox!.height).toBeGreaterThanOrEqual(44);
+    await cancel.click(); await expect(dialog).toBeHidden();
+    await open.click(); await page.keyboard.press("Escape"); await expect(dialog).toBeHidden();
+    await open.click(); const close=dialog.getByRole("button",{name:"Close"}); const closeBox=await close.boundingBox();
+    expect(closeBox!.width).toBeGreaterThanOrEqual(44); expect(closeBox!.height).toBeGreaterThanOrEqual(44);
+    await close.click(); await expect(dialog).toBeHidden();
+    await open.click(); await page.mouse.click(1,1); await expect(dialog).toBeHidden();
+    await open.click(); await dialog.getByLabel("Template name").fill("Synthetic "+width);
+    await dialog.getByRole("button",{name:"Save template",exact:true}).click();
+    await expect(dialog).toBeHidden();
+  }
+  expect(saves).toHaveLength(3);
 });

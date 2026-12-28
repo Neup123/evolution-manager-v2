@@ -107,8 +107,8 @@ export default function SettingsTemplates() {
         </div>
       )}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[92vh] max-w-5xl overflow-y-auto">
-          <DialogHeader>
+        <DialogContent className="block max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain p-4 sm:max-w-5xl sm:p-6 [&_[data-slot=dialog-close]]:min-h-11 [&_[data-slot=dialog-close]]:min-w-11">
+          <DialogHeader className="mb-4 pr-12">
             <DialogTitle>{editing ? "Edit template" : "New template"}</DialogTitle>
             <DialogDescription>Configure shared local cache and Automation Safety settings visually.</DialogDescription>
           </DialogHeader>

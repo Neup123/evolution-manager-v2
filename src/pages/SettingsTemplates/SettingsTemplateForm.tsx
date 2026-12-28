@@ -310,11 +310,11 @@ export function SettingsTemplateForm({
             </Grid>
           </Group>
         </section>
-        <div className="sticky bottom-0 flex justify-end gap-2 border-t bg-background py-4">
-          <Button type="button" variant="outline" onClick={onCancel}>
+        <div className="flex flex-wrap justify-end gap-2 border-t bg-background py-4">
+          <Button type="button" variant="outline" className="min-h-11" onClick={onCancel}>
             Cancel
           </Button>
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" className="min-h-11" disabled={busy}>
             {busy ? "Saving…" : "Save template"}
           </Button>
         </div>
