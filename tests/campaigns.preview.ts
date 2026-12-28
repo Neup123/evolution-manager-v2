@@ -239,6 +239,8 @@ test("planning selector and localized retry work at mobile, tablet and desktop w
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"},{id:"other",name:"Other"}]}}));
   await page.route("**/campaigns/*/replies",r=>r.fulfill({json:{conversations:[]}}));
+  await page.route("**/campaigns/demo",r=>r.fulfill({json:{sendingWindow:{startHour:9,endHour:22}}}));
+  await page.route("**/campaigns/other",r=>r.fulfill({json:{sendingWindow:{startHour:9,endHour:22}}}));
   let fail=true;
   await page.route("**/campaigns/*/preview",r=>fail?r.fulfill({status:503,json:{}}):r.fulfill({json:{asOf:"2026-12-25T10:00:00Z",recipientCount:0,assignedCount:0,assignments:[]}}));
   await page.goto("/manager/campaigns");
@@ -247,6 +249,7 @@ test("planning selector and localized retry work at mobile, tablet and desktop w
     await page.getByRole("navigation",{name:"Campaign views"}).getByRole("button").nth(4).click();
     await expect(page.getByRole("heading",{name:title,exact:true})).toBeVisible();
     const select=page.getByLabel(selector,{exact:true});
+    await expect(page.getByRole("region",{name:"Planning preview"}).locator('bdi[dir="ltr"]').filter({hasText:"09:00–22:00"})).toBeVisible();
     for(const width of [360,768,1280]){
       await page.setViewportSize({width,height:900}); const box=await select.boundingBox();
       expect(box!.height).toBeGreaterThanOrEqual(44); expect(box!.x).toBeGreaterThanOrEqual(0); expect(box!.x+box!.width).toBeLessThanOrEqual(width+1);
