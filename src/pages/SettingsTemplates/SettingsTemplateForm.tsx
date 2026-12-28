@@ -117,7 +117,7 @@ export function SettingsTemplateForm({
   onSave: (value: { name: string; settings: TemplateSettings }) => Promise<void>;
 }) {
   const timeZoneList = useId();
-  const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: defaults });
+  const form = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema), defaultValues: defaults });
   useEffect(() => {
     const a = (template?.settings.automationSafety ?? {}) as any;
     form.reset({

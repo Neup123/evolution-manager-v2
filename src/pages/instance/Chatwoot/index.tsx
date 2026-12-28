@@ -58,7 +58,7 @@ function Chatwoot() {
     token: instance?.token,
   });
 
-  const form = useForm<FormSchema>({
+  const form = useForm<z.input<typeof formSchema>, unknown, z.output<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       enabled: true,

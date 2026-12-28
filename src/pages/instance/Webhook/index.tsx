@@ -55,7 +55,7 @@ function Webhook() {
   const { createWebhook, saveWebhooks } = useManageWebhook();
   const { data: legacyWebhook } = useFetchWebhook({ instanceName: instance?.name, token: instance?.token, enabled: isGo });
   const { data: webhooks } = useFetchWebhooks({ instanceName: instance?.name, token: instance?.token, enabled: !isGo });
-  const form = useForm<FormSchemaType>({ resolver: zodResolver(FormSchema), defaultValues: { webhooks: [emptyWebhook()] } });
+  const form = useForm<z.input<typeof FormSchema>, unknown, z.output<typeof FormSchema>>({ resolver: zodResolver(FormSchema), defaultValues: { webhooks: [emptyWebhook()] } });
   const destinations = useFieldArray({ control: form.control, name: "webhooks" });
   const webhookValues = form.watch("webhooks");
 

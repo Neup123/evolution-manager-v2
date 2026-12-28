@@ -36,7 +36,7 @@ export function GoSendMessageModal({ open, onOpenChange }: Props) {
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
-  } = useForm<FormData>({
+  } = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({
     resolver: zodResolver(schema),
     defaultValues: { number: "", message: "" },
   });

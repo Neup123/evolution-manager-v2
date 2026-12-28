@@ -51,7 +51,7 @@ function DefaultSettingsN8n() {
     token: instance?.token,
   });
 
-  const form = useForm<z.infer<typeof FormSchema>>({
+  const form = useForm<z.input<typeof FormSchema>, unknown, z.output<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
     defaultValues: {
       expire: "0",

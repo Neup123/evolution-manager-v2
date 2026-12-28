@@ -38,7 +38,7 @@ function Rabbitmq() {
     token: instance?.token,
   });
 
-  const form = useForm<FormSchemaType>({
+  const form = useForm<z.input<typeof formSchema>, unknown, z.output<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       enabled: false,

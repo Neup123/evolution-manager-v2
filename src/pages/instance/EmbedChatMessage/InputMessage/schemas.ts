@@ -11,7 +11,7 @@ export const messageSchema = z.object({
     .array(
       z.object({
         type: z.enum(["reply", "copy", "url", "call"], {
-          required_error: t("chat.buttons.form.validation.buttonTypeRequired"),
+          error: t("chat.buttons.form.validation.buttonTypeRequired"),
         }),
         displayText: z.string().min(1, t("chat.buttons.form.validation.buttonTextRequired")),
         id: z.string().optional(),

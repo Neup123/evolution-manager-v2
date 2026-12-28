@@ -20,8 +20,8 @@ import { DEFAULT_PROVIDER, logout, saveToken } from "@/lib/queries/token";
 
 const loginSchema = z.object({
   provider: z.enum(["api", "go"]).default(DEFAULT_PROVIDER),
-  serverUrl: z.string({ required_error: "serverUrl is required" }).url("URL inválida"),
-  apiKey: z.string({ required_error: "ApiKey is required" }).min(1, "API Key é obrigatória"),
+  serverUrl: z.string({ error: "serverUrl is required" }).url("URL inválida"),
+  apiKey: z.string({ error: "ApiKey is required" }).min(1, "API Key é obrigatória"),
 });
 type LoginSchema = z.infer<typeof loginSchema>;
 
@@ -32,7 +32,7 @@ function Login() {
   const [submitting, setSubmitting] = useState(false);
   const logoSrc = "/assets/images/evolution-logo.png";
 
-  const loginForm = useForm<LoginSchema>({
+  const loginForm = useForm<z.input<typeof loginSchema>, unknown, z.output<typeof loginSchema>>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
       provider: DEFAULT_PROVIDER,

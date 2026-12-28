@@ -47,7 +47,7 @@ type N8nFormProps = {
 
 function N8nForm({ initialData, onSubmit, handleDelete, n8nId, isModal = false, isLoading = false, openDeletionDialog = false, setOpenDeletionDialog = () => {} }: N8nFormProps) {
   const { t } = useTranslation();
-  const form = useForm<FormSchemaType>({
+  const form = useForm<z.input<typeof FormSchema>, unknown, z.output<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
     defaultValues: initialData || {
       enabled: true,
