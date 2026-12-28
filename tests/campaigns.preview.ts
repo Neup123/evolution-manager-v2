@@ -258,6 +258,15 @@ test("planning selector and localized retry work at mobile, tablet and desktop w
       await languageMenu.click(); await expect(page.getByRole("menuitem",{name:"Ελληνικά"})).toBeVisible();
       await page.keyboard.press("Escape"); await expect(page.getByRole("menuitem",{name:"Ελληνικά"})).toBeHidden();
       await languageMenu.click(); await page.mouse.click(width-5,400); await expect(page.getByRole("menuitem",{name:"Ελληνικά"})).toBeHidden();
+      if(lang==="el"){
+        const signOut=page.getByRole("button",{name:"Αποσύνδεση",exact:true});
+        const dialog=page.getByRole("dialog");
+        await signOut.click(); await expect(dialog).toBeVisible();
+        await dialog.getByRole("button",{name:"Ακύρωση"}).click(); await expect(dialog).toBeHidden();
+        await signOut.click(); await page.keyboard.press("Escape"); await expect(dialog).toBeHidden();
+        await signOut.click(); await dialog.getByRole("button",{name:"Κλείσιμο"}).click(); await expect(dialog).toBeHidden();
+        await signOut.click(); await page.mouse.click(5,400); await expect(dialog).toBeHidden();
+      }
       await page.screenshot({path:`screenshots/manager-planning-${lang}-${width}.png`,fullPage:true});
     }
     fail=false; await page.getByRole("button",{name:retry,exact:true}).click();
