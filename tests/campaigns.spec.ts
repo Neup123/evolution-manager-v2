@@ -309,6 +309,8 @@ test("variable picker uses field catalog and saved contact values without sendin
   await template.getByLabel("Default value").fill("friend");
   await template.getByRole("button",{name:"Insert variable"}).click();
   await expect(template.getByLabel("Message template")).toHaveValue("{{contact.pushName}}");
+  await template.getByText("Advanced",{exact:true}).click();
+  await expect(template.getByRole("button",{name:"Last wrote to us · 1 Jan 2027"})).toBeVisible();
   await page.getByRole("button",{name:"Replies",exact:true}).click();
   await page.getByRole("button",{name:/12025550101/}).click();
   await page.getByText("Insert a variable value",{exact:true}).click();
