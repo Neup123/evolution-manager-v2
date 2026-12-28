@@ -12,5 +12,5 @@ export type VariableKey = keyof typeof variableCopy;
 export const recipientVariables:VariableKey[]=["contact.pushName","recipient.firstName","recipient.phone"];
 export const advancedVariables:VariableKey[]=["chat.name","contact.username","recipient.lastWroteToUs"];
 export function variableLabel(key:VariableKey,language:string) { const item=variableCopy[key]; return item[variableLocale(language)]; }
-export function variableExample(key:VariableKey) { return variableCopy[key].example; }
+export function variableExample(key:VariableKey,language="en") { const locale=variableLocale(language); if(locale==="en")return variableCopy[key].example; const examples:Record<VariableKey,{he:string;el:string}>={"contact.pushName":{he:"דוד כהן",el:"Δαβίδ Κοέν"},"recipient.firstName":{he:"דוד",el:"Δαβίδ"},"recipient.phone":{he:"+306900000000",el:"+306900000000"},"chat.name":{he:"דוד",el:"Δαβίδ"},"contact.username":{he:"david",el:"david"},"recipient.lastWroteToUs":{he:"1 בינו׳ 2027",el:"1 Ιαν 2027"}};return examples[key][locale]; }
 export function variableText(language:string,en:string,he:string,el:string) { const code=variableLocale(language); return code==="he"?he:code==="el"?el:en; }
