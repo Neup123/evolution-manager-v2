@@ -24,16 +24,294 @@
     "discord": "Discord"
   },
   "dashboard": {
-    "title": "חשבונות"
+    "title": "חשבונות",
+    "search": "חיפוש",
+    "status": "סטטוס",
+    "settings": "הגדרות",
+    "instancesNotFound": "לא נמצאו חשבונות",
+    "subtitle": "ניהול חשבונות הוואטסאפ",
+    "card": {
+      "phone": "מספר"
+    },
+    "empty": {
+      "title": "לא נמצאו חשבונות",
+      "description": "צרו את החשבון הראשון כדי להתחיל"
+    }
   },
   "header": {
     "logout": {
       "action": "התנתקות",
       "title": "להתנתק?",
       "description": "האם ברצונך להתנתק מחשבון הניהול?"
+    },
+    "theme": {
+      "label": "החלפת ערכת נושא",
+      "light": "בהיר",
+      "dark": "כהה",
+      "system": "מערכת"
+    },
+    "language": {
+      "label": "שפה",
+      "english": "אנגלית",
+      "portuguese": "פורטוגזית",
+      "spanish": "ספרדית",
+      "french": "צרפתית"
     }
   },
   "button": {
-    "cancel": "ביטול"
+    "cancel": "ביטול",
+    "delete": "מחיקה",
+    "deleting": "מוחק...",
+    "markAll": "סימון הכול",
+    "unMarkAll": "ביטול סימון הכול",
+    "refresh": "רענון"
+  },
+  "modal": {
+    "delete": {
+      "title": "מחיקת רשומה",
+      "message": "החשבון {{instanceName}} עומד להימחק. להמשיך?",
+      "messageSingle": "לא ניתן לבטל פעולה זו",
+      "confirm": "הקלידו את שם החשבון לאישור:"
+    }
+  },
+  "status": {
+    "all": "הכול",
+    "open": "מחובר",
+    "connecting": "מתחבר",
+    "closed": "מנותק"
+  },
+  "footer": {
+    "clientName": "שם לקוח",
+    "version": "גרסה"
+  },
+  "chat": {
+    "media": {
+      "attach": "צירוף קובץ",
+      "document": "מסמך",
+      "photosAndVideos": "תמונות וסרטונים",
+      "errors": {
+        "audioSize": "גודל קובץ השמע חייב להיות קטן מ־16 MB",
+        "imageSize": "גודל התמונה חייב להיות קטן מ־5 MB",
+        "videoSize": "גודל הסרטון חייב להיות קטן מ־16 MB",
+        "documentSize": "גודל המסמך חייב להיות קטן מ־100 MB",
+        "unsupportedType": "סוג הקובץ אינו נתמך"
+      },
+      "selectedMedia": {
+        "imageAlt": "התמונה שנבחרה",
+        "file": "קובץ",
+        "selectedFile": "הקובץ שנבחר"
+      }
+    },
+    "search": "חיפוש שיחות...",
+    "back": "חזרה",
+    "tabs": {
+      "contacts": "אנשי קשר",
+      "groups": "קבוצות"
+    },
+    "count_one": "{{count}} שיחה",
+    "count_other": "{{count}} שיחות",
+    "empty": {
+      "default": "עדיין אין שיחות",
+      "search": "לא נמצאו שיחות",
+      "tryAnother": "נסו מונח אחר",
+      "selectTitle": "בחרו שיחה",
+      "selectDescription": "בחרו איש קשר או קבוצה מהרשימה כדי להתחיל"
+    },
+    "input": {
+      "placeholder": "כתיבת הודעה...",
+      "send": "שליחה"
+    },
+    "date": {
+      "today": "היום",
+      "yesterday": "אתמול"
+    }
+  },
+  "toast": {
+    "instance": {
+      "created": "החשבון נוצר בהצלחה",
+      "deleted": "החשבון נמחק בהצלחה",
+      "error": "אירעה שגיאה ביצירת החשבון"
+    }
+  },
+  "login": {
+    "title": "Evolution Manager",
+    "description": "הזינו פרטי התחברות כדי להמשיך",
+    "form": {
+      "serverUrl": "כתובת השרת",
+      "apiKey": "מפתח API כללי"
+    },
+    "message": {
+      "invalidServer": "שרת לא תקין",
+      "invalidCredentials": "פרטי התחברות שגויים"
+    },
+    "button": {
+      "login": "התחברות",
+      "connecting": "מתחבר..."
+    },
+    "subtitle": "הזינו פרטי התחברות לגישה למערכת"
+  },
+  "instance": {
+    "modal": {
+      "title": "חשבון חדש"
+    },
+    "form": {
+      "name": "שם",
+      "integration": {
+        "label": "ערוץ",
+        "baileys": "Baileys",
+        "whatsapp": "WhatsApp Cloud API",
+        "facebook": "Facebook",
+        "instagram": "Instagram",
+        "evolution": "Evolution"
+      },
+      "token": "אסימון",
+      "number": "מספר",
+      "businessId": "מזהה עסק"
+    },
+    "button": {
+      "save": "שמירה",
+      "saving": "שומר...",
+      "create": "חשבון",
+      "connecting": "מתחבר...",
+      "facebook": "התחברות עם Facebook",
+      "instagram": "התחברות עם Instagram",
+      "whatsapp": "התחברות עם WhatsApp"
+    },
+    "dashboard": {
+      "button": {
+        "qrcode": {
+          "label": "הצגת קוד QR",
+          "title": "סרקו את קוד ה־QR באמצעות WhatsApp Web"
+        },
+        "pairingCode": {
+          "label": "הצגת קוד צימוד",
+          "title": "הצגת קוד הצימוד לחיבור ל־WhatsApp"
+        },
+        "restart": "הפעלה מחדש",
+        "disconnect": "ניתוק",
+        "sendMessage": "שליחת הודעה"
+      },
+      "alert": "כדי להתחבר סרקו את קוד ה־QR באמצעות WhatsApp Web",
+      "contacts": "אנשי קשר",
+      "chats": "שיחות",
+      "messages": "הודעות",
+      "subtitle": "ניהול החשבון"
+    }
+  },
+  "settings": {
+    "title": "הגדרות",
+    "toast": {
+      "success": "ההגדרות הוחלו בהצלחה",
+      "error": "אירעה שגיאה בהחלת ההגדרות"
+    },
+    "form": {
+      "rejectCall": {
+        "label": "דחיית שיחות",
+        "description": "דחיית כל השיחות הנכנסות"
+      },
+      "msgCall": {
+        "label": "הודעה בעת דחיית שיחה",
+        "description": "שליחת הודעה בעת דחיית שיחה"
+      },
+      "groupsIgnore": {
+        "label": "התעלמות מקבוצות",
+        "description": "התעלמות מכל הודעות הקבוצות"
+      },
+      "alwaysOnline": {
+        "label": "מחובר תמיד",
+        "description": "השארת WhatsApp מחובר תמיד"
+      },
+      "readMessages": {
+        "label": "קריאת הודעות",
+        "description": "סימון כל ההודעות כנקראו"
+      },
+      "syncFullHistory": {
+        "label": "סנכרון היסטוריה מלאה",
+        "description": "סנכרון כל היסטוריית השיחות בעת סריקת קוד QR"
+      },
+      "readStatus": {
+        "label": "קריאת סטטוסים",
+        "description": "סימון כל הסטטוסים כנקראו"
+      }
+    },
+    "button": {
+      "save": "שמירה",
+      "saving": "שומר..."
+    }
+  },
+  "proxy": {
+    "title": "פרוקסי",
+    "toast": {
+      "success": "הפרוקסי הוחל בהצלחה",
+      "error": "אירעה שגיאה בהחלת הפרוקסי"
+    },
+    "form": {
+      "enabled": {
+        "label": "מופעל",
+        "description": "הפעלה או השבתה של הפרוקסי"
+      },
+      "protocol": {
+        "label": "פרוטוקול"
+      },
+      "host": {
+        "label": "מארח"
+      },
+      "port": {
+        "label": "פורט"
+      },
+      "username": {
+        "label": "שם משתמש"
+      },
+      "password": {
+        "label": "סיסמה"
+      }
+    },
+    "button": {
+      "save": "שמירה",
+      "saving": "שומר..."
+    }
+  },
+  "newInstance": {
+    "title": "חשבון חדש",
+    "description": "יצירת חשבון חדש לחיבור ל־WhatsApp",
+    "validation": {
+      "nameMin": "השם חייב להכיל לפחות 3 תווים",
+      "nameMax": "השם חייב להכיל לכל היותר 50 תווים",
+      "nameFormat": "השם יכול להכיל אותיות, מספרים, מקפים וקווים תחתונים בלבד"
+    },
+    "form": {
+      "name": {
+        "label": "שם החשבון",
+        "placeholder": "my-instance",
+        "hint": "השתמשו באותיות, מספרים, מקף (-) או קו תחתון (_)"
+      },
+      "token": {
+        "label": "אסימון (לא חובה)",
+        "placeholder": "השאירו ריק ליצירה אוטומטית",
+        "hint": "אם לא יוזן ערך ייווצר UUID אוטומטית"
+      }
+    },
+    "proxy": {
+      "title": "הגדרת פרוקסי (לא חובה)",
+      "host": {
+        "label": "מארח",
+        "placeholder": "proxy.example.com"
+      },
+      "port": {
+        "label": "פורט"
+      },
+      "username": {
+        "label": "שם משתמש",
+        "placeholder": "user"
+      },
+      "password": {
+        "label": "סיסמה",
+        "placeholder": "••••••••"
+      }
+    },
+    "button": {
+      "create": "יצירת חשבון",
+      "creating": "יוצר..."
+    }
   }
 }
