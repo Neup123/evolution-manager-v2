@@ -1,3 +1,4 @@
+import { formatCampaignDateTime } from "./campaign-date";
 import { useTranslation } from "react-i18next";
 import { PlanningQuotas } from "./PlanningQuotas";
 import { PlanningRegions } from "./PlanningRegions";
@@ -42,7 +43,7 @@ export function PlanningSnapshot({snapshot}:{snapshot:Preview}){
     groups.set(row.instanceId,languages);
   }
   return <>
-        <p>Snapshot: <time dateTime={snapshot.asOf}><bdi dir="ltr">{snapshot.asOf}</bdi></time></p>
+        <p>Snapshot: <time dateTime={snapshot.asOf}><bdi>{formatCampaignDateTime(snapshot.asOf,i18n.language)}</bdi></time></p>
         <dl className="flex flex-wrap gap-4"><div><dt>Recipients</dt><dd>{snapshot.recipientCount}</dd></div><div><dt>Assigned</dt><dd>{snapshot.assignedCount}</dd></div></dl>
         <VariableSources data={snapshot.variableSources}/>
         <PlanningQuotas numbers={snapshot.numbers}/>

@@ -18,7 +18,8 @@ test("planning preview refreshes read-only assignments without locking",async({p
   await page.getByRole("button",{name:"Planning preview",exact:true}).click();
   expect((await firstResponse).status()).toBe(200);
   const view=page.getByRole("region",{name:"Planning preview"});
-  await expect(view.locator("time")).toHaveText("2026-12-25T10:00:00Z");
+  await expect(view.locator("time")).toHaveAttribute("datetime","2026-12-25T10:00:00Z");
+  await expect(view.locator("time")).not.toContainText("2026-12-25T10:00:00Z");
   await expect(view.getByText("cooldown",{exact:true})).toBeVisible();
   await expect(view.getByRole("region",{name:"Variable sources"}).getByRole("row",{name:"contact.pushName 0 1 0 0 0 1"})).toBeVisible();
   const summary=view.getByRole("region",{name:"Assignments by sending number"});
@@ -26,9 +27,10 @@ test("planning preview refreshes read-only assignments without locking",async({p
   await expect(summary.getByRole("row")).toHaveCount(2);
   await expect(view.locator("dd")).toHaveText(["2","1"]);
   await page.screenshot({path:"screenshots/manager-planning-preview.png",fullPage:true});
+  for(const width of [360,768,1280]){await page.setViewportSize({width,height:900});await page.screenshot({path:`screenshots/manager-planning-${width}.png`,fullPage:true});}
   refreshed=true;
   await page.clock.fastForward(15000);
-  await expect(view.locator("time")).toHaveText("2026-12-25T10:01:00Z");
+  await expect(view.locator("time")).toHaveAttribute("datetime","2026-12-25T10:01:00Z");
   await expect(summary.getByRole("row",{name:"sender-b he 1"})).toBeVisible();
   await expect(summary.getByRole("row",{name:"sender-a en 1"})).toBeVisible();
   await expect(summary.getByRole("row")).toHaveCount(3);

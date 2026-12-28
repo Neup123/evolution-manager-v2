@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { formatCampaignDateTime } from "./campaign-date";
 import { useState } from "react";
 import { Button } from "@evoapi/design-system/button";
 import { apiGlobal } from "@/lib/queries/api";
@@ -10,6 +12,7 @@ function isCandidate(row:unknown):row is Candidate {
   return typeof r.phone==="string"&&typeof r.instanceId==="string"&&typeof r.messageId==="string"&&typeof r.language==="string"&&typeof r.sentAt==="string"&&typeof r.similarity==="number"&&Number.isFinite(r.similarity);
 }
 export function RetroMatch({campaigns,onApproved}:{campaigns:{id:string;name:string}[];onApproved:()=>void}){
+  const { i18n } = useTranslation();
   const [chosen,setChosen]=useState("");
   const id=campaigns.some(c=>c.id===chosen)?chosen:campaigns[0]?.id??"";
   const [days,setDays]=useState("7");
@@ -53,7 +56,7 @@ export function RetroMatch({campaigns,onApproved}:{campaigns:{id:string;name:str
       {!valid&&<p role="alert">Enter 1–30 whole days and a similarity from 0 to 100.</p>}
       {busy&&<p role="status">Working…</p>}{error&&<p role="alert">{error}</p>}{result!==null&&<p role="status">{result} matches added as already sent. Refresh the preview to review remaining matches.</p>}
       {candidates&&<div className="space-y-3"><p>{candidates.length} candidates. Message text is not included in this preview; check the message ID and conversation before approving.</p>
-        {!candidates.length?<p>No matches found.</p>:<><div className="overflow-x-auto"><table className="w-full text-start text-sm"><thead><tr><th scope="col">Select</th><th scope="col">Recipient</th><th scope="col">Sending number ID</th><th scope="col">Language</th><th scope="col">Sent at</th><th scope="col">Similarity</th><th scope="col">Message ID</th></tr></thead><tbody>{candidates.map(row=><tr key={key(row)} className="border-t"><td><input type="checkbox" aria-label={"Select "+row.phone+" "+row.messageId} checked={selected.includes(key(row))} disabled={busy} onChange={e=>setSelected(old=>e.target.checked?[...old,key(row)]:old.filter(k=>k!==key(row)))}/></td><td><bdi dir="ltr">{row.phone}</bdi></td><td>{row.instanceId}</td><td>{row.language}</td><td><bdi dir="ltr">{row.sentAt}</bdi></td><td>{row.similarity}%</td><td><bdi dir="ltr">{row.messageId}</bdi></td></tr>)}</tbody></table></div><Button type="button" disabled={busy||!selected.length} onClick={approve}>Add selected as already sent ({selected.length})</Button></>}
+        {!candidates.length?<p>No matches found.</p>:<><div className="overflow-x-auto"><table className="w-full text-start text-sm"><thead><tr><th scope="col">Select</th><th scope="col">Recipient</th><th scope="col">Sending number ID</th><th scope="col">Language</th><th scope="col">Sent at</th><th scope="col">Similarity</th><th scope="col">Message ID</th></tr></thead><tbody>{candidates.map(row=><tr key={key(row)} className="border-t"><td><input type="checkbox" aria-label={"Select "+row.phone+" "+row.messageId} checked={selected.includes(key(row))} disabled={busy} onChange={e=>setSelected(old=>e.target.checked?[...old,key(row)]:old.filter(k=>k!==key(row)))}/></td><td><bdi dir="ltr">{row.phone}</bdi></td><td>{row.instanceId}</td><td>{row.language}</td><td><time dateTime={row.sentAt}><bdi>{formatCampaignDateTime(row.sentAt,i18n.language)}</bdi></time></td><td>{row.similarity}%</td><td><bdi dir="ltr">{row.messageId}</bdi></td></tr>)}</tbody></table></div><Button type="button" disabled={busy||!selected.length} onClick={approve}>Add selected as already sent ({selected.length})</Button></>}
       </div>}
     </>}
   </section>;
