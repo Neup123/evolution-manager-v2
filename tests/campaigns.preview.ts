@@ -232,3 +232,27 @@ test("planning view shows reported outreach categories without inferring capacit
   await page.screenshot({path:"screenshots/manager-planning-outreach.png",fullPage:true});
   expect(methods).toEqual(["GET"]);
 });
+
+test("planning selector and localized retry work at mobile, tablet and desktop widths",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");});
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"},{id:"other",name:"Other"}]}}));
+  await page.route("**/campaigns/*/replies",r=>r.fulfill({json:{conversations:[]}}));
+  let fail=true;
+  await page.route("**/campaigns/*/preview",r=>fail?r.fulfill({status:503,json:{}}):r.fulfill({json:{asOf:"2026-12-25T10:00:00Z",recipientCount:0,assignedCount:0,assignments:[]}}));
+  await page.goto("/manager/campaigns");
+  for(const [lang,title,selector,retry] of [["en-US","Planning preview","Preview campaign","Retry"],["he","תצוגה מקדימה של התכנון","קמפיין לתצוגה","נסה שוב"],["el","Προεπισκόπηση προγραμματισμού","Καμπάνια προεπισκόπησης","Δοκιμή ξανά"]]){
+    await page.evaluate(value=>localStorage.setItem("i18nextLng",value),lang); await page.reload();
+    await page.getByRole("button",{name:"Planning preview",exact:true}).click();
+    await expect(page.getByRole("heading",{name:title,exact:true})).toBeVisible();
+    const select=page.getByLabel(selector,{exact:true});
+    for(const width of [360,768,1280]){
+      await page.setViewportSize({width,height:900}); const box=await select.boundingBox();
+      expect(box!.height).toBeGreaterThanOrEqual(44); expect(box!.x).toBeGreaterThanOrEqual(0); expect(box!.x+box!.width).toBeLessThanOrEqual(width+1);
+      await select.selectOption("other"); await expect(select).toHaveValue("other"); await select.selectOption("demo");
+      await page.screenshot({path:`screenshots/manager-planning-${lang}-${width}.png`,fullPage:true});
+    }
+    fail=false; await page.getByRole("button",{name:retry,exact:true}).click();
+    await expect(page.locator("time")).toBeVisible(); fail=true;
+  }
+});
