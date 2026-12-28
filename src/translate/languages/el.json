@@ -1,0 +1,317 @@
+{
+  "sidebar": {
+    "dashboard": "Πίνακας ελέγχου",
+    "documentation": "Τεκμηρίωση",
+    "discord": "Discord",
+    "chat": "Συνομιλία",
+    "configurations": "Ρυθμίσεις",
+    "settings": "Ρυθμίσεις",
+    "proxy": "Διακομιστής μεσολάβησης",
+    "events": "Συμβάντα",
+    "webhook": "Webhook",
+    "websocket": "WebSocket",
+    "rabbitmq": "RabbitMQ",
+    "sqs": "SQS",
+    "integrations": "Ενσωματώσεις",
+    "chatwoot": "Chatwoot",
+    "typebot": "Typebot",
+    "openai": "OpenAI",
+    "dify": "Dify",
+    "n8n": "n8n",
+    "evoai": "EvoAI",
+    "evolutionBot": "Evolution Bot",
+    "flowise": "Flowise",
+    "postman": "Swagger"
+  },
+  "header": {
+    "logout": {
+      "action": "Αποσύνδεση",
+      "title": "Αποσύνδεση",
+      "description": "Θέλετε να αποσυνδεθείτε;"
+    },
+    "theme": {
+      "label": "Αλλαγή θέματος",
+      "light": "Ανοιχτό",
+      "dark": "Σκούρο",
+      "system": "Σύστημα"
+    },
+    "language": {
+      "label": "Γλώσσα",
+      "english": "Αγγλικά",
+      "portuguese": "Πορτογαλικά",
+      "spanish": "Ισπανικά",
+      "french": "Γαλλικά"
+    }
+  },
+  "button": {
+    "cancel": "Ακύρωση",
+    "delete": "Διαγραφή",
+    "deleting": "Διαγραφή...",
+    "markAll": "Επιλογή όλων",
+    "unMarkAll": "Αποεπιλογή όλων",
+    "refresh": "Ανανέωση"
+  },
+  "dashboard": {
+    "title": "Λογαριασμοί",
+    "search": "Αναζήτηση",
+    "status": "Κατάσταση",
+    "settings": "Ρυθμίσεις",
+    "instancesNotFound": "Δεν βρέθηκαν λογαριασμοί",
+    "subtitle": "Διαχείριση λογαριασμών WhatsApp",
+    "card": {
+      "phone": "Αριθμός"
+    },
+    "empty": {
+      "title": "Δεν βρέθηκαν λογαριασμοί",
+      "description": "Δημιουργήστε τον πρώτο λογαριασμό για να ξεκινήσετε"
+    }
+  },
+  "modal": {
+    "delete": {
+      "title": "Διαγραφή εγγραφής",
+      "message": "Πρόκειται να διαγραφεί ο λογαριασμός {{instanceName}}. Θέλετε να συνεχίσετε;",
+      "messageSingle": "Αυτή η ενέργεια δεν αναιρείται",
+      "confirm": "Πληκτρολογήστε το όνομα του λογαριασμού για επιβεβαίωση:"
+    }
+  },
+  "status": {
+    "all": "Όλα",
+    "open": "Συνδεδεμένο",
+    "connecting": "Σύνδεση σε εξέλιξη",
+    "closed": "Αποσυνδεδεμένο"
+  },
+  "footer": {
+    "clientName": "Όνομα πελάτη",
+    "version": "Έκδοση"
+  },
+  "chat": {
+    "media": {
+      "attach": "Επισύναψη αρχείου",
+      "document": "Έγγραφο",
+      "photosAndVideos": "Φωτογραφίες και βίντεο",
+      "errors": {
+        "audioSize": "Το αρχείο ήχου πρέπει να είναι μικρότερο από 16 MB",
+        "imageSize": "Η εικόνα πρέπει να είναι μικρότερη από 5 MB",
+        "videoSize": "Το βίντεο πρέπει να είναι μικρότερο από 16 MB",
+        "documentSize": "Το έγγραφο πρέπει να είναι μικρότερο από 100 MB",
+        "unsupportedType": "Ο τύπος αρχείου δεν υποστηρίζεται"
+      },
+      "selectedMedia": {
+        "imageAlt": "Επιλεγμένη εικόνα",
+        "file": "Αρχείο",
+        "selectedFile": "Επιλεγμένο αρχείο"
+      }
+    },
+    "search": "Αναζήτηση συνομιλιών...",
+    "back": "Πίσω",
+    "tabs": {
+      "contacts": "Επαφές",
+      "groups": "Ομάδες"
+    },
+    "count_one": "{{count}} συνομιλία",
+    "count_other": "{{count}} συνομιλίες",
+    "empty": {
+      "default": "Δεν υπάρχουν ακόμη συνομιλίες",
+      "search": "Δεν βρέθηκαν συνομιλίες",
+      "tryAnother": "Δοκιμάστε άλλον όρο",
+      "selectTitle": "Επιλέξτε συνομιλία",
+      "selectDescription": "Επιλέξτε επαφή ή ομάδα από τη λίστα για να ξεκινήσετε"
+    },
+    "input": {
+      "placeholder": "Γράψτε ένα μήνυμα...",
+      "send": "Αποστολή"
+    },
+    "date": {
+      "today": "Σήμερα",
+      "yesterday": "Χθες"
+    }
+  },
+  "toast": {
+    "instance": {
+      "created": "Ο λογαριασμός δημιουργήθηκε",
+      "deleted": "Ο λογαριασμός διαγράφηκε",
+      "error": "Παρουσιάστηκε σφάλμα κατά τη δημιουργία του λογαριασμού"
+    }
+  },
+  "login": {
+    "title": "Evolution Manager",
+    "description": "Εισάγετε τα στοιχεία σύνδεσης για να συνεχίσετε",
+    "form": {
+      "serverUrl": "URL διακομιστή",
+      "apiKey": "Καθολικό κλειδί API"
+    },
+    "message": {
+      "invalidServer": "Μη έγκυρος διακομιστής",
+      "invalidCredentials": "Μη έγκυρα στοιχεία σύνδεσης"
+    },
+    "button": {
+      "login": "Σύνδεση",
+      "connecting": "Σύνδεση..."
+    },
+    "subtitle": "Εισάγετε τα στοιχεία σύνδεσης για πρόσβαση στο σύστημα"
+  },
+  "instance": {
+    "modal": {
+      "title": "Νέος λογαριασμός"
+    },
+    "form": {
+      "name": "Όνομα",
+      "integration": {
+        "label": "Κανάλι",
+        "baileys": "Baileys",
+        "whatsapp": "WhatsApp Cloud API",
+        "facebook": "Facebook",
+        "instagram": "Instagram",
+        "evolution": "Evolution"
+      },
+      "token": "Διακριτικό",
+      "number": "Αριθμός",
+      "businessId": "Αναγνωριστικό επιχείρησης"
+    },
+    "button": {
+      "save": "Αποθήκευση",
+      "saving": "Αποθήκευση...",
+      "create": "Λογαριασμός",
+      "connecting": "Σύνδεση...",
+      "facebook": "Σύνδεση με Facebook",
+      "instagram": "Σύνδεση με Instagram",
+      "whatsapp": "Σύνδεση με WhatsApp"
+    },
+    "dashboard": {
+      "button": {
+        "qrcode": {
+          "label": "Εμφάνιση κωδικού QR",
+          "title": "Σαρώστε τον κωδικό QR με το WhatsApp Web"
+        },
+        "pairingCode": {
+          "label": "Εμφάνιση κωδικού σύζευξης",
+          "title": "Εμφάνιση κωδικού σύζευξης για σύνδεση με WhatsApp"
+        },
+        "restart": "Επανεκκίνηση",
+        "disconnect": "Αποσύνδεση",
+        "sendMessage": "Αποστολή μηνύματος"
+      },
+      "alert": "Για σύνδεση σαρώστε τον κωδικό QR με το WhatsApp Web",
+      "contacts": "Επαφές",
+      "chats": "Συνομιλίες",
+      "messages": "Μηνύματα",
+      "subtitle": "Διαχείριση λογαριασμού"
+    }
+  },
+  "settings": {
+    "title": "Ρυθμίσεις",
+    "toast": {
+      "success": "Οι ρυθμίσεις εφαρμόστηκαν",
+      "error": "Παρουσιάστηκε σφάλμα κατά την εφαρμογή των ρυθμίσεων"
+    },
+    "form": {
+      "rejectCall": {
+        "label": "Απόρριψη κλήσεων",
+        "description": "Απόρριψη όλων των εισερχόμενων κλήσεων"
+      },
+      "msgCall": {
+        "label": "Μήνυμα απόρριψης κλήσης",
+        "description": "Αποστολή μηνύματος κατά την απόρριψη κλήσης"
+      },
+      "groupsIgnore": {
+        "label": "Αγνόηση ομάδων",
+        "description": "Αγνόηση όλων των μηνυμάτων ομάδων"
+      },
+      "alwaysOnline": {
+        "label": "Πάντα συνδεδεμένο",
+        "description": "Διατήρηση του WhatsApp συνδεδεμένου"
+      },
+      "readMessages": {
+        "label": "Ανάγνωση μηνυμάτων",
+        "description": "Σήμανση όλων των μηνυμάτων ως αναγνωσμένων"
+      },
+      "syncFullHistory": {
+        "label": "Συγχρονισμός πλήρους ιστορικού",
+        "description": "Συγχρονισμός πλήρους ιστορικού κατά τη σάρωση QR"
+      },
+      "readStatus": {
+        "label": "Ανάγνωση καταστάσεων",
+        "description": "Σήμανση όλων των καταστάσεων ως αναγνωσμένων"
+      }
+    },
+    "button": {
+      "save": "Αποθήκευση",
+      "saving": "Αποθήκευση..."
+    }
+  },
+  "proxy": {
+    "title": "Διακομιστής μεσολάβησης",
+    "toast": {
+      "success": "Ο διακομιστής μεσολάβησης εφαρμόστηκε",
+      "error": "Παρουσιάστηκε σφάλμα κατά την εφαρμογή του διακομιστή μεσολάβησης"
+    },
+    "form": {
+      "enabled": {
+        "label": "Ενεργό",
+        "description": "Ενεργοποίηση ή απενεργοποίηση του διακομιστή μεσολάβησης"
+      },
+      "protocol": {
+        "label": "Πρωτόκολλο"
+      },
+      "host": {
+        "label": "Κεντρικός υπολογιστής"
+      },
+      "port": {
+        "label": "Θύρα"
+      },
+      "username": {
+        "label": "Όνομα χρήστη"
+      },
+      "password": {
+        "label": "Κωδικός πρόσβασης"
+      }
+    },
+    "button": {
+      "save": "Αποθήκευση",
+      "saving": "Αποθήκευση..."
+    }
+  },
+  "newInstance": {
+    "title": "Νέος λογαριασμός",
+    "description": "Δημιουργία νέου λογαριασμού για σύνδεση με WhatsApp",
+    "validation": {
+      "nameMin": "Το όνομα πρέπει να έχει τουλάχιστον 3 χαρακτήρες",
+      "nameMax": "Το όνομα πρέπει να έχει έως 50 χαρακτήρες",
+      "nameFormat": "Το όνομα μπορεί να περιέχει μόνο γράμματα, αριθμούς, παύλες και κάτω παύλες"
+    },
+    "form": {
+      "name": {
+        "label": "Όνομα λογαριασμού",
+        "placeholder": "my-instance",
+        "hint": "Χρησιμοποιήστε γράμματα, αριθμούς, παύλα (-) ή κάτω παύλα (_)"
+      },
+      "token": {
+        "label": "Διακριτικό (προαιρετικό)",
+        "placeholder": "Αφήστε κενό για αυτόματη δημιουργία",
+        "hint": "Αν δεν δοθεί τιμή θα δημιουργηθεί αυτόματα UUID"
+      }
+    },
+    "proxy": {
+      "title": "Ρύθμιση διακομιστή μεσολάβησης (προαιρετικό)",
+      "host": {
+        "label": "Κεντρικός υπολογιστής",
+        "placeholder": "proxy.example.com"
+      },
+      "port": {
+        "label": "Θύρα"
+      },
+      "username": {
+        "label": "Όνομα χρήστη",
+        "placeholder": "user"
+      },
+      "password": {
+        "label": "Κωδικός πρόσβασης",
+        "placeholder": "••••••••"
+      }
+    },
+    "button": {
+      "create": "Δημιουργία λογαριασμού",
+      "creating": "Δημιουργία..."
+    }
+  }
+}
