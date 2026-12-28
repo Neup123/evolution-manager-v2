@@ -680,6 +680,7 @@ test("unsaved creation draft survives reload in the same authenticated tab",asyn
   await draft.getByLabel("Add language code").fill("he"); await draft.getByRole("button",{name:"Add language",exact:true}).click();
   await draft.getByLabel("Message template").fill("שלום");
   await expect.poll(()=>page.evaluate(()=>(sessionStorage.getItem("campaign.creationDraft.v1")?.includes("Reload draft") && sessionStorage.getItem("campaign.creationDraft.v1")?.includes("שלום")))).toBe(true);
+  expect(await page.evaluate(()=>sessionStorage.getItem("campaign.creationDraft.v1"))).not.toContain("test-only");
   await page.reload(); await page.getByRole("button",{name:"Create campaign",exact:true}).click();
   draft=page.getByRole("region",{name:"Campaign creation draft"});
   await expect(draft.getByLabel("Campaign name")).toHaveValue("Reload draft");

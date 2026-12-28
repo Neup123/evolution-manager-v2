@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@evoapi/design-system/button";
 import { useFetchInstances } from "@/lib/queries/instance/fetchInstances";
+import { newDraftCredentialScope } from "@/lib/queries/token";
 import { campaignHistory, campaignResults, campaignUnreadCounts, createCampaign, confirmCampaignTemplates, discoverCampaigns, discoverVariableFields, listCampaignReplies, mergeHistory, sendCampaignReply, threadKey, type CampaignThread, type CampaignMessage } from "@/lib/queries/campaigns";
 
 const timestamp = (value:string) => new Date(value).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"});
@@ -73,11 +74,15 @@ export default function Campaigns() {
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [view,setView]=useState<"replies"|"statistics"|"create"|"preview"|"retro"|"manage">("replies");
-  const [draftScope] = useState(() => ({ apiUrl: localStorage.getItem("apiUrl"), token: localStorage.getItem("token") }));
+  const [draftScope] = useState(() => {
+    let credentialScope = localStorage.getItem("campaign.draftCredentialScope");
+    if (!credentialScope) { credentialScope = newDraftCredentialScope(); localStorage.setItem("campaign.draftCredentialScope", credentialScope); }
+    return { apiUrl: localStorage.getItem("apiUrl"), credentialScope };
+  });
   const [restoredDraft] = useState(() => {
     try {
       const saved = JSON.parse(sessionStorage.getItem("campaign.creationDraft.v1") ?? "null");
-      return saved && saved.apiUrl === draftScope.apiUrl && saved.token === draftScope.token && saved.data && typeof saved.data === "object" ? saved.data : {};
+      return saved && saved.apiUrl === draftScope.apiUrl && saved.credentialScope === draftScope.credentialScope && saved.data && typeof saved.data === "object" ? saved.data : {};
     } catch { return {}; }
   });
   const [draftStorageError,setDraftStorageError]=useState(false);
