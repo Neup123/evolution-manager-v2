@@ -242,7 +242,7 @@ test("planning selector and localized retry work at mobile, tablet and desktop w
   await page.route("**/campaigns/demo",r=>r.fulfill({json:{id:"demo",name:"Demo",templates:{en:{text:"Hello"}},variableDefaults:{},defaultDailyCap:45,cooldownDays:14,fallbackLanguage:"en",sendingWindow:{startHour:9,endHour:22}}}));
   await page.route("**/campaigns/other",r=>r.fulfill({json:{sendingWindow:{startHour:9,endHour:22}}}));
   let fail=true;
-  await page.route("**/campaigns/*/preview",r=>fail?r.fulfill({status:503,json:{}}):r.fulfill({json:{asOf:"2026-12-25T10:00:00Z",recipientCount:0,assignedCount:0,assignments:[],numbers:[{instanceId:"sender-a",privateDailyCap:50,campaignDailyCap:45,effectiveCap:45,coldOpeningsUsed:6,remaining:39,projectedColdOpenings:0,projectedRemaining:39,plannedRecipients:0,breakdown:[]}],variableSources:{}}}));
+  await page.route("**/campaigns/*/preview",r=>fail?r.fulfill({status:503,json:{}}):r.fulfill({json:{asOf:"2026-12-25T10:00:00Z",recipientCount:1,assignedCount:1,assignments:[{phone:"+302101234567",instanceId:"sender-a",language:"en",outreachCategory:"NEW"}],numbers:[{instanceId:"sender-a",privateDailyCap:50,campaignDailyCap:45,effectiveCap:45,coldOpeningsUsed:6,remaining:39,projectedColdOpenings:0,projectedRemaining:39,plannedRecipients:1,breakdown:[{language:"en",region:"+30",recipients:1}]}],variableSources:{}}}));
   await page.goto("/manager/campaigns");
   for(const [lang,title,selector,retry,capacity,creation] of [["en-US","Planning preview","Preview campaign","Retry","Sending number capacity","Campaign template draft"],["he","תצוגה מקדימה של התכנון","קמפיין לתצוגה","נסה שוב","קיבולת מספרים שולחים","טיוטת תבנית קמפיין"],["el","Προεπισκόπηση προγραμματισμού","Καμπάνια προεπισκόπησης","Δοκιμή ξανά","Χωρητικότητα αριθμών αποστολής","Πρόχειρο προτύπου καμπάνιας"]]){
     await page.evaluate(value=>localStorage.setItem("i18nextLng",value),lang); await page.reload();
@@ -274,6 +274,7 @@ test("planning selector and localized retry work at mobile, tablet and desktop w
     await expect(page.getByRole("heading",{name:capacity,exact:true})).toBeVisible();
     const capTable=page.getByRole("region",{name:"Capacity table"});
     await expect(capTable.getByRole("row")).toHaveCount(2);
+    await expect(page.getByRole("row").filter({hasText:"+302101234567"})).toContainText(lang==="he"?"חדש":lang==="el"?"Νέα επαφή":"New");
     for(const width of [360,768,1280]){await page.setViewportSize({width,height:900});await page.screenshot({path:`screenshots/manager-planning-localized-${lang}-${width}.png`,fullPage:true});}
     await page.getByRole("navigation",{name:"Campaign views"}).getByRole("button").nth(3).click();
     await expect(page.getByRole("heading",{name:creation,exact:true})).toBeVisible();
