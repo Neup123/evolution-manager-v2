@@ -1,0 +1,29 @@
+{
+  "sidebar": {
+    "dashboard": "לוח בקרה",
+    "chat": "צ׳אט",
+    "configurations": "תצורות",
+    "settings": "הגדרות",
+    "proxy": "פרוקסי",
+    "events": "אירועים",
+    "webhook": "Webhook",
+    "websocket": "WebSocket",
+    "rabbitmq": "RabbitMQ",
+    "sqs": "SQS",
+    "integrations": "אינטגרציות",
+    "chatwoot": "Chatwoot",
+    "typebot": "Typebot",
+    "openai": "OpenAI",
+    "dify": "Dify",
+    "n8n": "n8n",
+    "evoai": "EvoAI",
+    "evolutionBot": "Evolution Bot",
+    "flowise": "Flowise",
+    "documentation": "תיעוד",
+    "postman": "Swagger",
+    "discord": "Discord"
+  },
+  "dashboard": {
+    "title": "חשבונות"
+  }
+}

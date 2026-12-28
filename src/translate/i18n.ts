@@ -2,12 +2,15 @@ import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 
 import enUS from "./languages/en-US.json";
+import he from "./languages/he.json";
 import esES from "./languages/es-ES.json";
 import frFR from "./languages/fr-FR.json";
 import ptBR from "./languages/pt-BR.json";
 
 i18n.use(initReactI18next).init({
   resources: {
+    he: { translation: he },
+    "he-IL": { translation: he },
     "en-US": {
       translation: enUS,
     },
