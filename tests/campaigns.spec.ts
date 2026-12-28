@@ -289,6 +289,7 @@ test("variable picker uses field catalog and saved contact values without sendin
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
   await page.route("**/campaigns/variable-fields",r=>r.fulfill({json:{fields:[{name:"contact.pushName",model:"Contact",field:"pushName",type:"String",nullable:true},{name:"chat.name",model:"Chat",field:"name",type:"String",nullable:true}]}}));
   await page.route("**/campaigns/demo/**",r=>{
+    if(r.request().url().endsWith("/reply-variables")) return r.fulfill({json:{values:{"contact.pushName":"Miriam","recipient.firstName":"Miriam","recipient.phone":"+12025550101","recipient.lastWroteToUs":"Jan 5, 2026"},imported:{greeting:"Welcome"},timezoneKnown:true}});
     if(r.request().url().endsWith("/replies")){
       if(r.request().method()==="POST"){sends.push(r.request().postDataJSON());return r.fulfill({status:201,json:{}});}
       return r.fulfill({json:{conversations:[{campaignId:"demo",phone:"+12025550101",instanceId:"a",language:"en",optedOut:false,replies:[]}]}});
@@ -313,15 +314,19 @@ test("variable picker uses field catalog and saved contact values without sendin
   await page.getByText("Insert a variable value",{exact:true}).click();
   const picker=page.locator("details").filter({hasText:"Insert a variable value"});
   await picker.getByLabel("Variable",{exact:true}).selectOption("contact.pushName");
-  await expect(picker.getByText("Saved contact value:",{exact:false})).toContainText("Miriam");
+  await expect(picker.getByText("Saved value:",{exact:false})).toContainText("Miriam");
   await picker.getByRole("button",{name:"Insert value"}).click();
   const reply=page.getByRole("textbox",{name:"Write a reply"});
   await expect(reply).toHaveValue("Miriam");
   await picker.getByText("Advanced",{exact:true}).click();
   await picker.getByRole("button",{name:"Saved chat name · David"}).click();
-  await expect(picker.getByText("Value unavailable from the contact lookup; enter a value below.")).toBeVisible();
+  await expect(picker.getByText("No saved value.")).toBeVisible();
   await picker.getByLabel("Value to insert").fill(" City");
   await picker.getByRole("button",{name:"Insert value"}).click();
+  await picker.getByLabel("Variable",{exact:true}).selectOption("import:greeting");
+  await expect(picker.getByText("Saved value:",{exact:false})).toContainText("Welcome");
+  await picker.getByRole("button",{name:"Last wrote to us · 1 Jan 2027"}).click();
+  await expect(picker.getByText("Saved value:",{exact:false})).toContainText("Jan 5, 2026");
   await picker.getByLabel("Variable",{exact:true}).selectOption("manual");
   await picker.getByLabel("Value to insert").fill(" Hello");
   await expect(picker.getByLabel("Value to insert")).toHaveValue(" Hello");
