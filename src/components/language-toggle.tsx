@@ -22,6 +22,8 @@ export function LanguageToggle() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
+        <DropdownMenuItem className={i18n.language === "he" ? "font-bold" : ""} onClick={() => changeLanguage("he")}>עברית</DropdownMenuItem>
+        <DropdownMenuItem className={i18n.language === "el" ? "font-bold" : ""} onClick={() => changeLanguage("el")}>Ελληνικά</DropdownMenuItem>
         <DropdownMenuItem className={i18n.language === "pt-BR" ? "font-bold" : ""} onClick={() => changeLanguage("pt-BR")}>
           {t("header.language.portuguese")}
         </DropdownMenuItem>
