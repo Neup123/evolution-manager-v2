@@ -102,10 +102,42 @@ test("configured outcome and results controls render and download in the manager
   await page.screenshot({path:"screenshots/manager-statistics.png",fullPage:true});
   for(const width of [360,768,1280]){
     await page.setViewportSize({width,height:900});
+    const nav=page.getByRole("navigation",{name:"Campaign views"});
+    const buttons=nav.getByRole("button");
+    await expect(buttons).toHaveCount(6);
+    for(const label of ["Manage campaigns","Replies","Statistics","Create campaign","Planning preview","Find sent messages"]){
+      const button=nav.getByRole("button",{name:label,exact:true});
+      await expect(button).toBeVisible();
+      const bounds=await button.boundingBox();
+      expect(bounds).not.toBeNull();
+      expect(bounds!.width).toBeGreaterThanOrEqual(44);
+      expect(bounds!.height).toBeGreaterThanOrEqual(44);
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x+bounds!.width).toBeLessThanOrEqual(width+1);
+      await button.click();
+      await expect(button).toHaveAttribute("aria-current","page");
+      await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+    }
+    await nav.getByRole("button",{name:"Statistics",exact:true}).click();
+    const breakdown=page.getByRole("region",{name:"By sending number"});
+    if(width<1280) {
+      await expect(breakdown.getByRole("heading",{name:"Number A"})).toBeVisible();
+      await expect(breakdown.getByRole("term",{name:"Successful"})).toBeVisible();
+      await expect(breakdown.getByRole("term",{name:"Successful"}).locator("..").getByRole("definition")).toHaveText("1");
+    } else {
+      await expect(breakdown.getByRole("rowheader",{name:"Number A"})).toBeVisible();
+      await expect(breakdown.getByRole("columnheader",{name:"Successful"})).toBeVisible();
+      await expect(breakdown.getByRole("row",{name:/Number A/}).getByRole("cell").last()).toHaveText("1");
+    }
+    for(const format of ["CSV","JSON"]){
+      const download=page.waitForEvent("download");
+      await page.getByRole("button",{name:"Export "+format}).click();
+      expect((await download).suggestedFilename()).toBe("campaign-demo."+format.toLowerCase());
+    }
     await page.screenshot({path:`screenshots/manager-statistics-${width}.png`,fullPage:true});
-    await page.getByRole("button",{name:"Manage campaigns",exact:true}).click();
+    await nav.getByRole("button",{name:"Manage campaigns",exact:true}).click();
     await page.screenshot({path:`screenshots/manager-management-${width}.png`,fullPage:true});
-    await page.getByRole("button",{name:"Statistics",exact:true}).click();
+    await nav.getByRole("button",{name:"Statistics",exact:true}).click();
   }
   await page.setViewportSize({width:1440,height:1000});
   for(const format of ["CSV","JSON"]){
