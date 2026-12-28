@@ -38,7 +38,7 @@ function CampaignVariablePicker({catalog,draft,onInsert}:{catalog:VariableCatalo
     onInsert(key,fallback);
     setName("");setFallback("");
   }
-  return <section aria-label="Campaign variables" className="max-w-xl space-y-3 rounded-lg border p-4">
+  return <section aria-label={tr("Campaign variables","משתני קמפיין","Μεταβλητές καμπάνιας")} className="max-w-xl space-y-3 rounded-lg border p-4">
     <h3 className="font-semibold">{tr("Insert a variable","הוספת משתנה","Εισαγωγή μεταβλητής")}</h3>
     {!catalog.available&&<p role="status" className="text-sm text-muted-foreground">{tr("Database fields unavailable or loading; you can add a custom variable.","שדות מסד הנתונים אינם זמינים או נטענים; אפשר להוסיף משתנה מותאם.","Τα πεδία βάσης δεδομένων δεν είναι διαθέσιμα ή φορτώνουν· μπορείτε να προσθέσετε μεταβλητή.")}</p>}
     <label className="grid gap-1 text-sm">{tr("Variable source","מקור המשתנה","Πηγή μεταβλητής")}<select className={field} value={choice} onChange={e=>{setChoice(e.target.value);setFallback("");}}>
@@ -52,7 +52,7 @@ function CampaignVariablePicker({catalog,draft,onInsert}:{catalog:VariableCatalo
     <label className="grid gap-1 text-sm">{tr("Default value","ערך ברירת מחדל","Προεπιλεγμένη τιμή")}<input className={field} dir="auto" value={fallback} onChange={e=>setFallback(e.target.value)}/></label>
     <p className="text-xs text-muted-foreground">{tr("Used when the recipient has no value for this variable.","משמש כאשר לנמען אין ערך למשתנה זה.","Χρησιμοποιείται όταν ο παραλήπτης δεν έχει τιμή για τη μεταβλητή.")}</p>
     <Button type="button" disabled={!valid} onClick={insert}>{tr("Insert variable","הוספת משתנה","Εισαγωγή μεταβλητής")}</Button>
-    {Object.entries(draft.variableDefaults).length>0&&<dl className="space-y-1 text-sm">{Object.entries(draft.variableDefaults).map(([k,v])=><div key={k} className="flex flex-wrap gap-2"><dt><bdi dir="ltr">{k}</bdi></dt><dd dir="auto">{v||"(empty)"}</dd></div>)}</dl>}
+    {Object.entries(draft.variableDefaults).length>0&&<dl className="space-y-1 text-sm">{Object.entries(draft.variableDefaults).map(([k,v])=><div key={k} className="flex flex-wrap gap-2"><dt><bdi dir="ltr">{k}</bdi></dt><dd dir="auto">{v||tr("(empty)","(ריק)","(κενό)")}</dd></div>)}</dl>}
   </section>;
 }
 
