@@ -4,11 +4,10 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, useLocation } from "react-router-dom";
 
-import { useTheme } from "@/components/theme-provider";
 import { useInstance } from "@/contexts/InstanceContext";
 
 import { FEATURES, FeatureKey, isFeatureEnabled } from "@/lib/provider/features";
-import { getToken, TOKEN_ID } from "@/lib/queries/token";
+import { getProvider, getToken, TOKEN_ID } from "@/lib/queries/token";
 import { cn } from "@/lib/utils";
 
 const GATED_IDS = new Set<string>(Object.keys(FEATURES));
@@ -33,8 +32,7 @@ type Menu = MenuLeaf | MenuGroup;
 
 function SidebarShell({ children, footer }: { children: React.ReactNode; footer?: React.ReactNode }) {
   const currentYear = new Date().getFullYear();
-  const { theme } = useTheme();
-  const logoSrc = theme === "dark" ? "https://evolution-api.com/files/evo/evolution-logo-white.svg" : "https://evolution-api.com/files/evo/evolution-logo.svg";
+  const logoSrc = "/assets/images/evolution-logo.png";
 
   return (
     <aside className="hidden md:flex bg-sidebar text-sidebar-foreground flex-col w-56 border-r border-sidebar-border">
@@ -70,6 +68,7 @@ function NavItem({ to, icon: Icon, label, isExternal }: { to: string; icon?: typ
   return (
     <NavLink
       to={to}
+      end={to === "/manager"}
       className={({ isActive }) =>
         cn("flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-all", isActive ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-accent hover:text-foreground")
       }>
@@ -84,24 +83,27 @@ function NavItem({ to, icon: Icon, label, isExternal }: { to: string; icon?: typ
 }
 
 function ExternalLinks() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const he = i18n.language.toLowerCase().startsWith("he");
   const apiUrl = getToken(TOKEN_ID.API_URL)?.replace(/\/$/, "") ?? "";
   return (
     <>
-      <NavItem to="https://github.com/Neup123/evolution-api/tree/main/docs" icon={FileQuestion} label={t("sidebar.documentation")} isExternal />
+      <NavItem to="https://github.com/Neup123/evolution-api/tree/main/docs" icon={FileQuestion} label={he ? "תיעוד" : t("sidebar.documentation")} isExternal />
       <NavItem to={`${apiUrl}/docs`} icon={CircleHelp} label="Swagger" isExternal />
-      <NavItem to={`${apiUrl}/webhooks/docs`} icon={RadioTower} label="Webhook Events" isExternal />
+      <NavItem to={`${apiUrl}/webhooks/docs`} icon={RadioTower} label={he ? "אירועי Webhook" : "Webhook Events"} isExternal />
       <NavItem to="https://evolution-api.com/discord" icon={MessageCircle} label={t("sidebar.discord")} isExternal />
     </>
   );
 }
 
 function MainSidebar() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const he = i18n.language.toLowerCase().startsWith("he");
   return (
     <SidebarShell footer={<ExternalLinks />}>
-      <NavItem to="/manager" icon={LayoutDashboard} label={t("sidebar.dashboard")} />
-      {shouldShow("settingsTemplates") && <NavItem to="/manager/settings-templates" icon={SlidersHorizontal} label="Settings templates" />}
+      <NavItem to="/manager" icon={LayoutDashboard} label={he ? "לוח בקרה" : t("sidebar.dashboard")} />
+      {getProvider() === "api" && <NavItem to="/manager/campaigns" icon={MessageCircle} label={he ? "קמפיינים" : "Campaigns"} />}
+      {shouldShow("settingsTemplates") && <NavItem to="/manager/settings-templates" icon={SlidersHorizontal} label={he ? "תבניות הגדרות" : "Settings templates"} />}
     </SidebarShell>
   );
 }

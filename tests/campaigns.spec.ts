@@ -1,0 +1,700 @@
+import {test,expect} from "@playwright/test";
+import "./campaigns.variables";
+import "./campaigns.preview";
+
+test("manager campaigns route loads authenticated replies and historical context",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","he");});
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"sender-id",name:"Number A"}]}));
+  await page.route("**/campaigns/demo/**",async r=>{
+    if(r.request().url().endsWith("/replies")){
+      if(r.request().method()==="POST"){expect(r.request().postDataJSON()).toEqual({phone:"+972501234567",instanceId:"sender-id",text:"Answer"});await r.fulfill({status:201,json:{}});return;}
+      await r.fulfill({json:{conversations:[{campaignId:"demo",phone:"+972501234567",instanceId:"sender-id",language:"he",optedOut:false,campaignMessageId:"campaign",replies:[{id:"reply",direction:"inbound",text:"שלום, אפשר להתקשר למספר +972501234567 היום?",createdAt:"2026-12-23T12:05:00Z"}]}]}});return;
+    }
+    await r.fulfill({status:404,json:{message:"Not available"}});
+  });
+  await page.route("**/campaigns/demo/replies/*/history**",r=>r.fulfill({json:{messages:[
+    {id:"campaign",sentAt:"2026-12-23T12:00:00Z",fromMe:true,messageType:"conversation",deletedAt:null,projection:{text:"Campaign message"},campaignStart:true},
+    {id:"old",sentAt:"2026-12-22T12:00:00Z",fromMe:false,messageType:"conversation",deletedAt:null,projection:{text:"Earlier message"},campaignStart:false}
+  ],nextCursor:null}}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo campaign"}]}}));
+  await page.goto("/manager/campaigns");
+  await expect(page.locator("section[dir=rtl]")).toBeVisible();
+  await expect(page.getByRole("button",{name:/972501234567/})).toBeVisible();
+  await page.getByRole("button",{name:/972501234567/}).click();
+  const log=page.getByRole("log");
+  await expect(log).toContainText("Earlier message");
+  await expect(log).toContainText("תחילת הקמפיין");
+  await expect(log.locator("bdi[dir=ltr]").filter({hasText:"+972501234567"})).toHaveCount(1);
+  expect(await log.innerText()).toMatch(/Earlier message[\s\S]*תחילת הקמפיין[\s\S]*Campaign message/);
+  await expect(page.getByRole("button",{name:"תשובות",exact:true})).toBeVisible();
+  await expect(log).toContainText("שלום");
+  await expect(page.getByText("Could not load campaign results. Check the API connection and try again.")).toBeVisible();
+  await page.screenshot({path:"screenshots/manager-rtl-history.png",fullPage:true});
+  await page.getByRole("textbox",{name:"Write a reply"}).fill("Answer");
+  const sent=page.waitForRequest(r=>r.method()==="POST"&&r.url().endsWith("/replies"));
+  await page.getByRole("textbox",{name:"Write a reply"}).press("Enter");
+  await sent;
+  await page.getByRole("button",{name:"סטטיסטיקה",exact:true}).click();
+  await expect(page.getByRole("alert")).toContainText("Could not load campaign results");
+  await page.screenshot({path:"screenshots/manager-statistics-unavailable.png",fullPage:true});
+});
+
+
+// Provisional results contract fixture: this is browser UI evidence, not a live API contract test.
+test("configured outcome and results controls render and download in the manager",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");});
+  const phone="+972501234567";
+  const status={id:"custom",name:"Confirmed appointment",color:"#16804b",countsAsSuccess:true};
+  let current:null|{phone:string;statusId:string;note:string;markedBy:string;markedAt:string}=null;
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"sender-id",name:"Number A"}]}));
+  await page.route("**/chat/findMessages/**",r=>r.fulfill({json:{messages:{records:[]}}}));
+  await page.route("**/campaigns/demo/**",async r=>{
+    const url=new URL(r.request().url());
+    if(url.pathname.endsWith("/replies"))return r.fulfill({json:{conversations:[{campaignId:"demo",phone,instanceId:"sender-id",language:"he",optedOut:false,replies:[{id:"reply",direction:"inbound",text:"שלום",createdAt:"2026-12-23T12:05:00Z"}]}]}});
+    if(url.pathname.endsWith("/outcome-statuses"))return r.fulfill({json:[{id:"pending",name:"Pending",color:"#64748b",countsAsSuccess:false},status]});
+    if(url.pathname.endsWith("/outcome")){
+      if(r.request().method()==="POST"){
+        expect(r.request().postDataJSON()).toEqual({statusId:"custom",note:"Confirmed",markedBy:"Test operator"});
+        current={phone,statusId:"custom",note:"Confirmed",markedBy:"Test operator",markedAt:"2026-12-24T10:00:00Z"};
+        return r.fulfill({status:201,json:current});
+      }
+      return r.fulfill({json:{current,history:current?[current]:[]}});
+    }
+    const totals={recipients:1,sent:1,failed:0,replied:1,optOuts:0,successes:current?1:0,replyRate:1,optOutRate:0,successRate:current?1:0};
+    if(url.pathname.endsWith("/stats"))return r.fulfill({json:{totals,outcomes:[{statusId:status.id,name:status.name,color:status.color,count:totals.successes,rate:totals.successes}],byInstance:[{instanceId:"sender-id",...totals}],byLanguage:[{language:"he",...totals}],timeSeries:[{date:"2026-12-24",sent:1,replied:1,optOuts:0,successes:totals.successes}]}});
+    if(url.pathname.endsWith("/results"))return r.fulfill({contentType:url.searchParams.get("format")==="csv"?"text/csv":"application/json",body:url.searchParams.get("format")==="csv"?"phone,statusId\n"+phone+",custom":JSON.stringify([current])});
+    return r.fulfill({status:404});
+  });
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo campaign"}]}}));
+  await page.goto("/manager/campaigns");
+  await expect(page.getByRole("button",{name:/972501234567/})).toBeVisible();
+  await page.getByRole("button",{name:/972501234567/}).click();
+  await page.getByLabel("Outcome status").selectOption("custom");
+  await page.getByLabel("Outcome note").fill("Confirmed");
+  await page.getByLabel("Marked by").fill("Test operator");
+  await page.getByRole("button",{name:"Save outcome"}).click();
+  await expect(page.getByText("Test operator",{exact:false}).last()).toBeVisible();
+  await expect(page.getByText("24 Dec 2026, 10:00",{exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Save outcome"})).toBeDisabled();
+  await page.getByLabel("Outcome note").fill("Updated note");
+  await expect(page.getByRole("button",{name:"Save outcome"})).toBeEnabled();
+  await page.getByLabel("Outcome note").fill("Confirmed");
+  await expect(page.getByRole("button",{name:"Save outcome"})).toBeDisabled();
+  await expect(page.getByText("2026-12-24T10:00:00Z",{exact:true})).toHaveCount(0);
+  await page.setViewportSize({width:390,height:844});
+  const save=await page.getByRole("button",{name:"Save outcome"}).boundingBox();
+  const actor=await page.getByLabel("Marked by").boundingBox();
+  expect(Math.abs(save!.y-actor!.y)).toBeLessThan(12);
+  await page.screenshot({path:"screenshots/manager-mobile-outcome.png",fullPage:true});
+  await page.setViewportSize({width:1440,height:1000});
+  await page.screenshot({path:"screenshots/manager-outcome-picker.png",fullPage:true});
+  await page.getByRole("button",{name:"Statistics",exact:true}).click();
+  await expect(page.getByText("Confirmed appointment: 1 · 100%")).toBeVisible();
+  await page.screenshot({path:"screenshots/manager-statistics.png",fullPage:true});
+  for(const format of ["CSV","JSON"]){
+    const download=page.waitForEvent("download");
+    await page.getByRole("button",{name:"Export "+format}).click();
+    expect((await download).suggestedFilename()).toBe("campaign-demo."+format.toLowerCase());
+  }
+  await page.getByRole("button",{name:"Export CSV"}).focus();
+  await page.getByRole("button",{name:"Export CSV"}).scrollIntoViewIfNeeded();
+  await page.getByRole("group",{name:"Results exports"}).screenshot({path:"screenshots/manager-export.png"});
+});
+
+
+test("empty campaign catalog shows a genuine empty state",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");});
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
+  await page.goto("/manager/campaigns");
+  await expect(page.getByText("No campaigns available.",{exact:true})).toBeVisible();
+  await expect(page.getByText("No conversations to display.",{exact:true})).toBeVisible();
+  await expect(page.getByRole("textbox",{name:"Write a reply"})).toHaveCount(0);
+  await page.screenshot({path:"screenshots/manager-empty.png",fullPage:true});
+});
+
+
+test("Hebrew reply board renders a localized empty state without a composer",async({page})=>{
+  await page.addInitScript(()=>{
+    localStorage.setItem("apiUrl",location.origin);
+    localStorage.setItem("token","test-only");
+    localStorage.setItem("version","2.4.0");
+    localStorage.setItem("provider","api");
+    localStorage.setItem("i18nextLng","he");
+  });
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
+  await page.goto("/manager/campaigns");
+  await expect(page.locator("section[dir=rtl]")).toBeVisible();
+  await expect(page.getByText("אין קמפיינים זמינים.",{exact:true})).toBeVisible();
+  await expect(page.getByText("אין שיחות בקמפיינים.",{exact:true})).toBeVisible();
+  await expect(page.getByText("אין שיחות להצגה.",{exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"תשובות",exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"סטטיסטיקה",exact:true})).toBeVisible();
+  await expect(page.getByRole("textbox",{name:"Write a reply"})).toHaveCount(0);
+  await page.screenshot({path:"screenshots/manager-rtl-empty.png",fullPage:true});
+});
+
+test("language-specific quick replies preserve drafts and require explicit send",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const threads=[{phone:"+12025550101",instanceId:"a",language:"en",optedOut:false},{phone:"+972501234567",instanceId:"b",language:"he",optedOut:false},{phone:"+12025550102",instanceId:"a",language:"en",optedOut:true}].map(row=>({...row,campaignId:"demo",replies:[]}));
+  const sends:unknown[]=[];
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"},{id:"b",name:"Number B"}]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo campaign"}]}}));
+  await page.route("**/campaigns/demo/**",r=>{
+    if(r.request().url().endsWith("/replies")){
+      if(r.request().method()==="POST"){sends.push(r.request().postDataJSON());return r.fulfill({status:201,json:{}});}
+      return r.fulfill({json:{conversations:threads}});
+    }
+    return r.fulfill({status:404,json:{}});
+  });
+  await page.route("**/chat/findMessages/**",r=>r.fulfill({json:{messages:{records:[]}}}));
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:/12025550101/}).click();
+  await page.getByText("Quick replies (en)",{exact:true}).click();
+  await page.getByLabel("New quick reply").fill("Thank you");
+  await page.getByRole("button",{name:"Add quick reply",exact:true}).click();
+  const draft=page.getByRole("textbox",{name:"Write a reply"});
+  await draft.fill("Existing draft");
+  await page.getByRole("button",{name:"Thank you",exact:true}).click();
+  await expect(draft).toHaveValue("Existing draft\nThank you");
+  expect(sends).toHaveLength(0);
+  await page.screenshot({path:"screenshots/manager-quick-replies.png",fullPage:true});
+  await page.getByRole("button",{name:/972501234567/}).click();
+  await page.getByText("Quick replies (he)",{exact:true}).click();
+  await expect(page.getByRole("button",{name:"Thank you",exact:true})).toHaveCount(0);
+  await expect(draft).toHaveValue("");
+  await page.getByLabel("New quick reply").fill("שלום");
+  await page.getByRole("button",{name:"Add quick reply",exact:true}).click();
+  await page.getByRole("button",{name:"שלום",exact:true}).click();
+  await expect(draft).toHaveValue("שלום");
+  expect(sends).toHaveLength(0);
+  await page.getByRole("button",{name:"Send from Number B"}).click();
+  await expect.poll(()=>sends).toEqual([{phone:"+972501234567",instanceId:"b",text:"שלום"}]);
+  await page.getByRole("button",{name:/12025550101/}).click();
+  await expect(draft).toHaveValue("Existing draft\nThank you");
+  await page.getByRole("button",{name:/12025550102/}).click();
+  await expect(draft).toHaveCount(0);
+  await expect(page.getByText("Quick replies (en)",{exact:true})).toHaveCount(0);
+  await expect(page.getByText("Opted out · Replies disabled")).toBeVisible();
+  expect(sends).toHaveLength(1);
+  await page.reload();
+  await page.getByRole("button",{name:/12025550101/}).click();
+  await page.getByText("Quick replies (en)",{exact:true}).click();
+  await expect(page.getByRole("button",{name:"Thank you",exact:true})).toBeVisible();
+  await expect(draft).toHaveValue("");
+  await page.getByRole("button",{name:"Remove quick reply: Thank you",exact:true}).click();
+  await page.reload();
+  await page.getByRole("button",{name:/12025550101/}).click();
+  await page.getByText("Quick replies (en)",{exact:true}).click();
+  await expect(page.getByRole("button",{name:"Thank you",exact:true})).toHaveCount(0);
+  await page.getByRole("button",{name:/972501234567/}).click();
+  await page.getByText("Quick replies (he)",{exact:true}).click();
+  await expect(page.getByRole("button",{name:"שלום",exact:true})).toBeVisible();
+  expect(sends).toHaveLength(1);
+});
+
+test("reply filters persist per server and recover from invalid storage",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const threads=[{phone:"+12025550101",instanceId:"a",language:"en",optedOut:false},{phone:"+972501234567",instanceId:"b",language:"he",optedOut:false},{phone:"+12025550102",instanceId:"a",language:"en",optedOut:true}].map(row=>({...row,campaignId:"demo",replies:[{id:row.phone,direction:"inbound",text:"Hello",createdAt:"2026-12-23T12:05:00Z"}]}));
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"},{id:"b",name:"Number B"}]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo campaign"}]}}));
+  await page.route("**/campaigns/demo/replies",r=>{expect(r.request().method()).toBe("GET");return r.fulfill({json:{conversations:threads}});});
+  await page.goto("/manager/campaigns");
+  await expect(page.getByRole("button",{name:/12025550101/})).toBeVisible();
+  await page.getByLabel("Sending number",{exact:true}).selectOption("a");
+  await page.getByLabel("Language",{exact:true}).selectOption("en");
+  await page.getByLabel("Waiting for reply").check();
+  await expect(page.getByRole("button",{name:/12025550102/})).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("button",{name:/12025550101/})).toBeVisible();
+  await expect(page.getByLabel("Sending number",{exact:true})).toHaveValue("a");
+  await expect(page.getByLabel("Language",{exact:true})).toHaveValue("en");
+  await expect(page.getByLabel("Waiting for reply")).toBeChecked();
+  await expect(page.getByRole("button",{name:/972501234567/})).toHaveCount(0);
+  await expect(page.getByRole("textbox",{name:"Write a reply"})).toHaveCount(0);
+  await page.screenshot({path:"screenshots/manager-reply-saved-filters.png",fullPage:true});
+  await page.getByRole("button",{name:"Clear filters",exact:true}).click();
+  await page.reload();
+  await expect(page.getByRole("button",{name:/972501234567/})).toBeVisible();
+  await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
+  await expect(page.getByLabel("Waiting for reply")).not.toBeChecked();
+  await page.evaluate(()=>localStorage.setItem("campaign.replyFilters.v1:"+location.origin,"{invalid"));
+  await page.reload();
+  await expect(page.getByRole("button",{name:/972501234567/})).toBeVisible();
+  await expect(page.getByLabel("Language",{exact:true})).toHaveValue("");
+  await page.evaluate(()=>localStorage.setItem("campaign.replyFilters.v1:"+location.origin,JSON.stringify({sender:42,language:[],waiting:"true"})));
+  await page.reload();
+  await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
+  await expect(page.getByLabel("Sending number",{exact:true})).toHaveValue("");
+  await expect(page.getByLabel("Waiting for reply")).not.toBeChecked();
+});
+
+
+test("campaign filter isolates conversations and persists",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"one",name:"First campaign"},{id:"two",name:"Second campaign"}]}}));
+  await page.route("**/campaigns/*/replies",r=>{const id=r.request().url().includes("/one/")?"one":"two";return r.fulfill({json:{conversations:[{campaignId:id,phone:id==="one"?"+12025550101":"+12025550102",instanceId:"a",language:"en",optedOut:false,replies:[]}]}});});
+  await page.goto("/manager/campaigns");
+  await expect(page.getByRole("button",{name:/12025550101/})).toBeVisible();
+  await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
+  await page.getByLabel("Campaign",{exact:true}).selectOption("two");
+  await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Campaign",{exact:true})).toHaveValue("two");
+  await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
+  await page.getByRole("button",{name:"Clear filters",exact:true}).click();
+  await expect(page.getByRole("button",{name:/12025550101/})).toBeVisible();
+});
+
+test("unread filter uses each sending number's chat count and handles unknown data",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const threads=[{phone:"+12025550101",instanceId:"a"},{phone:"+12025550102",instanceId:"a"},{phone:"+12025550101",instanceId:"b"},{phone:"+12025550103",instanceId:"a"}].map(row=>({...row,campaignId:"demo",language:"en",optedOut:false,replies:[]}));
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"},{id:"b",name:"Number B"}]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:threads}}));
+  let calls=0;
+  await page.route("**/chat/findChats/**",r=>{
+    calls++;
+    if(r.request().url().endsWith("Number%20B"))return r.fulfill({status:503,json:{}});
+    return r.fulfill({json:[{remoteJid:"12025550101@s.whatsapp.net",unreadCount:2},{remoteJid:"12025550102@s.whatsapp.net",unreadCount:0},{remoteJid:"12025550103@s.whatsapp.net",unreadCount:null}]});
+  });
+  await page.goto("/manager/campaigns");
+  await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
+  await page.getByLabel("Unread",{exact:true}).check();
+  await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(1);
+  await expect(page.getByRole("button",{name:/12025550101/})).toContainText("Number A");
+  await expect(page.getByRole("button",{name:/12025550102/})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:/12025550103/})).toHaveCount(0);
+  await expect(page.getByText("Unread status is unavailable for some conversations; they are excluded from this filter.")).toBeVisible();
+  await expect(page.getByText("Unread counts are for the whole chat. Opening a conversation here does not mark it read.")).toBeVisible();
+  await page.screenshot({path:"screenshots/manager-unread-filter.png",fullPage:true});
+  const before=calls;
+  await page.getByRole("button",{name:"Refresh unread counts"}).click();
+  await expect.poll(()=>calls).toBeGreaterThan(before);
+  await page.reload();
+  await expect(page.getByLabel("Unread",{exact:true})).toBeChecked();
+  await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(1);
+  await page.getByRole("button",{name:"Clear filters",exact:true}).click();
+  await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(2);
+});
+
+test("variable picker uses field catalog and saved contact values without sending",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const sends:unknown[]=[];
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/campaigns/variable-fields",r=>r.fulfill({json:{fields:[{name:"contact.pushName",model:"Contact",field:"pushName",type:"String",nullable:true},{name:"chat.name",model:"Chat",field:"name",type:"String",nullable:true}]}}));
+  await page.route("**/campaigns/demo/**",r=>{
+    if(r.request().url().endsWith("/replies")){
+      if(r.request().method()==="POST"){sends.push(r.request().postDataJSON());return r.fulfill({status:201,json:{}});}
+      return r.fulfill({json:{conversations:[{campaignId:"demo",phone:"+12025550101",instanceId:"a",language:"en",optedOut:false,replies:[]}]}});
+    }
+    return r.fulfill({status:404,json:{}});
+  });
+  await page.route("**/chat/findMessages/**",r=>r.fulfill({json:{messages:{records:[]}}}));
+  await page.route("**/chat/findContacts/**",r=>{
+    expect(r.request().postDataJSON()).toEqual({where:{remoteJid:"12025550101@s.whatsapp.net"}});
+    return r.fulfill({json:[{remoteJid:"12025550101@s.whatsapp.net",pushName:"Miriam"}]});
+  });
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:"Create campaign",exact:true}).click();
+  const template=page.getByRole("region",{name:"Campaign creation draft"});
+  await expect(template.getByLabel("Variable source").locator("option[value='field:contact.pushName']")).toHaveCount(1);
+  await template.getByLabel("Variable source").selectOption("field:contact.pushName");
+  await template.getByLabel("Default value").fill("friend");
+  await template.getByRole("button",{name:"Insert variable"}).click();
+  await expect(template.getByLabel("Message template")).toHaveValue("{{contact.pushName}}");
+  await page.getByRole("button",{name:"Replies",exact:true}).click();
+  await page.getByRole("button",{name:/12025550101/}).click();
+  await page.getByText("Insert a variable value",{exact:true}).click();
+  const picker=page.locator("details").filter({hasText:"Insert a variable value"});
+  await picker.getByLabel("Variable",{exact:true}).selectOption("contact.pushName");
+  await expect(picker.getByText("Saved contact value:",{exact:false})).toContainText("Miriam");
+  await picker.getByRole("button",{name:"Insert value"}).click();
+  const reply=page.getByRole("textbox",{name:"Write a reply"});
+  await expect(reply).toHaveValue("Miriam");
+  await picker.getByLabel("Variable",{exact:true}).selectOption("chat.name");
+  await expect(picker.getByText("Value unavailable from the contact lookup; enter a value below.")).toBeVisible();
+  await picker.getByLabel("Value to insert").fill(" City");
+  await picker.getByRole("button",{name:"Insert value"}).click();
+  await picker.getByLabel("Variable",{exact:true}).selectOption("manual");
+  await picker.getByLabel("Value to insert").fill(" Hello");
+  await expect(picker.getByLabel("Value to insert")).toHaveValue(" Hello");
+  await expect(picker.getByRole("button",{name:"Insert value"})).toBeEnabled();
+  await picker.getByRole("button",{name:"Insert value"}).click();
+  await expect(reply).toHaveValue("Miriam City Hello");
+  await expect(picker.getByText(/API-supplied recipient variables are not available/)).toBeVisible();
+  await page.screenshot({path:"screenshots/manager-reply-variables.png",fullPage:true});
+  expect(sends).toEqual([]);
+});
+
+test("retro-match preview requires explicit selection and refreshes the reply board",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const requests:{url:string;body:unknown}[]=[];
+  let boardLoads=0;
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/campaigns/demo/**",r=>{
+    const url=r.request().url();
+    if(url.endsWith("/replies")){boardLoads++;return r.fulfill({json:{conversations:[]}});}
+    if(url.includes("/retro-match/")){
+      requests.push({url,body:r.request().postDataJSON()});
+      if(url.endsWith("/preview"))return r.fulfill({json:{candidates:[{phone:"+12025550101",instanceId:"a",messageId:"msg-1",language:"en",sentAt:"2026-12-20T10:00:00Z",similarity:95},{phone:"+12025550102",instanceId:"a",messageId:"msg-2",language:"en",sentAt:"2026-12-21T10:00:00Z",similarity:91}]}});
+      return r.fulfill({json:{added:1}});
+    }
+    return r.fulfill({status:404,json:{}});
+  });
+  await page.goto("/manager/campaigns");
+  await expect.poll(()=>boardLoads).toBeGreaterThan(0);
+  await page.getByRole("button",{name:"Find sent messages"}).click();
+  await page.getByLabel("Lookback days").fill("8");
+  await page.getByLabel("Minimum similarity (%)").fill("90");
+  await page.getByRole("button",{name:"Preview matches"}).click();
+  const first=page.getByLabel("Select +12025550101 msg-1");
+  await expect(first).not.toBeChecked();
+  await expect(page.getByRole("button",{name:"Add selected as already sent (0)"})).toBeDisabled();
+  expect(requests.map(r=>r.body)).toEqual([{days:8,threshold:90}]);
+  await page.screenshot({path:"screenshots/manager-retro-match-preview.png",fullPage:true});
+  await first.check();
+  await page.getByLabel("Lookback days").fill("7");
+  await expect(first).toHaveCount(0);
+  await page.getByRole("button",{name:"Preview matches"}).click();
+  await first.check();
+  const previous=boardLoads;
+  await page.getByRole("button",{name:"Add selected as already sent (1)"}).click();
+  await expect(page.getByText("1 matches added as already sent.",{exact:false})).toBeVisible();
+  expect(requests[2].body).toEqual({days:7,threshold:90,approved:[{phone:"+12025550101",instanceId:"a",messageId:"msg-1"}]});
+  await expect.poll(()=>boardLoads).toBeGreaterThan(previous);
+  await expect(first).toHaveCount(0);
+});
+
+test("campaign draft buttons are optional, author configured and per language",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const writes:string[]=[];
+  await page.route("**/campaigns/**",r=>{if(r.request().method()!=="GET")writes.push(r.request().url());return r.fulfill({status:404,json:{}});});
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:"Create campaign",exact:true}).click();
+  const draft=page.getByRole("region",{name:"Campaign creation draft"});
+  const english=draft.getByRole("group",{name:"Optional buttons (en)"});
+  await expect(english.getByText("No buttons: text-only message.")).toBeVisible();
+  await expect(english.getByRole("button",{name:"Add button"})).toBeDisabled();
+  await english.getByLabel("Button ID").fill("interested");
+  await english.getByLabel("Button label").fill("I'm interested");
+  await english.getByRole("button",{name:"Add button"}).click();
+  await expect(english.getByText("I'm interested")).toBeVisible();
+  await english.getByLabel("Button ID").fill("interested");
+  await english.getByLabel("Button label").fill("Duplicate");
+  await expect(english.getByRole("button",{name:"Add button"})).toBeDisabled();
+  await expect(english.getByRole("alert")).toContainText("unique");
+  await draft.getByLabel("Add language code").fill("he");
+  await draft.getByRole("button",{name:"Add language",exact:true}).click();
+  const hebrew=draft.getByRole("group",{name:"Optional buttons (he)"});
+  await expect(hebrew.getByText("No buttons: text-only message.")).toBeVisible();
+  await hebrew.getByLabel("Button ID").fill("interested");
+  await hebrew.getByLabel("Button label").fill("מעוניין");
+  await hebrew.getByRole("button",{name:"Add button"}).click();
+  await page.getByRole("button",{name:"Replies",exact:true}).click();
+  await page.getByRole("button",{name:"Create campaign",exact:true}).click();
+  await expect(hebrew.getByText("מעוניין")).toBeVisible();
+  await draft.getByLabel("Template language").selectOption("en");
+  await expect(english.getByText("I'm interested")).toBeVisible();
+  await page.screenshot({path:"screenshots/manager-campaign-buttons.png",fullPage:true});
+  await english.getByRole("button",{name:"Remove button interested"}).click();
+  await expect(english.getByText("No buttons: text-only message.")).toBeVisible();
+  await draft.getByLabel("Template language").selectOption("he");
+  await expect(hebrew.locator("li")).toHaveCount(1);
+  await expect(hebrew.getByText("מעוניין")).toBeVisible();
+  expect(writes).toEqual([]);
+});
+
+test("saving a campaign persists authored buttons and preserves text-only templates",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const writes:{url:string;body:unknown}[]=[];
+  let saved:Record<string,unknown>|null=null;
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/**",r=>{
+    const url=r.request().url();
+    if(url.endsWith("/create")&&r.request().method()==="POST"){
+      const body=r.request().postDataJSON();writes.push({url,body});saved={...body,id:"created-1"};return r.fulfill({status:201,json:saved});
+    }
+    if(url.endsWith("/created-1")&&r.request().method()==="GET")return r.fulfill({json:saved});
+    if(r.request().method()!=="GET")writes.push({url,body:r.request().postDataJSON()});
+    return r.fulfill({status:404,json:{}});
+  });
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:saved?[{id:"created-1",name:"Outreach"}]:[]}}));
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:"Create campaign",exact:true}).click();
+  const draft=page.getByRole("region",{name:"Campaign creation draft"});
+  const save=draft.getByRole("button",{name:"Save campaign"});
+  await expect(save).toBeDisabled();
+  await draft.getByLabel("Campaign name").fill("Outreach");
+  await draft.getByLabel("Daily cap per number").fill("20");
+  await draft.getByLabel("Cross-campaign cooldown (days)").fill("14");
+  await draft.getByLabel("Message template").fill("Hello");
+  const buttons=draft.getByRole("group",{name:"Optional buttons (en)"});
+  await buttons.getByLabel("Button ID").fill("yes");
+  await buttons.getByLabel("Button label").fill("Yes please");
+  await buttons.getByRole("button",{name:"Add button"}).click();
+  await draft.getByLabel("Add language code").fill("he");
+  await draft.getByRole("button",{name:"Add language",exact:true}).click();
+  await draft.getByLabel("Message template").fill("שלום");
+  await draft.getByLabel("Existing contacts and chats").check();
+  await draft.getByLabel("Combine sources").selectOption("AND");
+  await draft.getByLabel("Recipient region").fill("+1");
+  await expect(save).toBeDisabled();
+  await draft.getByLabel("Sender region").fill("+1");
+  await draft.getByLabel("Region matching").selectOption("mandatory");
+  await expect(save).toBeEnabled();
+  await page.screenshot({path:"screenshots/manager-save-campaign-buttons.png",fullPage:true});
+  await save.click();
+  await expect(draft.getByText("Campaign saved and templates verified:",{exact:false})).toContainText("created-1");
+  await expect(save).toBeDisabled();
+  expect(writes).toHaveLength(1);
+  expect(writes[0].body).toEqual({name:"Outreach",audience:{sources:["imported","contacts"],combine:"AND"},templates:{en:{text:"Hello",buttons:[{id:"yes",label:"Yes please"}]},he:{text:"שלום"}},variableDefaults:{},fallbackLanguage:"en",participatingInstances:"all",defaultDailyCap:20,routingRules:[{dimension:"region",recipientValue:"+1",senderValue:"+1",enforcement:"mandatory"}],cooldownDays:14,optOutKeywords:{}});
+});
+
+test("campaign save blocks repeat submission when read-back differs",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  let creates=0;
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/**",r=>{
+    const url=r.request().url();
+    if(url.endsWith("/create")&&r.request().method()==="POST"){creates++;return r.fulfill({status:201,json:{id:"created-2"}});}
+    if(url.endsWith("/created-2"))return r.fulfill({json:{id:"created-2",templates:{en:{text:"Hello"}}}});
+    return r.fulfill({status:404,json:{}});
+  });
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:"Create campaign",exact:true}).click();
+  const draft=page.getByRole("region",{name:"Campaign creation draft"});
+  await draft.getByLabel("Campaign name").fill("Example");
+  await draft.getByLabel("Daily cap per number").fill("10");
+  await draft.getByLabel("Cross-campaign cooldown (days)").fill("14");
+  await draft.getByLabel("Message template").fill("Hello");
+  await draft.getByLabel("Button ID").fill("yes");
+  await draft.getByLabel("Button label").fill("Yes");
+  await draft.getByRole("button",{name:"Add button"}).click();
+  await draft.getByRole("button",{name:"Save campaign"}).click();
+  await expect(draft.getByText("Campaign created-2 was created, but its saved templates could not be verified. Check the campaign before retrying.")).toBeVisible();
+  await expect(draft.getByRole("button",{name:"Save campaign"})).toBeDisabled();
+  expect(creates).toBe(1);
+});
+
+test("history uses sender-scoped cursors through an empty page and preserves the campaign marker",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const requests:string[]=[];
+  const record=(id:string,date:string,text:string,campaignStart=false)=>({id,sentAt:date,fromMe:campaignStart,messageType:"conversation",deletedAt:null,projection:{text},campaignStart});
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/campaigns/demo/**",r=>r.request().url().endsWith("/replies")?r.fulfill({json:{conversations:[{campaignId:"demo",phone:"+12025550101",instanceId:"a",language:"en",optedOut:false,replies:[]}]}}):r.fulfill({status:404,json:{}}));
+  await page.route("**/campaigns/demo/replies/*/history**",r=>{
+    const url=new URL(r.request().url()); const cursor=url.searchParams.get("cursor")??"first"; requests.push(cursor);
+    expect(r.request().method()).toBe("GET");expect(url.searchParams.get("limit")).toBe("50");
+    const result=cursor==="first"?{messages:[record("new","2026-12-23T12:00:00Z","Newest",true)],nextCursor:"cursor-one"}:cursor==="cursor-one"?{messages:[],nextCursor:"cursor-two"}:{messages:[record("old","2026-12-21T12:00:00Z","Oldest")],nextCursor:null};
+    return r.fulfill({json:result});
+  });
+  await page.goto("/manager/campaigns");await page.getByRole("button",{name:/12025550101/}).click();
+  const log=page.getByRole("log"),older=page.getByRole("button",{name:"Load older messages"});
+  await expect(log).toContainText("Campaign started");await expect(older).toBeVisible();
+  await older.click();await expect(older).toBeVisible();await older.click();
+  await expect(log).toContainText("Oldest");await expect(older).toHaveCount(0);
+  expect(await log.innerText()).toMatch(/Oldest[\s\S]*Campaign started[\s\S]*Newest/);
+  expect(requests).toEqual(["first","cursor-one","cursor-two"]);
+});
+
+test("variable pickers insert at the selected cursor in both composers",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const writes:string[]=[];
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
+  await page.route("**/campaigns/**",r=>{
+    const url=r.request().url();if(r.request().method()!=="GET")writes.push(url);
+    if(url.endsWith("/variable-fields"))return r.fulfill({json:{fields:[{name:"contact.pushName",model:"Contact",field:"pushName",type:"String",nullable:true}]}});
+    if(url.endsWith("/replies"))return r.fulfill({json:{conversations:[{campaignId:"demo",phone:"+12025550101",instanceId:"a",language:"en",optedOut:false,replies:[]}]}});
+    return r.fulfill({status:404,json:{}});
+  });
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/chat/findMessages/**",r=>r.fulfill({json:{messages:{records:[]}}}));
+  await page.route("**/chat/findContacts/**",r=>r.fulfill({json:[{remoteJid:"12025550101@s.whatsapp.net",pushName:"Miriam"}]}));
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:"Create campaign",exact:true}).click();
+  const draft=page.getByRole("region",{name:"Campaign creation draft"});
+  const template=draft.getByLabel("Message template");
+  await template.fill("Hello world");
+  await template.press("Home");
+  for(let i=0;i<6;i++)await template.press("ArrowRight");
+  await template.press("Shift+End");
+  const variables=draft.getByRole("region",{name:"Campaign variables"});
+  await variables.getByLabel("Variable source").selectOption("field:contact.pushName");
+  await variables.getByLabel("Default value").fill("friend");
+  await variables.getByRole("button",{name:"Insert variable"}).click();
+  await expect(template).toHaveValue("Hello {{contact.pushName}}");
+  await expect(template).toBeFocused();
+  await page.screenshot({path:"screenshots/manager-template-variable-cursor.png",fullPage:true});
+  await page.getByRole("button",{name:"Replies",exact:true}).click();
+  await page.getByRole("button",{name:/12025550101/}).click();
+  const reply=page.getByRole("textbox",{name:"Write a reply"});
+  await reply.fill("Dear !");
+  await reply.press("Home");
+  for(let i=0;i<5;i++)await reply.press("ArrowRight");
+  await page.getByText("Insert a variable value",{exact:true}).click();
+  const picker=page.locator("details").filter({hasText:"Insert a variable value"});
+  await picker.getByLabel("Variable",{exact:true}).selectOption("contact.pushName");
+  await expect(picker.getByText("Saved contact value:",{exact:false})).toContainText("Miriam");
+  await picker.getByRole("button",{name:"Insert value"}).click();
+  await expect(reply).toHaveValue("Dear Miriam!");
+  await expect(reply).toBeFocused();
+  await page.screenshot({path:"screenshots/manager-reply-variable-cursor.png",fullPage:true});
+  expect(writes).toEqual([]);
+});
+
+test("variable picker explains an empty database catalog",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
+  await page.route("**/campaigns/**",r=>{
+    if(r.request().url().endsWith("/variable-fields"))return r.fulfill({json:{fields:[]}});
+    if(r.request().url().endsWith("/replies"))return r.fulfill({json:{conversations:[{campaignId:"demo",phone:"+12025550101",instanceId:"a",language:"en",optedOut:false,replies:[]}]}});
+    return r.fulfill({status:404,json:{}});
+  });
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/chat/findMessages/**",r=>r.fulfill({json:{messages:{records:[]}}}));
+  await page.route("**/chat/findContacts/**",r=>r.fulfill({json:[]}));
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:/12025550101/}).click();
+  await page.getByText("Insert a variable value",{exact:true}).click();
+  const picker=page.locator("details").filter({hasText:"Insert a variable value"});
+  await expect(picker.getByText("No database fields available.")).toBeVisible();
+  await expect(picker.getByRole("button",{name:"Insert value"})).toBeDisabled();
+  await picker.getByLabel("Variable",{exact:true}).selectOption("manual");
+  await picker.getByLabel("Value to insert").fill("Hello");
+  await picker.getByRole("button",{name:"Insert value"}).click();
+  await expect(page.getByRole("textbox",{name:"Write a reply"})).toHaveValue("Hello");
+});
+
+test("history and campaign replies sharing a message ID appear once",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const jid="12025550101@s.whatsapp.net";
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/campaigns/demo/**",r=>r.request().url().endsWith("/replies")?r.fulfill({json:{conversations:[{campaignId:"demo",phone:"+12025550101",instanceId:"a",language:"en",optedOut:false,replies:[
+    {id:"campaign-record-1",messageId:"wa-1",direction:"inbound",text:"Shared message",createdAt:"2026-12-23T12:05:00Z"},
+    {id:"campaign-record-2",direction:"inbound",text:"Reply without message ID",createdAt:"2026-12-23T12:06:00Z"},
+    {id:"campaign-record-3",messageId:"wa-3",direction:"inbound",text:"Shared message",createdAt:"2026-12-23T12:07:00Z"}
+  ]}]}}):r.fulfill({status:404,json:{}}));
+  await page.route("**/campaigns/demo/replies/*/history**",r=>r.fulfill({json:{messages:[
+    {id:"wa-1",sentAt:"2026-12-23T12:05:00Z",fromMe:false,messageType:"conversation",deletedAt:null,projection:{text:"Shared message"},campaignStart:false},
+    {id:"older",sentAt:"2026-12-23T12:04:00Z",fromMe:false,messageType:"conversation",deletedAt:null,projection:{text:"History-only message"},campaignStart:false}
+  ],nextCursor:null}}));
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:/12025550101/}).click();
+  const log=page.getByRole("log");
+  await expect(log.getByText("History-only message",{exact:true})).toBeVisible();
+  await expect(log.getByText("Shared message",{exact:true})).toHaveCount(2);
+  await expect(log.getByText("Reply without message ID",{exact:true})).toHaveCount(1);
+  expect(await log.innerText()).toMatch(/Shared message[\s\S]*Reply without message ID[\s\S]*Shared message/);
+  await page.screenshot({path:"screenshots/manager-history-deduplication.png",fullPage:true});
+});
+
+test("draft management saves and deletes only after confirmation",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  let name="Draft",deleted=false;const writes:string[]=[];
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:deleted?[]:[{id:"demo",name,state:"draft"}]}}));
+  await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:[]}}));
+  await page.route("**/campaigns/demo",async r=>{const method=r.request().method();if(method==="PATCH"){writes.push(method);const body=r.request().postDataJSON();expect(body.templates.en.buttons).toEqual([{id:"b",label:"Button"}]);expect(body.templates.he.text).toBe("שלום");expect(body.variableDefaults.extra).toBe("Fallback");expect(body.audience.combine).toBe("AND");expect(body.webhook).toBeUndefined();name=body.name;return r.fulfill({json:{id:"demo"}});}if(method==="DELETE"){writes.push(method);deleted=true;return r.fulfill({status:204,body:""});}return r.fulfill({json:{id:"demo",name,defaultDailyCap:10,cooldownDays:14,fallbackLanguage:"en",audience:{sources:["imported","contacts"],combine:"AND"},participatingInstances:"all",routingRules:[],optOutKeywords:{en:["STOP"]},webhook:{targetUrl:"https://example.test/hook",configured:true},templates:{en:{text:"Hello {{name}}",buttons:[{id:"b",label:"Button"}]}},variableDefaults:{name:"Friend"}}});});
+  await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Manage campaigns"}).click();
+  const view=page.getByRole("region",{name:"Manage campaigns"});await view.getByRole("combobox",{name:"Campaign",exact:true}).selectOption("demo");
+  await view.getByRole("button",{name:"Edit draft"}).click();await view.getByLabel("Campaign name").fill("Edited");await view.getByLabel("Default: name").fill("Guest");await view.getByLabel("New language code").fill("he");await view.getByRole("button",{name:"Add language"}).click();await view.getByLabel("Template (he)").fill("שלום");await view.getByLabel("New language code").fill("fr");await view.getByRole("button",{name:"Add language"}).click();await view.getByRole("button",{name:"Remove language fr"}).click();await view.getByLabel("New variable name").fill("temporary");await view.getByRole("button",{name:"Add custom variable"}).click();await view.getByRole("button",{name:"Remove variable temporary"}).click();await view.getByLabel("New variable name").fill("extra");await view.getByRole("button",{name:"Add custom variable"}).click();await view.getByLabel("Default: extra").fill("Fallback");await view.getByRole("button",{name:"Save changes"}).click();
+  await expect(view.getByText("Draft saved.")).toBeVisible();await view.getByRole("button",{name:"Delete draft"}).click();expect(writes).toEqual(["PATCH"]);await view.getByRole("button",{name:"Confirm delete"}).click();await expect(view.getByText("Draft deleted. Related records are retained.")).toBeVisible();expect(writes).toEqual(["PATCH","DELETE"]);
+});
+
+test("draft advanced settings and webhook replacement and removal",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const writes:Record<string,unknown>[]=[];
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"advanced",name:"Draft",state:"draft"}]}}));
+  await page.route("**/campaigns/advanced/replies",r=>r.fulfill({json:{conversations:[]}}));
+  await page.route("**/campaigns/advanced",r=>{if(r.request().method()==="PATCH"){writes.push(r.request().postDataJSON());return r.fulfill({json:{id:"advanced"}});}return r.fulfill({json:{id:"advanced",name:"Draft",defaultDailyCap:10,cooldownDays:14,fallbackLanguage:"en",templates:{en:{text:"Hello"}},variableDefaults:{},audience:{sources:["imported"],combine:"OR"},participatingInstances:"all",routingRules:[],optOutKeywords:{en:["STOP"]},webhook:{targetUrl:"https://example.test/old",configured:true}}});});
+  await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Manage campaigns"}).click();const view=page.getByRole("region",{name:"Manage campaigns"});await view.getByRole("combobox",{name:"Campaign",exact:true}).selectOption("advanced");await view.getByRole("button",{name:"Edit draft"}).click();
+  await view.getByText("Advanced campaign settings").click();await view.getByLabel("routingRules").fill(JSON.stringify([{dimension:"region",recipientValue:"+1",senderValue:"+1",enforcement:"mandatory"}]));
+  await view.getByLabel("Action",{exact:true}).selectOption("replace");await view.getByLabel("Webhook URL").fill("https://example.test/new");await view.getByLabel("New signing secret").fill("synthetic-secret");await view.getByRole("button",{name:"Save changes"}).click();await expect(view.getByText("Draft saved.")).toBeVisible();expect(writes[0].routingRules).toEqual([{dimension:"region",recipientValue:"+1",senderValue:"+1",enforcement:"mandatory"}]);expect(writes[0].webhook).toEqual({targetUrl:"https://example.test/new",signingSecret:"synthetic-secret"});
+  await view.getByRole("button",{name:"Edit draft"}).click();await view.getByLabel("Action",{exact:true}).selectOption("remove");await view.getByRole("button",{name:"Save changes"}).click();await expect.poll(()=>writes.length).toBe(2);expect(writes[1].webhook).toBeNull();
+});
+
+
+test("login form still validates synthetic credentials after dependency upgrades", async ({ page }) => {
+  await page.goto("/manager/login");
+  await page.locator("#login-serverUrl").fill("not-a-url");
+  await page.locator("#login-apiKey").fill("");
+  await page.locator('button[type="submit"]').click();
+  await expect(page.getByText("URL inválida")).toBeVisible();
+  await expect(page.getByText("API Key é obrigatória")).toBeVisible();
+});
+
+test("reply board keeps drafts and original senders separate for the same phone across campaigns",async({page})=>{
+  const phone="+12025550131";
+  const sent:Array<{campaign:string;phone:string;instanceId:string;text:string}>=[];
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en");});
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"sender-a",name:"Number A"},{id:"sender-b",name:"Number B"}]}));
+  await page.route("**/campaigns/**",async r=>{
+    const url=new URL(r.request().url()), parts=url.pathname.split("/").filter(Boolean);
+    if(parts.length===1)return r.fulfill({json:{campaigns:[{id:"alpha",name:"Alpha"},{id:"beta",name:"Beta"}]}});
+    const campaign=parts[1], instanceId=campaign==="alpha"?"sender-a":"sender-b";
+    if(parts.length===3&&parts[2]==="replies"){
+      if(r.request().method()==="POST"){
+        const body=r.request().postDataJSON();sent.push({campaign,...body});
+        if(body.phone!==phone||body.instanceId!==instanceId)return r.fulfill({status:400,json:{message:"Wrong original sender"}});
+        return r.fulfill({status:201,json:{}});
+      }
+      return r.fulfill({json:{conversations:[{campaignId:campaign,phone,instanceId,language:"en",optedOut:false,replies:[{id:"reply-"+campaign,direction:"inbound",text:"Message "+campaign,createdAt:"2026-01-05T12:05:00Z"}]}]}});
+    }
+    if(parts.at(-1)==="history")return r.fulfill({json:{messages:[],nextCursor:null}});
+    return r.fulfill({status:404,json:{message:"Synthetic endpoint unavailable"}});
+  });
+  await page.goto("/manager/campaigns");
+  const a=page.getByRole("button",{name:/Number A.*alpha/}), b=page.getByRole("button",{name:/Number B.*beta/});
+  await expect(a).toBeVisible();await expect(b).toBeVisible();
+  const composer=page.getByRole("textbox",{name:"Write a reply"});
+  await a.click();await composer.fill("Reply A");
+  await b.click();await composer.fill("Reply B");
+  await a.click();await expect(composer).toHaveValue("Reply A");await composer.press("Enter");
+  await expect.poll(()=>sent.length).toBe(1);
+  await b.click();await expect(composer).toHaveValue("Reply B");await composer.press("Enter");
+  await expect.poll(()=>sent.length).toBe(2);
+  expect(sent).toEqual([{campaign:"alpha",phone,instanceId:"sender-a",text:"Reply A"},{campaign:"beta",phone,instanceId:"sender-b",text:"Reply B"}]);
+});
+
+test("unsaved creation draft survives reload in the same authenticated tab",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/**",r=>r.fulfill({status:404,json:{}}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
+  await page.goto("/manager/campaigns"); await page.getByRole("button",{name:"Create campaign",exact:true}).click();
+  let draft=page.getByRole("region",{name:"Campaign creation draft"});
+  await draft.getByLabel("Campaign name").fill("Reload draft");
+  await draft.getByLabel("Add language code").fill("he"); await draft.getByRole("button",{name:"Add language",exact:true}).click();
+  await draft.getByLabel("Message template").fill("שלום");
+  await expect.poll(()=>page.evaluate(()=>(sessionStorage.getItem("campaign.creationDraft.v1")?.includes("Reload draft") && sessionStorage.getItem("campaign.creationDraft.v1")?.includes("שלום")))).toBe(true);
+  expect(await page.evaluate(()=>sessionStorage.getItem("campaign.creationDraft.v1"))).not.toContain("test-only");
+  await page.reload(); await page.getByRole("button",{name:"Create campaign",exact:true}).click();
+  draft=page.getByRole("region",{name:"Campaign creation draft"});
+  await expect(draft.getByLabel("Campaign name")).toHaveValue("Reload draft");
+  await expect(draft.getByLabel("Template language")).toHaveValue("he");
+  await expect(draft.getByLabel("Message template")).toHaveValue("שלום");
+});
+
+
+test("Hebrew campaign navigation and management labels",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","he");});
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
+  await page.goto("/manager/campaigns");
+  await expect(page.getByRole("link",{name:"קמפיינים"})).toBeVisible();
+  await page.getByRole("button",{name:"ניהול קמפיינים"}).click();
+  await expect(page.getByRole("region",{name:"ניהול קמפיינים"}).getByRole("combobox",{name:"קמפיין"})).toBeVisible();
+});

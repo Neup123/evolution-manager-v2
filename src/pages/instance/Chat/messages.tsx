@@ -98,7 +98,7 @@ const getMessageTimestamp = (message: Message): Date => {
     }
 
     return new Date();
-  } catch (error) {
+  } catch {
     return new Date();
   }
 };

@@ -189,7 +189,7 @@ export function MessageContent({ message, quotedMessage, chat, fromMe, onQuoteCl
           }
         }
       }
-    } catch (error) {
+    } catch {
       formattedTime = "Error";
     }
 

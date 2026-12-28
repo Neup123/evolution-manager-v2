@@ -384,7 +384,8 @@ const InputMessage = ({ chat }: InputMessageProps) => {
   // Função que decide qual tipo de mensagem enviar
   const sendMessage = async () => {
     setIsSendingMessage(true); // Ativa o estado de carregamento
-    selectedMedia ? await sendMediaMessage() : await sendTextMessage();
+    if (selectedMedia) await sendMediaMessage();
+    else await sendTextMessage();
   };
 
   // Renderiza os controles de mensagem
