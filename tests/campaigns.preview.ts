@@ -365,7 +365,7 @@ test("synthetic Dify creation dialog localizes and exits across viewports",async
   page.on("console", message => { if (message.type() === "error") pageErrors.push(message.text()); });
   page.on("requestfailed", request => pageErrors.push(`${request.url()}: ${request.failure()?.errorText}`));
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");});
-  await page.route("**/instance/fetchInstances*",r=>r.fulfill({json:[{id:"fixture",name:"fixture",token:"test-only",connectionStatus:"open"}]}));
+  await page.route("**/instance/fetchInstances*",r=>new URL(r.request().url()).pathname === "/instance/fetchInstances" ? r.fulfill({json:[{id:"fixture",name:"fixture",token:"test-only",connectionStatus:"open"}]}) : r.continue());
   await page.route("**/dify/**",r=>new URL(r.request().url()).pathname.startsWith("/dify/")?r.fulfill({json:[]}):r.continue());
   await page.goto("/manager/instance/fixture/dify");
   for(const [lang,title,close] of [["en-US","New Dify","Close"],["he","Dify חדש","סגירה"],["el","Νέο Dify","Κλείσιμο"]]){
