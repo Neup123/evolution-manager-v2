@@ -362,7 +362,7 @@ test("synthetic Dify creation dialog localizes and exits across viewports",async
   test.setTimeout(120000);
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");});
   await page.route("**/instance/fetchInstances*",r=>r.fulfill({json:[{id:"fixture",name:"fixture",token:"test-only",connectionStatus:"open"}]}));
-  await page.route("**/dify/**",r=>r.fulfill({json:[]}));
+  await page.route("**/dify/**",r=>new URL(r.request().url()).pathname.startsWith("/dify/")?r.fulfill({json:[]}):r.continue());
   await page.goto("/manager/instance/fixture/dify");
   for(const [lang,title,close] of [["en-US","New Dify","Close"],["he","Dify חדש","סגירה"],["el","Νέο Dify","Κλείσιμο"]]){
     await page.evaluate(value=>localStorage.setItem("i18nextLng",value),lang); await page.reload();
