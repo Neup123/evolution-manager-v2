@@ -53,6 +53,7 @@ const schema = z
     campaignOverride: z.boolean(),
     campaignAllowed: z.boolean(),
     campaignDailyCap: z.string().refine(v => v === "" || (/^\d+$/.test(v) && Number.isSafeInteger(Number(v))), "Enter a nonnegative whole number"),
+    optOutPausePercent: z.string().refine(v => v === "" || (Number.isFinite(Number(v)) && Number(v) > 0 && Number(v) <= 100), "Enter a percentage greater than 0 and at most 100"),
     warmupStart: z.string(),
     warmupCaps: z.string(),
     outreachEnabled: z.boolean(),
@@ -100,6 +101,7 @@ const defaults: Values = {
   campaignOverride: false,
   campaignAllowed: true,
   campaignDailyCap: "",
+  optOutPausePercent: "",
   warmupStart: "",
   warmupCaps: "",
   outreachEnabled: true,
@@ -170,6 +172,7 @@ export function SettingsTemplateForm({
       campaignOverride: template?.settings.campaigns != null,
       campaignAllowed: template?.settings.campaigns?.allowed ?? true,
       campaignDailyCap: template?.settings.campaigns?.dailyCap?.toString() ?? "",
+      optOutPausePercent: template?.settings.campaigns?.optOutPausePercent?.toString() ?? "",
       warmupStart: template?.settings.campaigns?.warmup?.startedAt ?? "",
       warmupCaps: template?.settings.campaigns?.warmup?.dailyCaps.join(", ") ?? "",
       outreachEnabled: a.outreach?.enabled ?? true,
@@ -200,6 +203,7 @@ export function SettingsTemplateForm({
           region: template?.settings.campaigns?.region ?? "",
           languages: template?.settings.campaigns?.languages ?? [],
           ...(v.campaignDailyCap !== "" ? { dailyCap: Number(v.campaignDailyCap) } : {}),
+          ...(v.optOutPausePercent !== "" ? { optOutPausePercent: Number(v.optOutPausePercent) } : {}),
           ...(v.warmupStart && v.warmupCaps ? { warmup: { startedAt: v.warmupStart, dailyCaps: v.warmupCaps.split(",").map(x => Number(x.trim())) } } : {}),
         } } : {}),
         localReadTtlSeconds: v.localReadTtlSeconds,
@@ -314,9 +318,11 @@ export function SettingsTemplateForm({
               <FormSwitch name="campaignAllowed" label={tr("Allow campaigns to use this number", "אפשר שימוש במספר בקמפיינים", "Να επιτρέπεται η χρήση του αριθμού σε καμπάνιες")} />
               <Grid>
                 <FormInput name="campaignDailyCap" label={tr("Number cold-opening cap (optional)", "מכסת פניות חדשות למספר (רשות)", "Όριο νέων επαφών αριθμού (προαιρετικό)")}><Input type="number" min={0} step={1} placeholder="No additional cap" /></FormInput>
+                <FormInput name="optOutPausePercent" label={tr("Pause number at opt-out percentage", "השהיית המספר באחוז הסרות", "Παύση αριθμού στο ποσοστό εξαιρέσεων")}><Input type="number" min="0.01" max="100" step="any" /></FormInput>
                 <FormInput name="warmupStart" label={tr("Warm-up start (UTC)", "תחילת חימום (UTC)", "Έναρξη προθέρμανσης (UTC)")}><Input placeholder="2027-01-01T00:00:00Z" /></FormInput>
                 <FormInput name="warmupCaps" label={tr("Warm-up daily caps", "מכסות חימום יומיות", "Ημερήσια όρια προθέρμανσης")}><Input placeholder="10, 20, 30" /></FormInput>
               </Grid>
+              <p className="text-sm text-muted-foreground">{tr("When unset, an attributed opt-out holds sending until a threshold is set. Campaigns can only lower this threshold. A paused number stays paused until reviewed.", "ללא סף, בקשת הסרה משויכת תשהה שליחה עד להגדרת סף. קמפיין יכול רק להחמיר את הסף. מספר שהושהה נשאר מושהה עד לבדיקה.", "Χωρίς όριο, μια συσχετισμένη εξαίρεση αναστέλλει την αποστολή μέχρι να οριστεί όριο. Η καμπάνια μπορεί μόνο να το μειώσει. Ο αριθμός παραμένει σε παύση μέχρι να ελεγχθεί.")}</p>
               <p className="text-sm text-muted-foreground">{tr("Enter one cap per consecutive 24-hour period, in nondecreasing order. After the last period, the warm-up ends; existing hard limits still apply. Leave both warm-up fields empty to disable it.", "הזינו מכסה לכל פרק רצוף של 24 שעות, בסדר שאינו יורד. לאחר הפרק האחרון החימום מסתיים והמגבלות הקיימות ממשיכות לחול. השאירו את שני השדות ריקים לביטול החימום.", "Εισάγετε ένα όριο ανά διαδοχικό 24ωρο, σε μη φθίνουσα σειρά. Μετά την τελευταία περίοδο η προθέρμανση τελειώνει και τα υπάρχοντα όρια παραμένουν. Αφήστε και τα δύο πεδία κενά για απενεργοποίηση.")}</p>
             </>}
           </Group>
