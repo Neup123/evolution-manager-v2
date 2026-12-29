@@ -497,7 +497,7 @@
     "form": {
       "enabled": {
         "label": "Enabled",
-        "description": "Enable or disable the sqs"
+        "description": "Enable or disable Chatwoot"
       },
       "url": {
         "label": "Chatwoot URL"

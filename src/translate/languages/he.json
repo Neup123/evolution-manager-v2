@@ -622,7 +622,7 @@
         "label": "מגבלת ימים לייבוא הודעות"
       },
       "enabled": {
-        "description": "הפעלה או השבתה של SQS",
+        "description": "הפעלה או השבתה של Chatwoot",
         "label": "מופעל"
       },
       "ignoreJids": {
