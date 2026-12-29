@@ -14,6 +14,14 @@ import { TemplateLookup, CacheOverridesField, RecipientListField } from "./Templ
 import { MistakesGeneratorFields } from "@/components/settings/MistakesGeneratorFields";
 import { mistakesFields, mistakesBounds, mistakesBoundsError, readMistakesFields, serializeMistakesFields } from "@/lib/mistakes-settings";
 
+const validWarmup = (start: string, caps: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(start)) return false;
+  const time = Date.parse(start);
+  if (!Number.isFinite(time) || new Date(time).toISOString() !== (start.length === 20 ? start.replace("Z", ".000Z") : start)) return false;
+  const values = caps.split(",").map(x => x.trim());
+  return values.length > 0 && values.length <= 366 && values.every((v, i) => /^\d+$/.test(v) && Number.isSafeInteger(Number(v)) && Number(v) <= 100000 && (i === 0 || Number(v) >= Number(values[i - 1])));
+};
+
 const schema = z
   .object({
     name: z.string().trim().min(1).max(255),
@@ -37,10 +45,16 @@ const schema = z
     typingPresence: z.enum(["composing", "recording"]),
     typingApplyToMediaCaptions: z.boolean(),
     instancePerMinute: z.coerce.number().int().min(1).max(10000),
+    instancePerHour: z.string().refine(v => v === "" || (/^\d+$/.test(v) && Number.isSafeInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 1000000), "Enter a whole number between 1 and 1000000"),
     instancePerDay: z.coerce.number().int().min(1).max(1000000),
     recipientPerMinute: z.coerce.number().int().min(1).max(1000),
     recipientPerDay: z.coerce.number().int().min(1).max(100000),
     minimumIntervalMs: z.coerce.number().int().min(0).max(600000),
+    campaignOverride: z.boolean(),
+    campaignAllowed: z.boolean(),
+    campaignDailyCap: z.string().refine(v => v === "" || (/^\d+$/.test(v) && Number.isSafeInteger(Number(v))), "Enter a nonnegative whole number"),
+    warmupStart: z.string(),
+    warmupCaps: z.string(),
     outreachEnabled: z.boolean(),
     newOrDormantRecipientsPerDay: z.coerce.number().int().min(1).max(100000),
     dormantAfterDays: z.coerce.number().int().min(1).max(3650),
@@ -60,7 +74,8 @@ const schema = z
     auditRetentionDays: z.coerce.number().int().min(1).max(3650),
   })
   .refine((v) => v.typingMinMs <= v.typingMaxMs, { path: ["typingMaxMs"], message: "Maximum must be at least minimum" })
-  .refine((v) => !v.mistakesOverride || mistakesBounds(v), mistakesBoundsError);
+  .refine((v) => !v.mistakesOverride || mistakesBounds(v), mistakesBoundsError)
+  .refine((v) => !v.campaignOverride || (!v.warmupStart && !v.warmupCaps) || validWarmup(v.warmupStart, v.warmupCaps), { path: ["warmupCaps"], message: "Enter a valid UTC start and 1–366 nondecreasing whole-number caps (0–100000)." });
 type Values = z.infer<typeof schema>;
 const defaults: Values = {
   name: "",
@@ -77,10 +92,16 @@ const defaults: Values = {
   typingPresence: "composing",
   typingApplyToMediaCaptions: true,
   instancePerMinute: 60,
+  instancePerHour: "",
   instancePerDay: 5000,
   recipientPerMinute: 10,
   recipientPerDay: 250,
   minimumIntervalMs: 750,
+  campaignOverride: false,
+  campaignAllowed: true,
+  campaignDailyCap: "",
+  warmupStart: "",
+  warmupCaps: "",
   outreachEnabled: true,
   newOrDormantRecipientsPerDay: 50,
   dormantAfterDays: 180,
@@ -140,10 +161,16 @@ export function SettingsTemplateForm({
       typingPresence: a.typing?.presence ?? "composing",
       typingApplyToMediaCaptions: a.typing?.applyToMediaCaptions ?? true,
       instancePerMinute: a.rateLimit?.instancePerMinute ?? 60,
+      instancePerHour: a.rateLimit?.instancePerHour?.toString() ?? "",
       instancePerDay: a.rateLimit?.instancePerDay ?? 5000,
       recipientPerMinute: a.rateLimit?.recipientPerMinute ?? 10,
       recipientPerDay: a.rateLimit?.recipientPerDay ?? 250,
       minimumIntervalMs: a.rateLimit?.minimumIntervalMs ?? 750,
+      campaignOverride: template?.settings.campaigns != null,
+      campaignAllowed: template?.settings.campaigns?.allowed ?? true,
+      campaignDailyCap: template?.settings.campaigns?.dailyCap?.toString() ?? "",
+      warmupStart: template?.settings.campaigns?.warmup?.startedAt ?? "",
+      warmupCaps: template?.settings.campaigns?.warmup?.dailyCaps.join(", ") ?? "",
       outreachEnabled: a.outreach?.enabled ?? true,
       newOrDormantRecipientsPerDay: a.outreach?.newOrDormantRecipientsPerDay ?? 50,
       dormantAfterDays: a.outreach?.dormantAfterDays ?? 180,
@@ -167,6 +194,13 @@ export function SettingsTemplateForm({
     onSave({
       name: v.name,
       settings: {
+        ...(v.campaignOverride ? { campaigns: {
+          allowed: v.campaignAllowed,
+          region: template?.settings.campaigns?.region ?? "",
+          languages: template?.settings.campaigns?.languages ?? [],
+          ...(v.campaignDailyCap !== "" ? { dailyCap: Number(v.campaignDailyCap) } : {}),
+          ...(v.warmupStart && v.warmupCaps ? { warmup: { startedAt: v.warmupStart, dailyCaps: v.warmupCaps.split(",").map(x => Number(x.trim())) } } : {}),
+        } } : {}),
         localReadTtlSeconds: v.localReadTtlSeconds,
         localReadTtlOverrides: JSON.parse(v.localReadTtlOverrides || "{}"),
         ...(v.mistakesOverride ? { mistakesGenerator: serializeMistakesFields(v) } : {}),
@@ -183,6 +217,7 @@ export function SettingsTemplateForm({
           },
           rateLimit: {
             instancePerMinute: v.instancePerMinute,
+            ...(v.instancePerHour !== "" ? { instancePerHour: Number(v.instancePerHour) } : {}),
             instancePerDay: v.instancePerDay,
             recipientPerMinute: v.recipientPerMinute,
             recipientPerDay: v.recipientPerDay,
@@ -262,12 +297,27 @@ export function SettingsTemplateForm({
           <Group title="Sending limits">
             <Grid>
               <Num name="instancePerMinute" label="Maximum messages per minute (whole instance)" helper="Counts messages to all recipients together." />
+              <FormInput name="instancePerHour" label="Maximum messages per hour (whole instance, optional)"><Input type="number" min={1} max={1000000} step={1} placeholder="No additional hourly limit" /></FormInput>
+              <p className="text-sm text-muted-foreground">Counts all sent messages, including campaigns, in a rolling hour. Pending and delivery-unknown sends also occupy capacity until resolved or their audit record is removed. Existing per-minute and daily limits continue to apply.</p>
               <Num name="instancePerDay" label="Maximum messages per 24 hours (whole instance)" helper="Counts messages to all recipients together in a rolling 24-hour window." />
               <Num name="recipientPerMinute" label="Maximum messages per minute to one recipient" helper="Counts messages to each recipient separately." />
               <Num name="recipientPerDay" label="Maximum messages per 24 hours to one recipient" helper="Counts messages to each recipient separately in a rolling 24-hour window." />
               <Num name="minimumIntervalMs" label="Minimum time between messages to the same recipient (ms)" helper="This gap applies only to repeated messages to the same recipient, not different recipients." />
               <p className="text-sm text-muted-foreground">The server allows one send at a time per instance. The instance-wide gap is configured on the server, not in this template.</p>
             </Grid>
+          </Group>
+          <Group title="Campaign number protections">
+            <p className="text-sm text-muted-foreground">Optional limits for campaigns using this number. Daily limits count distinct new or inactive contacts in a rolling 24-hour window. The strictest number, outreach and campaign limit applies.</p>
+            <FormSwitch name="campaignOverride" label="Configure campaign number policy" />
+            {form.watch("campaignOverride") && <>
+              <FormSwitch name="campaignAllowed" label="Allow campaigns to use this number" />
+              <Grid>
+                <FormInput name="campaignDailyCap" label="Number cold-opening cap (optional)"><Input type="number" min={0} step={1} placeholder="No additional cap" /></FormInput>
+                <FormInput name="warmupStart" label="Warm-up start (UTC)"><Input placeholder="2027-01-01T00:00:00Z" /></FormInput>
+                <FormInput name="warmupCaps" label="Warm-up daily caps"><Input placeholder="10, 20, 30" /></FormInput>
+              </Grid>
+              <p className="text-sm text-muted-foreground">Enter one cap per consecutive 24-hour period, in nondecreasing order. After the last period, the warm-up ends; existing hard limits still apply. Leave both warm-up fields empty to disable it.</p>
+            </>}
           </Group>
           <Group title="Limits for new or inactive contacts">
             <FormSwitch name="outreachEnabled" label="Limit messages to new or inactive contacts" />

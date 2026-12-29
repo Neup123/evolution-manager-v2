@@ -857,3 +857,24 @@ test("Hebrew sign-out dialog exits work at mobile, tablet and desktop sizes",asy
   await signOut.click(); await dialog.getByRole("button",{name:"התנתקות"}).click();
   await expect(page).toHaveURL(/\/manager\/login/);
 });
+
+test("number template retains campaign hard cap and edits the existing warm-up",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const policy={allowed:true,region:"+30",languages:["he","el"],dailyCap:20,warmup:{startedAt:"2026-12-29T00:00:00Z",dailyCaps:[5,10,20]}};
+  let saved:any;
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/settings-template/list",r=>r.fulfill({json:[{id:"fixture",name:"Fixture",settings:{campaigns:policy,automationSafety:{enabled:true,rateLimit:{instancePerHour:12}}},createdAt:"2026-12-29T00:00:00Z",updatedAt:"2026-12-29T00:00:00Z"}]}));
+  await page.route("**/settings-template/edit",r=>{saved=r.request().postDataJSON();return r.fulfill({json:{id:"fixture"}});});
+  await page.goto("/manager/settings-templates"); await page.getByRole("button",{name:"Edit",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Edit template"});
+  await expect(dialog.getByLabel("Number cold-opening cap (optional)")).toHaveValue("20");
+  await expect(dialog.getByLabel("Warm-up daily caps")).toHaveValue("5, 10, 20");
+  await dialog.getByLabel("Warm-up daily caps").fill("5, 4");
+  await dialog.getByRole("button",{name:"Save template"}).click();
+  await expect(dialog.getByText(/nondecreasing whole-number caps/)).toBeVisible(); expect(saved).toBeUndefined();
+  await expect(dialog.getByLabel("Maximum messages per hour (whole instance, optional)")).toHaveValue("12");
+  await dialog.getByLabel("Warm-up daily caps").fill("5, 10, 15, 20");
+  await dialog.getByRole("button",{name:"Save template"}).click(); await expect(dialog).toBeHidden();
+  expect(saved.settings.campaigns).toEqual({...policy,warmup:{...policy.warmup,dailyCaps:[5,10,15,20]}});
+  expect(saved.settings.automationSafety.rateLimit.instancePerHour).toBe(12);
+});
