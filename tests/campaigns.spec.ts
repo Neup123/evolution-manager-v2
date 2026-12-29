@@ -515,6 +515,9 @@ test("saving a campaign persists authored buttons and preserves text-only templa
   await draft.getByLabel("Start hour").selectOption("10");
   await draft.getByLabel("End hour").selectOption("21");
   await draft.getByLabel("Daily cap per number").fill("20");
+  await draft.getByLabel("Hourly cap (optional)").fill("4");
+  await draft.getByLabel("Warm-up start (UTC, optional)").fill("2027-01-05T10:00:00Z");
+  await draft.getByLabel("Warm-up daily caps, comma-separated").fill("5, 10, 20");
   await draft.getByLabel("Opt-out pause threshold (%)").fill("3.5");
   await draft.getByLabel("Follow-up to campaign (optional)").selectOption("parent-1");
   await draft.getByLabel("Cross-campaign cooldown (days)").fill("14");
@@ -543,7 +546,7 @@ test("saving a campaign persists authored buttons and preserves text-only templa
   await expect(draft.getByText("Campaign saved and templates verified:",{exact:false})).toContainText("created-1");
   await expect(save).toBeDisabled();
   expect(writes).toHaveLength(1);
-  expect(writes[0].body).toEqual({name:"Outreach",startDate:"2027-01-05",endDate:"2027-01-15",sendingWindow:{startHour:10,endHour:21},audience:{sources:["imported","contacts"],combine:"AND"},templates:{en:{text:"Hello",buttons:[{id:"yes",label:"Yes please"}]},he:{text:"שלום"}},variableDefaults:{},fallbackLanguage:"en",participatingInstances:"all",defaultDailyCap:20,optOutPausePercent:3.5,followUpOfCampaignId:"parent-1",routingRules:[{dimension:"region",recipientValue:"+1",senderValue:"+1",enforcement:"mandatory"}],cooldownDays:14,optOutKeywords:{},optOutLines:{en:"Reply STOP to leave."}});
+  expect(writes[0].body).toEqual({name:"Outreach",startDate:"2027-01-05",endDate:"2027-01-15",sendingWindow:{startHour:10,endHour:21},audience:{sources:["imported","contacts"],combine:"AND"},templates:{en:{text:"Hello",buttons:[{id:"yes",label:"Yes please"}]},he:{text:"שלום"}},variableDefaults:{},fallbackLanguage:"en",participatingInstances:"all",defaultDailyCap:20,hourlyCap:4,warmup:{startedAt:"2027-01-05T10:00:00Z",dailyCaps:[5,10,20]},optOutPausePercent:3.5,followUpOfCampaignId:"parent-1",routingRules:[{dimension:"region",recipientValue:"+1",senderValue:"+1",enforcement:"mandatory"}],cooldownDays:14,optOutKeywords:{},optOutLines:{en:"Reply STOP to leave."}});
 });
 
 test("campaign save blocks repeat submission when read-back differs",async({page})=>{
