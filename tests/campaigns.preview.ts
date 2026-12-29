@@ -10,7 +10,7 @@ test("planning preview refreshes read-only assignments without locking",async({p
   await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:[]}}));
   await page.route("**/campaigns/demo/preview",r=>{
     methods.push(r.request().method());
-    const assignments=[{phone:"+12025550101",instanceId:"sender-a",language:"en"},refreshed?{phone:"+12025550102",instanceId:"sender-b",language:"he"}:{phone:"+12025550102",excluded:"cooldown",blockers:[{tier:"number",reason:"safety_tracking_disabled",instanceId:"sender-b"}]}];
+    const assignments=[{phone:"+12025550101",instanceId:"sender-a",language:"en",template:{text:"Hello\nTo opt out, reply STOP.",optOutLine:"To opt out, reply STOP."}},refreshed?{phone:"+12025550102",instanceId:"sender-b",language:"he"}:{phone:"+12025550102",excluded:"cooldown",blockers:[{tier:"number",reason:"safety_tracking_disabled",instanceId:"sender-b"}]}];
     return r.fulfill({json:{asOf:refreshed?"2026-12-25T10:01:00Z":"2026-12-25T10:00:00Z",recipientCount:2,assignedCount:refreshed?2:1,assignments,variableSources:{"contact.pushName":{custom:0,database:1,default:0,unknownStored:0,missing:0,unassigned:1}}}});
   });
   await page.clock.install();
@@ -24,6 +24,9 @@ test("planning preview refreshes read-only assignments without locking",async({p
   await expect(view.getByText("cooldown",{exact:true})).toBeVisible();
   await expect(view.getByText("Outbound safety or outreach tracking is disabled for this number")).toBeVisible();
   await expect(view.getByRole("region",{name:"Variable sources"}).getByRole("row",{name:"contact.pushName 0 1 0 0 0 1"})).toBeVisible();
+  const messages=view.getByRole("region",{name:"Message preview by recipient"});
+  await messages.getByText("+12025550101").click();
+  await expect(messages.getByText("Hello\nTo opt out, reply STOP.")).toBeVisible();
   const summary=view.getByRole("region",{name:"Assignments by sending number"});
   await expect(summary.getByRole("row",{name:"sender-a en 1"})).toBeVisible();
   await expect(summary.getByRole("row")).toHaveCount(2);
