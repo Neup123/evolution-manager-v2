@@ -316,6 +316,8 @@ test("shared login copy is localized at mobile, tablet and desktop widths",async
   for(const [lang,server,button] of [["en-US","Server URL","Login"],["he","כתובת השרת","התחברות"],["el","URL διακομιστή","Σύνδεση"]]){
     await page.evaluate(value=>localStorage.setItem("i18nextLng",value),lang); await page.reload();
     await expect(page.getByText(server,{exact:false})).toBeVisible();
+    await expect(page.getByPlaceholder(lang==="he"?"מפתח API כללי":lang==="el"?"Καθολικό κλειδί API":"API Key Global")).toBeVisible();
+    await expect(page.getByRole("link",{name:lang==="he"?"תיעוד":lang==="el"?"Τεκμηρίωση":"Documentation",exact:true})).toBeVisible();
     await expect(page.getByRole("button",{name:button,exact:true})).toBeVisible();
     for(const width of [360,768,1280]){
       await page.setViewportSize({width,height:900});
