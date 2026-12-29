@@ -31,6 +31,9 @@ type MenuGroup = {
 type Menu = MenuLeaf | MenuGroup;
 
 function SidebarShell({ children, footer }: { children: React.ReactNode; footer?: React.ReactNode }) {
+  const {i18n}=useTranslation();
+  const locale=i18n.language.toLowerCase().split("-")[0];
+  const rights=locale==="he"?"כל הזכויות שמורות":locale==="el"?"Με την επιφύλαξη κάθε δικαιώματος":"All rights reserved";
   const currentYear = new Date().getFullYear();
   const logoSrc = "/assets/images/evolution-logo.png";
 
@@ -46,7 +49,7 @@ function SidebarShell({ children, footer }: { children: React.ReactNode; footer?
 
       <div className="p-4 border-t border-sidebar-border">
         <div className="text-sm font-medium text-primary">Evolution Manager</div>
-        <div className="mt-1 text-xs text-muted-foreground">© {currentYear} All rights reserved</div>
+        <div className="mt-1 text-xs text-muted-foreground">© {currentYear} {rights}</div>
       </div>
     </aside>
   );
