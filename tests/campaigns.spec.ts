@@ -1025,7 +1025,7 @@ test("invalid opt-out wording can be corrected after a confirmed rejection",asyn
   await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Create campaign",exact:true}).click();
   const draft=page.getByRole("region",{name:"Campaign creation draft"});await draft.getByLabel("Campaign name").fill("Test");await draft.getByLabel("Daily cap per number").fill("10");await draft.getByLabel("Cross-campaign cooldown (days)").fill("14");await draft.getByLabel("Message template").fill("Hello");
   await draft.getByLabel("Opt-out line (en)").fill("Reply NO.");await draft.getByRole("button",{name:"Save campaign"}).click();
-  await expect(draft.getByRole("alert")).toContainText("Campaign was not saved");await expect(draft.getByRole("button",{name:"Save campaign"})).toBeEnabled();
+  await expect(draft.getByRole("alert").filter({hasText:"Campaign was not saved"})).toBeVisible();await expect(draft.getByRole("button",{name:"Save campaign"})).toBeEnabled();
   await draft.getByLabel("Opt-out line (en)").fill("Reply STOP.");await draft.getByRole("button",{name:"Save campaign"}).click();
   await expect(draft.getByText("Campaign saved and templates verified:",{exact:false})).toContainText("corrected");expect(attempts).toBe(2);
 });
