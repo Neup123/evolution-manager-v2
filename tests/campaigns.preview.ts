@@ -366,6 +366,8 @@ test("synthetic Dify creation dialog localizes and exits across viewports",async
   await page.goto("/manager/instance/fixture/dify");
   for(const [lang,title,close] of [["en-US","New Dify","Close"],["he","Dify חדש","סגירה"],["el","Νέο Dify","Κλείσιμο"]]){
     await page.evaluate(value=>localStorage.setItem("i18nextLng",value),lang); await page.reload();
+    await page.screenshot({path:`screenshots/manager-dify-debug-${lang}.png`,fullPage:true});
+    await expect(page).toHaveURL(/\\/manager\\/instance\\/fixture\\/dify/);
     const trigger=page.getByRole("button",{name:"Dify",exact:true});
     await expect(trigger).toBeVisible();
     for(const width of [360,768,1280]){
