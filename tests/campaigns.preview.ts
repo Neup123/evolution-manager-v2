@@ -352,7 +352,7 @@ test("localized resources preserve keys, placeholders and routing literals",()=>
       expect(tokens(translated[key]),language+" "+key).toEqual(tokens(en[key]));
       for(const literal of ["/webhook/","5511999999999","#FINISH","1234567890@s.whatsapp.net"])if(en[key].includes(literal))expect(translated[key]).toContain(literal);
     }
-    for(const key of keys.filter(k=>/^(dify|evoai|evolutionBot)\\.form\\.examples\\./.test(k)))expect(translated[key],language+" "+key).toBe(en[key]);
+    for(const key of keys.filter(k=>/^(dify|evoai|evolutionBot)\.form\.examples\./.test(k)))expect(translated[key],language+" "+key).toBe(en[key]);
     expect(Object.keys(translated).filter(k=>k.startsWith("sessions.filters.timeOptions.")).sort())
       .toEqual(Object.keys(en).filter(k=>k.startsWith("sessions.filters.timeOptions.")).sort());
   }
