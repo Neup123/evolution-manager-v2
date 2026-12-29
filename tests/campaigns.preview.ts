@@ -309,3 +309,19 @@ test("planning selector and localized retry work at mobile, tablet and desktop w
     await expect.poll(()=>page.evaluate(()=>localStorage.getItem("i18nextLng"))).toBe(code);
   }
 });
+
+test("shared login copy is localized at mobile, tablet and desktop widths",async({page})=>{
+  test.setTimeout(60000);
+  await page.goto("/manager/login");
+  for(const [lang,server,button] of [["en-US","Server URL","Login"],["he","כתובת השרת","התחברות"],["el","URL διακομιστή","Σύνδεση"]]){
+    await page.evaluate(value=>localStorage.setItem("i18nextLng",value),lang); await page.reload();
+    await expect(page.getByText(server,{exact:false})).toBeVisible();
+    await expect(page.getByRole("button",{name:button,exact:true})).toBeVisible();
+    for(const width of [360,768,1280]){
+      await page.setViewportSize({width,height:900});
+      const box=await page.getByRole("button",{name:button,exact:true}).boundingBox();
+      expect(box!.x).toBeGreaterThanOrEqual(0); expect(box!.x+box!.width).toBeLessThanOrEqual(width+1);
+      await page.screenshot({path:`screenshots/manager-login-${lang}-${width}.png`,fullPage:true});
+    }
+  }
+});
