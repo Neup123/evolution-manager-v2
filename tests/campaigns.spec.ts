@@ -981,4 +981,7 @@ test("operator attaches verified references while preserving an unresolved legac
   await section.getByRole("checkbox",{name:/I independently checked this reference/}).check();await attach.click();
   await expect(section.getByRole("status")).toContainText("hold remains in force");await expect(section.getByText("Unattributed sender: all numbers held")).toBeVisible();
   expect(writes[0]).toMatchObject({instanceId:"",generation:"version-1",reference:"case:42",independentlyVerified:true});expect(writes[0]).not.toHaveProperty("phone");
+  await section.getByRole("button",{name:"Review keep",exact:true}).click();await section.getByLabel("Operator").fill("Reviewer");await section.getByLabel("Evidence and reason").fill("Keep until source evidence is available");
+  await section.getByRole("button",{name:"Keep this observation held"}).click();await expect(section.getByRole("status")).toContainText("Observation kept");
+  expect(writes[1]).toMatchObject({instanceId:"",generation:"version-2",observationId:"observation",action:"keep"});
 });
