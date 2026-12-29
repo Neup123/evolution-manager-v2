@@ -357,3 +357,24 @@ test("localized resources preserve keys, placeholders and routing literals",()=>
       .toEqual(Object.keys(en).filter(k=>k.startsWith("sessions.filters.timeOptions.")).sort());
   }
 });
+
+test("synthetic Dify creation dialog localizes and exits across viewports",async({page})=>{
+  test.setTimeout(120000);
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");});
+  await page.route("**/instance/fetchInstances*",r=>r.fulfill({json:[{id:"fixture",name:"fixture",token:"test-only",connectionStatus:"open"}]}));
+  await page.route("**/dify/**",r=>r.fulfill({json:[]}));
+  await page.goto("/manager/instance/fixture/dify");
+  for(const [lang,title,close] of [["en-US","New Dify","Close"],["he","Dify חדש","סגירה"],["el","Νέο Dify","Κλείσιμο"]]){
+    await page.evaluate(value=>localStorage.setItem("i18nextLng",value),lang); await page.reload();
+    const trigger=page.getByRole("button",{name:"Dify",exact:true});
+    await expect(trigger).toBeVisible();
+    for(const width of [360,768,1280]){
+      await page.setViewportSize({width,height:900}); await trigger.click();
+      const dialog=page.getByRole("dialog"); await expect(dialog.getByRole("heading",{name:title})).toBeVisible();
+      await page.screenshot({path:`screenshots/manager-dify-${lang}-${width}.png`,fullPage:true});
+      await page.keyboard.press("Escape"); await expect(dialog).toBeHidden();
+      await trigger.click(); await dialog.getByRole("button",{name:close,exact:true}).click(); await expect(dialog).toBeHidden();
+      await trigger.click(); await page.mouse.click(2,20); await expect(dialog).toBeHidden();
+    }
+  }
+});
