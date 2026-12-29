@@ -105,7 +105,7 @@ export type CampaignDefinitionDraft = {
   name:string; startDate?:string; endDate?:string; sendingWindow?:{startHour:number;endHour:number}; audience:{sources:("imported"|"contacts")[];combine:"AND"|"OR"};
   templates:Record<string,{text:string;buttons?:{id:string;label:string}[]}>;
   variableDefaults:Record<string,string>; fallbackLanguage:string; participatingInstances:"all";
-  defaultDailyCap:number; routingRules:{dimension:"language"|"region";recipientValue:string;senderValue:string;enforcement:"prefer"|"mandatory"}[];
+  defaultDailyCap:number; optOutPausePercent?:number; followUpOfCampaignId?:string; routingRules:{dimension:"language"|"region";recipientValue:string;senderValue:string;enforcement:"prefer"|"mandatory"}[];
   cooldownDays:number; optOutKeywords:Record<string,string[]>;
 };
 export async function createCampaign(draft:CampaignDefinitionDraft):Promise<string> {
@@ -116,6 +116,8 @@ export async function createCampaign(draft:CampaignDefinitionDraft):Promise<stri
 export async function confirmCampaignTemplates(id:string,draft:CampaignDefinitionDraft):Promise<boolean> {
   const {data}=await apiGlobal.get("/campaigns/"+encodeURIComponent(id));
   if(data?.id!==id||!data.templates||typeof data.templates!=="object")return false;
+  if(draft.optOutPausePercent!==undefined&&data.optOutPausePercent!==draft.optOutPausePercent)return false;
+  if(draft.followUpOfCampaignId!==undefined&&data.followUpOfCampaignId!==draft.followUpOfCampaignId)return false;
   return Object.entries(draft.templates).every(([language,template])=>{
     const saved=data.templates[language];
     const buttons=template.buttons??[];
