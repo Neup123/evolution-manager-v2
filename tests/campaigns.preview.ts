@@ -331,7 +331,7 @@ test("shared login copy is localized at mobile, tablet and desktop widths",async
   }
 });
 
-test("non-integration resources preserve keys, placeholders and routing literals",()=>{
+test("localized resources preserve keys, placeholders and routing literals",()=>{
   const read=(name:string)=>JSON.parse(readFileSync(`src/translate/languages/${name}.json`,"utf8")) as Record<string,unknown>;
   const flatten=(obj:Record<string,unknown>,prefix="",out:Record<string,string>={})=>{
     for(const [key,value] of Object.entries(obj)){
@@ -342,7 +342,7 @@ test("non-integration resources preserve keys, placeholders and routing literals
     return out;
   };
   const en=flatten(read("en-US"));
-  const areas=new Set(["common","sendMessage","qrCode","table","sessions","webhook","websocket","rabbitmq","sqs","license","testInteractive"]);
+  const areas=new Set(["common","sendMessage","qrCode","table","sessions","webhook","websocket","rabbitmq","sqs","license","testInteractive","chatwoot","dify","evoai","evolutionBot"]);
   const keys=Object.keys(en).filter(key=>areas.has(key.split(".")[0]));
   for(const language of ["he","el"]){
     const translated=flatten(read(language));
@@ -350,8 +350,9 @@ test("non-integration resources preserve keys, placeholders and routing literals
       expect(translated[key],language+" "+key).toBeTruthy();
       const tokens=(value:string)=>[...(value.match(/{{[^}]+}}/g)??[])].sort();
       expect(tokens(translated[key]),language+" "+key).toEqual(tokens(en[key]));
-      for(const literal of ["/webhook/","5511999999999"])if(en[key].includes(literal))expect(translated[key]).toContain(literal);
+      for(const literal of ["/webhook/","5511999999999","#FINISH","1234567890@s.whatsapp.net"])if(en[key].includes(literal))expect(translated[key]).toContain(literal);
     }
+    for(const key of keys.filter(k=>/^(dify|evoai|evolutionBot)\\.form\\.examples\\./.test(k)))expect(translated[key],language+" "+key).toBe(en[key]);
     expect(Object.keys(translated).filter(k=>k.startsWith("sessions.filters.timeOptions.")).sort())
       .toEqual(Object.keys(en).filter(k=>k.startsWith("sessions.filters.timeOptions.")).sort());
   }
