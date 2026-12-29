@@ -600,5 +600,504 @@
       "reply": "תשובה"
     },
     "title": "בדיקת הודעות אינטראקטיביות"
+  },
+  "chatwoot": {
+    "button": {
+      "save": "שמירה",
+      "saving": "שומר..."
+    },
+    "form": {
+      "accountId": {
+        "label": "מזהה חשבון"
+      },
+      "autoCreate": {
+        "description": "יצירה אוטומטית של שילוב Chatwoot בעת השמירה",
+        "label": "יצירה אוטומטית"
+      },
+      "conversationPending": {
+        "description": "שיחות מתחילות במצב ממתין",
+        "label": "שיחה ממתינה"
+      },
+      "daysLimitImportMessages": {
+        "label": "מגבלת ימים לייבוא הודעות"
+      },
+      "enabled": {
+        "description": "הפעלה או השבתה של SQS",
+        "label": "מופעל"
+      },
+      "ignoreJids": {
+        "label": "התעלמות ממזהי JID",
+        "placeholder": "הוסיפו מזהי JID, למשל 1234567890@s.whatsapp.net, והקישו Enter"
+      },
+      "importContacts": {
+        "description": "ייבוא אנשי קשר מפנקס הכתובות של WhatsApp באמצעות חיבור בקוד QR",
+        "label": "ייבוא אנשי קשר"
+      },
+      "importMessages": {
+        "description": "ייבוא הודעות מ־WhatsApp באמצעות חיבור בקוד QR",
+        "label": "ייבוא הודעות"
+      },
+      "logo": {
+        "label": "לוגו"
+      },
+      "nameInbox": {
+        "label": "שם תיבת הדואר"
+      },
+      "organization": {
+        "label": "ארגון"
+      },
+      "reopenConversation": {
+        "description": "פתיחה מחדש של שיחה בעת קבלת הודעה",
+        "label": "פתיחת שיחה מחדש"
+      },
+      "signDelimiter": {
+        "label": "מפריד חתימה"
+      },
+      "signMsg": {
+        "description": "חתימה על הודעה בשם המשתמש של Chatwoot",
+        "label": "חתימה על הודעות"
+      },
+      "token": {
+        "label": "אסימון"
+      },
+      "url": {
+        "label": "כתובת Chatwoot"
+      }
+    },
+    "title": "Chatwoot",
+    "toast": {
+      "error": "אירעה שגיאה בהחלת הגדרות Chatwoot",
+      "success": "הגדרות Chatwoot הוחלו בהצלחה"
+    }
+  },
+  "dify": {
+    "button": {
+      "create": "Dify",
+      "defaultSettings": "הגדרות ברירת מחדל",
+      "delete": "מחיקה",
+      "save": "שמירה",
+      "saving": "שומר...",
+      "update": "עדכון"
+    },
+    "defaultSettings": "הגדרות ברירת מחדל",
+    "form": {
+      "apiKey": {
+        "label": "מפתח API"
+      },
+      "apiUrl": {
+        "label": "כתובת API"
+      },
+      "botType": {
+        "agent": "סוכן",
+        "chatBot": "בוט שיחה",
+        "label": "סוג בוט",
+        "textGenerator": "מחולל טקסט",
+        "workflow": "תהליך עבודה"
+      },
+      "debounceTime": {
+        "label": "זמן השהיית איגוד"
+      },
+      "delayMessage": {
+        "label": "השהיית ברירת מחדל להודעה"
+      },
+      "description": {
+        "label": "תיאור"
+      },
+      "difyIdFallback": {
+        "label": "Dify חלופי"
+      },
+      "difySettings": {
+        "label": "הגדרות Dify"
+      },
+      "enabled": {
+        "label": "מופעל"
+      },
+      "examples": {
+        "keywordFinish": "#FINISH",
+        "unknownMessage": "I'm sorry, I didn't understand. Can you try again?"
+      },
+      "expire": {
+        "label": "תוקף בדקות"
+      },
+      "generalSettings": {
+        "label": "הגדרות כלליות"
+      },
+      "ignoreJids": {
+        "label": "התעלמות ממזהי JID",
+        "placeholder": "הוסיפו מזהי JID, למשל 1234567890@s.whatsapp.net, והקישו Enter"
+      },
+      "keepOpen": {
+        "description": "השארת הבוט פתוח לאחר סיום השיחה",
+        "label": "השארה פתוח"
+      },
+      "keywordFinish": {
+        "label": "מילת מפתח לסיום"
+      },
+      "listeningFromMe": {
+        "description": "האזנה להודעות שאני שולח לבוט",
+        "label": "האזנה להודעות ממני"
+      },
+      "splitMessages": {
+        "description": "פיצול הודעות למספר הודעות",
+        "label": "פיצול הודעות"
+      },
+      "stopBotFromMe": {
+        "description": "השהיית הבוט כשאני שולח הודעה",
+        "label": "עצירת הבוט בהודעה ממני"
+      },
+      "timePerChar": {
+        "label": "זמן לכל תו"
+      },
+      "title": "Dify חדש",
+      "triggerConditions": {
+        "label": "תנאים"
+      },
+      "triggerOperator": {
+        "contains": "מכיל",
+        "endsWith": "מסתיים ב־",
+        "equals": "שווה ל־",
+        "label": "אופרטור ההפעלה",
+        "regex": "ביטוי רגולרי",
+        "startsWith": "מתחיל ב־"
+      },
+      "triggerSettings": {
+        "label": "הגדרות הפעלה"
+      },
+      "triggerType": {
+        "advanced": "מתקדם",
+        "all": "הכול",
+        "keyword": "מילת מפתח",
+        "label": "סוג הפעלה",
+        "none": "ללא"
+      },
+      "triggerValue": {
+        "label": "תנאי הפעלה"
+      },
+      "unknownMessage": {
+        "label": "הודעה לא מוכרת"
+      }
+    },
+    "modal": {
+      "defaultSettings": {
+        "title": "הגדרות ברירת מחדל"
+      }
+    },
+    "sessions": {
+      "label": "שיחות",
+      "search": "חיפוש remoteJid...",
+      "table": {
+        "actions": {
+          "close": "סגירה",
+          "delete": "מחיקה",
+          "open": "פתיחה",
+          "pause": "השהיה",
+          "title": "פעולות"
+        },
+        "none": "אין נתונים להצגה",
+        "pushName": "שם WhatsApp",
+        "remoteJid": "RemoteJid",
+        "sessionId": "מזהה שיחה",
+        "status": "סטטוס"
+      }
+    },
+    "table": {
+      "none": "אין נתונים להצגה"
+    },
+    "title": "Dify",
+    "toast": {
+      "defaultSettings": {
+        "error": "אירעה שגיאה בהחלת הגדרות ברירת המחדל",
+        "success": "הגדרות ברירת המחדל הוחלו בהצלחה"
+      },
+      "error": "אירעה שגיאה ביצירת Dify",
+      "success": {
+        "create": "Dify נוצר בהצלחה",
+        "delete": "Dify נמחק בהצלחה",
+        "status": "Dify סטטוס עודכן בהצלחה",
+        "update": "Dify עודכן בהצלחה"
+      }
+    }
+  },
+  "evoai": {
+    "button": {
+      "create": "EvoAI",
+      "defaultSettings": "הגדרות ברירת מחדל",
+      "delete": "מחיקה",
+      "save": "שמירה",
+      "saving": "שומר...",
+      "update": "עדכון"
+    },
+    "defaultSettings": "הגדרות ברירת מחדל",
+    "form": {
+      "agentUrl": {
+        "label": "כתובת הסוכן"
+      },
+      "apiKey": {
+        "label": "מפתח API (לא חובה)"
+      },
+      "debounceTime": {
+        "label": "זמן השהיית איגוד"
+      },
+      "delayMessage": {
+        "label": "השהיית ברירת מחדל להודעה"
+      },
+      "description": {
+        "label": "תיאור"
+      },
+      "enabled": {
+        "label": "מופעל"
+      },
+      "evoaiIdFallback": {
+        "label": "EvoAI חלופי"
+      },
+      "evoaiSettings": {
+        "label": "הגדרות EvoAI"
+      },
+      "examples": {
+        "keywordFinish": "#FINISH",
+        "unknownMessage": "I'm sorry, I didn't understand. Can you try again?"
+      },
+      "expire": {
+        "label": "תוקף בדקות"
+      },
+      "generalSettings": {
+        "label": "הגדרות כלליות"
+      },
+      "ignoreJids": {
+        "label": "התעלמות ממזהי JID",
+        "placeholder": "הוסיפו מזהי JID, למשל 1234567890@s.whatsapp.net, והקישו Enter"
+      },
+      "keepOpen": {
+        "description": "השארת הבוט פתוח לאחר סיום השיחה",
+        "label": "השארה פתוח"
+      },
+      "keywordFinish": {
+        "label": "מילת מפתח לסיום"
+      },
+      "listeningFromMe": {
+        "description": "האזנה להודעות שאני שולח לבוט",
+        "label": "האזנה להודעות ממני"
+      },
+      "splitMessages": {
+        "description": "פיצול הודעות למספר הודעות",
+        "label": "פיצול הודעות"
+      },
+      "stopBotFromMe": {
+        "description": "השהיית הבוט כשאני שולח הודעה",
+        "label": "עצירת הבוט בהודעה ממני"
+      },
+      "timePerChar": {
+        "label": "זמן לכל תו"
+      },
+      "title": "צ׳אטבוט EvoAI חדש",
+      "triggerConditions": {
+        "label": "תנאים"
+      },
+      "triggerOperator": {
+        "contains": "מכיל",
+        "endsWith": "מסתיים ב־",
+        "equals": "שווה ל־",
+        "label": "אופרטור ההפעלה",
+        "regex": "ביטוי רגולרי",
+        "startsWith": "מתחיל ב־"
+      },
+      "triggerSettings": {
+        "label": "הגדרות הפעלה"
+      },
+      "triggerType": {
+        "advanced": "מתקדם",
+        "all": "הכול",
+        "keyword": "מילת מפתח",
+        "label": "סוג הפעלה",
+        "none": "ללא"
+      },
+      "triggerValue": {
+        "label": "תנאי הפעלה"
+      },
+      "unknownMessage": {
+        "label": "הודעה לא מוכרת"
+      }
+    },
+    "modal": {
+      "defaultSettings": {
+        "title": "הגדרות ברירת מחדל"
+      }
+    },
+    "sessions": {
+      "label": "שיחות",
+      "search": "חיפוש remoteJid...",
+      "table": {
+        "actions": {
+          "close": "סגירה",
+          "delete": "מחיקה",
+          "open": "פתיחה",
+          "pause": "השהיה",
+          "title": "פעולות"
+        },
+        "none": "אין נתונים להצגה",
+        "pushName": "שם WhatsApp",
+        "remoteJid": "RemoteJid",
+        "sessionId": "מזהה שיחה",
+        "status": "סטטוס"
+      }
+    },
+    "table": {
+      "none": "אין נתונים להצגה"
+    },
+    "title": "EvoAI",
+    "toast": {
+      "defaultSettings": {
+        "error": "אירעה שגיאה בהחלת הגדרות ברירת המחדל",
+        "success": "הגדרות ברירת המחדל הוחלו בהצלחה"
+      },
+      "error": "אירעה שגיאה ביצירת צ׳אטבוט EvoAI",
+      "success": {
+        "create": "EvoAI נוצר בהצלחה",
+        "delete": "EvoAI נמחק בהצלחה",
+        "status": "EvoAI סטטוס עודכן בהצלחה",
+        "update": "EvoAI עודכן בהצלחה"
+      }
+    }
+  },
+  "evolutionBot": {
+    "button": {
+      "create": "Evolution Bot",
+      "defaultSettings": "הגדרות ברירת מחדל",
+      "delete": "מחיקה",
+      "save": "שמירה",
+      "saving": "שומר...",
+      "update": "עדכון"
+    },
+    "defaultSettings": "הגדרות ברירת מחדל",
+    "form": {
+      "apiKey": {
+        "label": "מפתח API"
+      },
+      "apiUrl": {
+        "label": "כתובת API"
+      },
+      "botIdFallback": {
+        "label": "Evolution Bot חלופי"
+      },
+      "debounceTime": {
+        "label": "זמן השהיית איגוד"
+      },
+      "delayMessage": {
+        "label": "השהיית ברירת מחדל להודעה"
+      },
+      "description": {
+        "label": "תיאור"
+      },
+      "enabled": {
+        "label": "מופעל"
+      },
+      "evolutionBotSettings": {
+        "label": "הגדרות Evolution Bot"
+      },
+      "examples": {
+        "keywordFinish": "#FINISH",
+        "unknownMessage": "I'm sorry, I didn't understand. Can you try again?"
+      },
+      "expire": {
+        "label": "תוקף בדקות"
+      },
+      "generalSettings": {
+        "label": "הגדרות כלליות"
+      },
+      "ignoreJids": {
+        "label": "התעלמות ממזהי JID",
+        "placeholder": "הוסיפו מזהי JID, למשל 1234567890@s.whatsapp.net, והקישו Enter"
+      },
+      "keepOpen": {
+        "description": "השארת הבוט פתוח לאחר סיום השיחה",
+        "label": "השארה פתוח"
+      },
+      "keywordFinish": {
+        "label": "מילת מפתח לסיום"
+      },
+      "listeningFromMe": {
+        "description": "האזנה להודעות שאני שולח לבוט",
+        "label": "האזנה להודעות ממני"
+      },
+      "splitMessages": {
+        "description": "פיצול הודעות למספר הודעות",
+        "label": "פיצול הודעות"
+      },
+      "stopBotFromMe": {
+        "description": "השהיית הבוט כשאני שולח הודעה",
+        "label": "עצירת הבוט בהודעה ממני"
+      },
+      "timePerChar": {
+        "label": "זמן לכל תו"
+      },
+      "title": "Evolution Bot חדש",
+      "triggerConditions": {
+        "label": "תנאים"
+      },
+      "triggerOperator": {
+        "contains": "מכיל",
+        "endsWith": "מסתיים ב־",
+        "equals": "שווה ל־",
+        "label": "אופרטור ההפעלה",
+        "regex": "ביטוי רגולרי",
+        "startsWith": "מתחיל ב־"
+      },
+      "triggerSettings": {
+        "label": "הגדרות הפעלה"
+      },
+      "triggerType": {
+        "advanced": "מתקדם",
+        "all": "הכול",
+        "keyword": "מילת מפתח",
+        "label": "סוג הפעלה",
+        "none": "ללא"
+      },
+      "triggerValue": {
+        "label": "תנאי הפעלה"
+      },
+      "unknownMessage": {
+        "label": "הודעה לא מוכרת"
+      }
+    },
+    "modal": {
+      "defaultSettings": {
+        "title": "הגדרות ברירת מחדל"
+      }
+    },
+    "sessions": {
+      "label": "שיחות",
+      "search": "חיפוש remoteJid...",
+      "table": {
+        "actions": {
+          "close": "סגירה",
+          "delete": "מחיקה",
+          "open": "פתיחה",
+          "pause": "השהיה",
+          "title": "פעולות"
+        },
+        "none": "אין נתונים להצגה",
+        "pushName": "שם WhatsApp",
+        "remoteJid": "RemoteJid",
+        "sessionId": "מזהה שיחה",
+        "status": "סטטוס"
+      }
+    },
+    "table": {
+      "none": "אין נתונים להצגה"
+    },
+    "title": "Evolution Bot",
+    "toast": {
+      "defaultSettings": {
+        "error": "אירעה שגיאה בהחלת הגדרות ברירת המחדל",
+        "success": "הגדרות ברירת המחדל הוחלו בהצלחה"
+      },
+      "error": "אירעה שגיאה ביצירת Evolution Bot",
+      "success": {
+        "create": "Evolution Bot נוצר בהצלחה",
+        "delete": "Evolution Bot נמחק בהצלחה",
+        "status": "Evolution Bot סטטוס עודכן בהצלחה",
+        "update": "Evolution Bot עודכן בהצלחה"
+      }
+    }
   }
 }
