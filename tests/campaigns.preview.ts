@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import {test,expect} from "@playwright/test";
 
 test("planning preview refreshes read-only assignments without locking",async({page})=>{
@@ -327,5 +328,31 @@ test("shared login copy is localized at mobile, tablet and desktop widths",async
       expect(box!.x).toBeGreaterThanOrEqual(0); expect(box!.x+box!.width).toBeLessThanOrEqual(width+1);
       await page.screenshot({path:`screenshots/manager-login-${lang}-${width}.png`,fullPage:true});
     }
+  }
+});
+
+test("non-integration resources preserve keys, placeholders and routing literals",()=>{
+  const read=(name:string)=>JSON.parse(readFileSync(`src/translate/languages/${name}.json`,"utf8")) as Record<string,unknown>;
+  const flatten=(obj:Record<string,unknown>,prefix="",out:Record<string,string>={})=>{
+    for(const [key,value] of Object.entries(obj)){
+      const path=prefix?prefix+"."+key:key;
+      if(value&&typeof value==="object"&&!Array.isArray(value))flatten(value as Record<string,unknown>,path,out);
+      else if(typeof value==="string")out[path]=value;
+    }
+    return out;
+  };
+  const en=flatten(read("en-US"));
+  const areas=new Set(["common","sendMessage","qrCode","table","sessions","webhook","websocket","rabbitmq","sqs","license","testInteractive"]);
+  const keys=Object.keys(en).filter(key=>areas.has(key.split(".")[0]));
+  for(const language of ["he","el"]){
+    const translated=flatten(read(language));
+    for(const key of keys){
+      expect(translated[key],language+" "+key).toBeTruthy();
+      const tokens=(value:string)=>[...(value.match(/{{[^}]+}}/g)??[])].sort();
+      expect(tokens(translated[key]),language+" "+key).toEqual(tokens(en[key]));
+      for(const literal of ["/webhook/","5511999999999"])if(en[key].includes(literal))expect(translated[key]).toContain(literal);
+    }
+    expect(Object.keys(translated).filter(k=>k.startsWith("sessions.filters.timeOptions.")).sort())
+      .toEqual(Object.keys(en).filter(k=>k.startsWith("sessions.filters.timeOptions.")).sort());
   }
 });
