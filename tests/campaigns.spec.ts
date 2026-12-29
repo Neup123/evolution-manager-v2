@@ -985,3 +985,18 @@ test("operator attaches verified references while preserving an unresolved legac
   await section.getByRole("button",{name:"Keep this observation held"}).click();await expect(section.getByRole("status")).toContainText("Observation kept");
   expect(writes[1]).toMatchObject({instanceId:"",generation:"version-2",observationId:"observation",action:"keep"});
 });
+
+test("running campaign requires explicit approval for a ready new number",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  let approved=false;
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"onboarding",name:"Running",state:"running"}]}}));
+  await page.route("**/campaigns/onboarding/replies",r=>r.fulfill({json:{conversations:[]}}));
+  await page.route("**/campaigns/onboarding/senders/new/enroll",r=>{approved=true;return r.fulfill({json:{enrolled:true}});});
+  await page.route("**/campaigns/onboarding/senders",r=>r.fulfill({json:{senders:[{id:"new",name:"New number",enrolled:approved,selected:true,ready:true}]}}));
+  await page.route("**/campaigns/onboarding",r=>r.fulfill({json:{id:"onboarding",name:"Running",defaultDailyCap:10,cooldownDays:14,fallbackLanguage:"en",templates:{en:{text:"Hello"}},variableDefaults:{},audience:{sources:["imported"],combine:"OR"},participatingInstances:"all",routingRules:[],optOutKeywords:{}}}));
+  await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Manage campaigns"}).click();
+  const view=page.getByRole("region",{name:"Manage campaigns"});await view.getByRole("combobox",{name:"Campaign",exact:true}).selectOption("onboarding");
+  const numbers=view.getByRole("region",{name:"Campaign numbers"});await expect(numbers.getByText("Awaiting approval")).toBeVisible();
+  await numbers.getByRole("button",{name:"Approve number"}).click();await expect(numbers.getByText("Approved",{exact:true})).toBeVisible();expect(approved).toBe(true);
+});
