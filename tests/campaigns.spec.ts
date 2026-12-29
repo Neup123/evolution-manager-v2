@@ -911,7 +911,7 @@ test("operator reviews pauses and reconciles held follow-ups safely",async({page
   await section.getByRole("button",{name:"Confirm action"}).click();await expect(section.getByRole("status")).toContainText("Opt-out threshold crossed");
   await section.getByRole("button",{name:"Review release",exact:true}).click();
   await section.getByLabel("Operator").fill("Reviewer");await section.getByLabel("Evidence and reason").fill("Verified all observations independently");
-  await expect(section.getByRole("button",{name:"Confirm action"})).toBeDisabled();await section.getByRole("checkbox").check();
+  await expect(section.getByRole("button",{name:"Confirm action"})).toBeDisabled();await section.getByRole("checkbox",{name:/I independently verified every observation/}).check();
   await section.getByRole("button",{name:"Confirm action"}).click();await expect(section.getByText("Unattributed sender: all numbers held")).toHaveCount(0);
   expect(writes[1]).toMatchObject({instanceId:"",target:"unattributed",generation:"hold-1",verifiedFalsePositive:true});
   await section.getByRole("button",{name:"Review skip"}).click();await section.getByLabel("Operator").fill("Reviewer");await section.getByLabel("Evidence and reason").fill("No reliable identity available");
@@ -961,4 +961,24 @@ test("operator records one independently verified false positive",async({page})=
   await expect(section.getByRole("status")).toContainText("Evidence reconciled");
   expect(submitted).toMatchObject({instanceId:"",generation:"version-1",observationId:"observation",archiveRecordId:"archive-record",resolution:"false_positive",verifiedFalsePositive:true});
   expect(submitted).not.toHaveProperty("phone");
+});
+
+test("operator attaches verified references while preserving an unresolved legacy hold",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
+  let generation="version-1";const writes:Record<string,unknown>[]=[];
+  await page.route("**/campaigns/operator/**",async r=>{
+    const path=new URL(r.request().url()).pathname;
+    if(path.endsWith("/evidence")){writes.push(r.request().postDataJSON());generation="version-2";return r.fulfill({json:{outcome:"attached"}});}
+    if(path.endsWith("/unattributed-observations"))return r.fulfill({json:[{id:"observation",jid:"123@lid",messageText:"STOP",observedAt:"2026-12-29T12:00:00Z",candidates:[]}]});
+    if(path.endsWith("/follow-ups")||path.endsWith("/audit"))return r.fulfill({json:[]});
+    return r.fulfill({json:{globalHold:{generation,legacyUntracked:true,observedAt:"2026-12-29T12:00:00Z"},numbers:[]}});
+  });
+  await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Manage campaigns"}).click();
+  const section=page.getByRole("region",{name:"Safety review"});await section.getByRole("button",{name:"Review number holds and follow-ups"}).click();await section.getByRole("button",{name:"Review keep",exact:true}).click();
+  await section.getByLabel("Operator").fill("Reviewer");await section.getByLabel("Evidence and reason").fill("Reviewed supporting case records");await section.getByLabel("Evidence reference").fill("case:42");
+  const attach=section.getByRole("button",{name:"Attach evidence to legacy hold"});await expect(attach).toBeDisabled();
+  await section.getByRole("checkbox",{name:/I independently checked this reference/}).check();await attach.click();
+  await expect(section.getByRole("status")).toContainText("hold remains in force");await expect(section.getByText("Unattributed sender: all numbers held")).toBeVisible();
+  expect(writes[0]).toMatchObject({instanceId:"",generation:"version-1",reference:"case:42",independentlyVerified:true});expect(writes[0]).not.toHaveProperty("phone");
 });
