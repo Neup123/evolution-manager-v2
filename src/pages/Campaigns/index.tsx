@@ -105,7 +105,7 @@ export default function Campaigns() {
   const [optOutKeywords,setOptOutKeywords]=useState<Record<string,string>>(restoredDraft.optOutKeywords ?? {});
   const [optOutLines,setOptOutLines]=useState<Record<string,string>>(restoredDraft.optOutLines ?? {});
   const optOutDefaults=useQuery({queryKey:["campaign-optout-defaults"],enabled:view==="create",retry:false,queryFn:async()=>{const {data}=await apiGlobal.get("/campaigns/opt-out-line-defaults");return data as Record<string,{text:string;keyword:string}>;}});
-  const shownOptOutLine=optOutLines[templateLanguage]??optOutDefaults.data?.[templateLanguage.toLowerCase().split("-")[0]]?.text??optOutDefaults.data?.en?.text??"";
+  const shownOptOutLine=optOutLines[templateLanguage]??optOutDefaults.data?.[templateLanguage.toLowerCase().split("-")[0]]?.text??(optOutDefaults.data?optOutLines[fallbackLanguage]:undefined)??optOutDefaults.data?.[fallbackLanguage.toLowerCase().split("-")[0]]?.text??optOutDefaults.data?.en?.text??"";
   const [cooldownDays,setCooldownDays]=useState<string>(restoredDraft.cooldownDays ?? "");
   const [campaignName,setCampaignName]=useState<string>(restoredDraft.campaignName ?? "");
   const [startDate,setStartDate]=useState<string>(restoredDraft.startDate ?? "");
