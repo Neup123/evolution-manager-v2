@@ -75,7 +75,7 @@ function NewDify({ resetTable }: { resetTable: () => void }) {
           <span className="hidden sm:inline">{t("dify.button.create")}</span>
         </Button>
       </DialogTrigger>
-      <DialogContent className="overflow-y-auto sm:max-h-[600px] sm:max-w-[740px]">
+      <DialogContent closeLabel={t("qrCode.button.close")} className="overflow-y-auto sm:max-h-[600px] sm:max-w-[740px]">
         <DialogHeader>
           <DialogTitle>{t("dify.form.title")}</DialogTitle>
         </DialogHeader>
