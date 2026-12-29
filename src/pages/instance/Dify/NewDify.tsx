@@ -70,7 +70,7 @@ function NewDify({ resetTable }: { resetTable: () => void }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm">
+        <Button size="sm" aria-label={t("dify.button.create")}>
           <PlusIcon size={16} className="mr-1" />
           <span className="hidden sm:inline">{t("dify.button.create")}</span>
         </Button>
