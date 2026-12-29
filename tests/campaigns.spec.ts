@@ -874,7 +874,12 @@ test("number template retains campaign hard cap and edits the existing warm-up",
   await expect(dialog.getByText(/nondecreasing whole-number caps/)).toBeVisible(); expect(saved).toBeUndefined();
   await expect(dialog.getByLabel("Maximum messages per hour (whole instance, optional)")).toHaveValue("12");
   await dialog.getByLabel("Warm-up daily caps").fill("5, 10, 15, 20");
+  await dialog.getByRole("spinbutton",{name:"Longest typing indicator (ms)"}).fill("40001");
+  await dialog.getByRole("button",{name:"Save template"}).click();
+  await expect(dialog).toBeVisible(); expect(saved).toBeUndefined();
+  await dialog.getByRole("spinbutton",{name:"Longest typing indicator (ms)"}).fill("40000");
   await dialog.getByRole("button",{name:"Save template"}).click(); await expect(dialog).toBeHidden();
   expect(saved.settings.campaigns).toEqual({...policy,warmup:{...policy.warmup,dailyCaps:[5,10,15,20]}});
   expect(saved.settings.automationSafety.rateLimit.instancePerHour).toBe(12);
+  expect(saved.settings.automationSafety.typing.maxMs).toBe(40000);
 });

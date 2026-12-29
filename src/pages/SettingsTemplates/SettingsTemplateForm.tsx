@@ -38,8 +38,8 @@ const schema = z
     mistakesOverride: z.boolean(),
     automationEnabled: z.boolean(),
     typingEnabled: z.boolean(),
-    typingMinMs: z.coerce.number().int().min(0).max(20000),
-    typingMaxMs: z.coerce.number().int().min(0).max(20000),
+    typingMinMs: z.coerce.number().int().min(0).max(40000),
+    typingMaxMs: z.coerce.number().int().min(0).max(40000),
     typingCharactersPerSecond: z.coerce.number().min(1).max(100),
     typingJitterPercent: z.coerce.number().int().min(0).max(25),
     typingPresence: z.enum(["composing", "recording"]),
@@ -282,7 +282,7 @@ export function SettingsTemplateForm({
             <FormSwitch name="typingApplyToMediaCaptions" label="Calculate typing duration for photo and video captions too" />
             <Grid>
               <Num name="typingMinMs" label="Shortest typing indicator (ms)" helper="The indicator stays visible for at least this long when enabled." />
-              <Num name="typingMaxMs" label="Longest typing indicator (ms)" helper="The indicator never lasts longer than this setting unless an explicit longer delay is supplied." />
+              <Num name="typingMaxMs" label="Longest typing indicator (ms)" helper="The indicator is limited to 40 seconds, including when a longer delay is supplied." />
               <Num name="typingCharactersPerSecond" label="Typing speed (characters per second)" helper="Used with message length to calculate typing duration. Lower values mean longer waits." />
               <Num name="typingJitterPercent" label="Random variation in typing time (%)" helper="For example, 20% varies a calculated 10-second wait between 8 and 12 seconds, before applying the minimum and maximum. This changes duration, not typing speed." />
               <FormSelect
