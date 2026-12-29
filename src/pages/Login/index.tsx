@@ -180,7 +180,7 @@ function Login() {
                 <Input
                   id="login-apiKey"
                   type="password"
-                  placeholder="Sua chave de API"
+                  placeholder={t("login.form.apiKey")}
                   disabled={submitting}
                   {...loginForm.register("apiKey")}
                 />
@@ -205,7 +205,7 @@ function Login() {
           <p>
             © {new Date().getFullYear()} Evolution API ·{" "}
             <a href="https://github.com/Neup123/evolution-api/tree/main/docs" target="_blank" rel="noreferrer" className="underline hover:text-primary">
-              Documentation
+              {t("sidebar.documentation")}
             </a>
           </p>
         </div>
