@@ -313,5 +313,292 @@
       "create": "יצירת חשבון",
       "creating": "יוצר..."
     }
+  },
+  "common": {
+    "search": "חיפוש..."
+  },
+  "sendMessage": {
+    "button": {
+      "send": "שליחה",
+      "sending": "שולח..."
+    },
+    "description": "שליחת הודעת טקסט מהחשבון",
+    "form": {
+      "message": {
+        "label": "הודעה",
+        "placeholder": "כתבו הודעה..."
+      },
+      "number": {
+        "label": "מספר כולל קידומת מדינה"
+      }
+    },
+    "title": "שליחת הודעה",
+    "toast": {
+      "error": "שגיאה בשליחת ההודעה",
+      "noToken": "אסימון החשבון אינו זמין",
+      "success": "ההודעה נשלחה בהצלחה"
+    },
+    "validation": {
+      "messageRequired": "יש להזין הודעה",
+      "numberRequired": "יש להזין מספר"
+    }
+  },
+  "qrCode": {
+    "button": {
+      "close": "סגירה",
+      "refresh": "רענון קוד QR",
+      "refreshing": "מרענן..."
+    },
+    "connected": {
+      "connectedAs": "מחובר בתור",
+      "description": "החשבון {{instanceName}} כבר מחובר",
+      "title": "החשבון מחובר"
+    },
+    "description": "סרקו את קוד ה־QR כדי לחבר את החשבון",
+    "generating": "יוצר קוד QR...",
+    "howTo": {
+      "step1": "פתחו את WhatsApp בטלפון",
+      "step2": "הקישו על תפריט או הגדרות",
+      "step3": "בחרו מכשירים מקושרים",
+      "step4": "הקישו על קישור מכשיר",
+      "step5": "כוונו את המצלמה אל קוד ה־QR",
+      "title": "איך מתחברים:"
+    },
+    "pairingCode": {
+      "generate": "יצירת קוד",
+      "generating": "יוצר...",
+      "hint": "הזינו מספר עם קידומת מדינה (לדוגמה 5511999999999) לקבלת קוד צימוד",
+      "label": "קוד צימוד",
+      "title": "התחברות באמצעות קוד צימוד"
+    },
+    "title": "התחברות באמצעות קוד QR",
+    "toast": {
+      "pairingError": "שגיאה ביצירת קוד הצימוד",
+      "pairingSuccess": "קוד הצימוד נוצר",
+      "refreshError": "שגיאה ברענון קוד ה־QR",
+      "refreshSuccess": "קוד ה־QR רוענן"
+    },
+    "waiting": "ממתין לקוד QR..."
+  },
+  "table": {
+    "loading": "טוען...",
+    "noResults": "לא נמצאו תוצאות"
+  },
+  "sessions": {
+    "actions": {
+      "sendMessage": "שליחת הודעה"
+    },
+    "empty": "לא נמצאו שיחות",
+    "filters": {
+      "apply": "החלת מסננים",
+      "clear": "ניקוי",
+      "custom": {
+        "days": "ימים",
+        "hours": "שעות",
+        "less": "פחות מ־",
+        "minutes": "דקות",
+        "more": "יותר מ־",
+        "valuePlaceholder": "ערך"
+      },
+      "name": "סינון לפי שם",
+      "namePlaceholder": "סינון לפי שם",
+      "number": "סינון לפי מספר",
+      "numberPlaceholder": "סינון לפי מספר",
+      "status": "סינון לפי סטטוס",
+      "statusOptions": {
+        "all": "כל הסטטוסים",
+        "closed": "סגור",
+        "opened": "פתוח",
+        "paused": "מושהה"
+      },
+      "time": "סינון לפי זמן",
+      "timeOptions": {
+        "10": "10 הדקות האחרונות",
+        "15": "15 הדקות האחרונות",
+        "20": "20 הדקות האחרונות",
+        "30": "30 הדקות האחרונות",
+        "5": "5 הדקות האחרונות",
+        "60": "60 הדקות האחרונות",
+        ">120": "יותר משעתיים",
+        ">1440": "יותר מ־24 שעות",
+        ">300": "יותר מ־5 שעות",
+        ">60": "יותר מ־60 דקות",
+        "all": "כל זמן",
+        "custom": "מותאם אישית"
+      },
+      "title": "מסננים מתקדמים"
+    },
+    "mass": {
+      "apply": "החלה על הנבחרים",
+      "error": "עדכון הסטטוס המרוכז נכשל",
+      "newStatus": "סטטוס חדש",
+      "noneSelected": "בחרו שיחה אחת לפחות",
+      "selectAll": "בחירת הכול",
+      "selected": "נבחרו {{count}}",
+      "success": "הסטטוס עודכן לשיחות שנבחרו",
+      "title": "פעולות מרוכזות"
+    },
+    "pagination": {
+      "perPage": "בכל עמוד",
+      "showAll": "הצגת הכול",
+      "showLess": "הצגת פחות",
+      "showMore": "טעינת עוד",
+      "showing": "מוצגים {{shown}} מתוך {{total}}"
+    },
+    "send": {
+      "empty": "כתבו הודעה לפני השליחה",
+      "error": "שליחת ההודעה נכשלה",
+      "messagePlaceholder": "כתבו הודעה",
+      "send": "שליחה",
+      "sending": "שולח...",
+      "success": "ההודעה נשלחה בהצלחה",
+      "title": "שליחת הודעה",
+      "to": "אל"
+    }
+  },
+  "webhook": {
+    "button": {
+      "add": "הוספת Webhook",
+      "remove": "הסרת Webhook",
+      "save": "שמירה",
+      "saving": "שומר..."
+    },
+    "description": "שליחת כל אירוע WhatsApp ליעד עצמאי אחד או יותר.",
+    "form": {
+      "base64": {
+        "description": "שליחת נתוני מדיה בפורמט base64 ב־Webhook",
+        "label": "Webhook Base64"
+      },
+      "byEvents": {
+        "description": "שליחת כל אירוע לכתובת שנוצרת מהוספת שם האירוע לסוף כתובת הבסיס",
+        "label": "Webhook לפי אירועים",
+        "n8nWarning": "צומתי Webhook של n8n תואמים נתיב מדויק ואינם קולטים נתיבי משנה שנוספו. צרו נתיב Webhook מדויק לכל אירוע, או כבו Webhook לפי אירועים כדי לשלוח כל אירוע שנבחר לכתובת שלמעלה. דוגמה לכתובת מסירה:"
+      },
+      "enabled": {
+        "description": "הפעלה או השבתה של ה־Webhook",
+        "label": "מופעל"
+      },
+      "events": {
+        "label": "אירועים"
+      },
+      "name": {
+        "label": "שם Webhook"
+      },
+      "url": {
+        "label": "כתובת URL",
+        "n8nTestWarning": "זוהי כתובת בדיקה של n8n. היא מקבלת אירועים רק כאשר Listen for test event פעיל. העתיקו את כתובת הייצור המכילה /webhook/ לפני שמירת ה־Webhook."
+      }
+    },
+    "status": {
+      "disabled": "מושבת",
+      "enabled": "מופעל",
+      "events": "אירועים"
+    },
+    "title": "יעדי Webhook",
+    "toast": {
+      "error": "אירעה שגיאה בהחלת ה־Webhook",
+      "success": "ה־Webhook הוחל בהצלחה"
+    }
+  },
+  "websocket": {
+    "button": {
+      "save": "שמירה",
+      "saving": "שומר..."
+    },
+    "form": {
+      "enabled": {
+        "description": "הפעלה או השבתה של WebSocket",
+        "label": "מופעל"
+      },
+      "events": {
+        "label": "אירועים"
+      }
+    },
+    "title": "WebSocket",
+    "toast": {
+      "error": "אירעה שגיאה בהחלת WebSocket",
+      "success": "WebSocket הוחל בהצלחה"
+    }
+  },
+  "rabbitmq": {
+    "button": {
+      "save": "שמירה",
+      "saving": "שומר..."
+    },
+    "form": {
+      "enabled": {
+        "description": "הפעלה או השבתה של RabbitMQ",
+        "label": "מופעל"
+      },
+      "events": {
+        "label": "אירועים"
+      }
+    },
+    "title": "RabbitMQ",
+    "toast": {
+      "error": "אירעה שגיאה בהחלת RabbitMQ",
+      "success": "RabbitMQ הוחל בהצלחה"
+    }
+  },
+  "sqs": {
+    "button": {
+      "save": "שמירה",
+      "saving": "שומר..."
+    },
+    "form": {
+      "enabled": {
+        "description": "הפעלה או השבתה של SQS",
+        "label": "מופעל"
+      },
+      "events": {
+        "label": "אירועים"
+      }
+    },
+    "title": "SQS",
+    "toast": {
+      "error": "אירעה שגיאה בהחלת SQS",
+      "success": "SQS הוחל בהצלחה"
+    }
+  },
+  "license": {
+    "callback": {
+      "activating": "המתינו בזמן שהרישיון מופעל.",
+      "back": "חזרה להתחברות",
+      "errorTitle": "שגיאת הפעלה",
+      "genericError": "הפעלת הרישיון נכשלה",
+      "missingCode": "קוד ההרשאה לא נמצא בכתובת",
+      "missingCredentials": "פרטי ההתחברות לא נמצאו. התחברו שוב.",
+      "retry": "נסו שוב",
+      "successDescription": "מעביר...",
+      "successTitle": "הרישיון הופעל",
+      "title": "מפעיל רישיון"
+    },
+    "checking": "בודק רישיון...",
+    "redirecting": "מעביר לרישום הרישיון...",
+    "registerFailed": "תחילת רישום הרישיון נכשלה",
+    "required": "נדרש רישיון"
+  },
+  "testInteractive": {
+    "errors": {
+      "invalidJson": "JSON לא תקין: {{message}}",
+      "missingNumber": "הזינו את מספר הנמען",
+      "unknown": "שליחת ההודעה נכשלה"
+    },
+    "number": "מספר הנמען",
+    "numberHint": "עם קידומת מדינה ואזור, ספרות בלבד (לדוגמה 5511999999999)",
+    "payload": "תוכן JSON הניתן לעריכה",
+    "requiresOpen": "זמין רק כאשר החשבון מחובר",
+    "send": "שליחה",
+    "sending": "שולח...",
+    "subtitle": "חשבון: {{instance}} ·",
+    "success": "ההודעה נשלחה (מזהה {{id}})",
+    "tabs": {
+      "carousel": "קרוסלה",
+      "cta": "CTA",
+      "list": "רשימה",
+      "pix": "PIX",
+      "reply": "תשובה"
+    },
+    "title": "בדיקת הודעות אינטראקטיביות"
   }
 }
