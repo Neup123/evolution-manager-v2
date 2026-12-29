@@ -282,6 +282,14 @@ export function SettingsTemplateForm({
           </div>
           <FormSwitch name="automationEnabled" label="Enable outbound safety policy" />
           <p className="text-sm text-muted-foreground" role="note">{campaignSafetyNotice}</p>
+          <div className="rounded-md border bg-muted/30 p-3 text-sm" aria-label={tr("Current template waits", "ההמתנות הנוכחיות בתבנית", "Τρέχουσες αναμονές προτύπου")}>
+            <p className="font-medium">{tr("Current template waits", "ההמתנות הנוכחיות בתבנית", "Τρέχουσες αναμονές προτύπου")}</p>
+            {!form.watch("automationEnabled") ? <p>{tr("Outbound safety is off, so the template's typing and recipient-gap values are currently ignored.", "הגנת השליחה כבויה, ולכן זמני ההקלדה וההמתנה לנמען שבתבנית אינם פעילים כעת.", "Η ασφάλεια αποστολής είναι ανενεργή, οπότε οι χρόνοι πληκτρολόγησης και αναμονής παραλήπτη του προτύπου αγνοούνται.")}</p> : <>
+              <p>{form.watch("typingEnabled") ? tr(`Typing: ${form.watch("typingMinMs")}–${form.watch("typingMaxMs")} ms, depending on message length and variation.`, `הקלדה: ${form.watch("typingMinMs")}–${form.watch("typingMaxMs")} אלפיות שנייה, בהתאם לאורך ההודעה ולשונות.`, `Πληκτρολόγηση: ${form.watch("typingMinMs")}–${form.watch("typingMaxMs")} ms, ανάλογα με το μήκος και τη διακύμανση.`) : tr("Typing wait: off.", "המתנת הקלדה: כבויה.", "Αναμονή πληκτρολόγησης: ανενεργή.")}</p>
+              <p>{tr(`Minimum gap for the same recipient: ${form.watch("minimumIntervalMs")} ms.`, `המתנה מזערית לאותו נמען: ${form.watch("minimumIntervalMs")} אלפיות שנייה.`, `Ελάχιστο διάστημα για τον ίδιο παραλήπτη: ${form.watch("minimumIntervalMs")} ms.`)}</p>
+            </>}
+            <p className="text-muted-foreground">{tr("Number-level restrictions and message-specific delays may be stricter. This is a template preview, not a live dispatch check.", "מגבלות המספר והשהיות של הודעה מסוימת עשויות להיות מחמירות יותר. זו תצוגת תבנית ולא בדיקת שליחה חיה.", "Οι περιορισμοί αριθμού και οι καθυστερήσεις μηνύματος μπορεί να είναι αυστηρότεροι. Αυτή είναι προεπισκόπηση προτύπου, όχι έλεγχος ζωντανής αποστολής.")}</p>
+          </div>
           <Group title="Typing indicator duration">
             <FormSwitch name="typingEnabled" label="Show typing status before sending" />
             <FormSwitch name="typingApplyToMediaCaptions" label="Calculate typing duration for photo and video captions too" />

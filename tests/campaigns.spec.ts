@@ -819,6 +819,7 @@ test("automation safety dialog wraps labels and every exit works at responsive w
     await page.setViewportSize({width,height:900});
     await open.click();
     await expect(dialog).toBeVisible();
+    await expect(dialog.getByText("Outbound safety is off, so the template's typing and recipient-gap values are currently ignored.")).toBeVisible();
     const notice=dialog.getByText("Campaigns require both outbound safety",{exact:false});
     await notice.scrollIntoViewIfNeeded();
     const label=dialog.getByText("Enable outbound safety policy",{exact:true});
