@@ -495,6 +495,7 @@ test("saving a campaign persists authored buttons and preserves text-only templa
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
   await page.route("**/campaigns/**",r=>{
     const url=r.request().url();
+    if(url.endsWith("/opt-out-line-defaults"))return r.fulfill({json:{en:{text:"To opt out, reply STOP.",keyword:"STOP"},he:{text:"להסרה, השיבו הסר.",keyword:"הסר"},el:{text:"Για εξαίρεση, απαντήστε παύση.",keyword:"παύση"}}});
     if(url.endsWith("/create")&&r.request().method()==="POST"){
       const body=r.request().postDataJSON();writes.push({url,body});saved={...body,id:"created-1"};return r.fulfill({status:201,json:saved});
     }
@@ -518,6 +519,9 @@ test("saving a campaign persists authored buttons and preserves text-only templa
   await draft.getByLabel("Follow-up to campaign (optional)").selectOption("parent-1");
   await draft.getByLabel("Cross-campaign cooldown (days)").fill("14");
   await draft.getByLabel("Message template").fill("Hello");
+  await expect(draft.getByLabel("Opt-out line (en)")).toHaveValue("To opt out, reply STOP.");
+  await draft.getByLabel("Opt-out line (en)").fill("Reply STOP to leave.");
+  await expect(draft.getByRole("complementary",{name:"Message preview"})).toContainText("Reply STOP to leave.");
   const buttons=draft.getByRole("group",{name:"Optional buttons (en)"});
   await buttons.getByLabel("Button ID").fill("yes");
   await buttons.getByLabel("Button label").fill("Yes please");
@@ -525,6 +529,8 @@ test("saving a campaign persists authored buttons and preserves text-only templa
   await draft.getByLabel("Add language code").fill("he");
   await draft.getByRole("button",{name:"Add language",exact:true}).click();
   await draft.getByLabel("Message template").fill("שלום");
+  await expect(draft.getByLabel("Opt-out line (he)")).toHaveValue("להסרה, השיבו הסר.");
+  await expect(draft.getByRole("complementary",{name:"Message preview"})).toContainText("להסרה, השיבו הסר.");
   await draft.getByLabel("Existing contacts and chats").check();
   await draft.getByLabel("Combine sources").selectOption("AND");
   await draft.getByLabel("Recipient region").fill("+1");
@@ -537,7 +543,7 @@ test("saving a campaign persists authored buttons and preserves text-only templa
   await expect(draft.getByText("Campaign saved and templates verified:",{exact:false})).toContainText("created-1");
   await expect(save).toBeDisabled();
   expect(writes).toHaveLength(1);
-  expect(writes[0].body).toEqual({name:"Outreach",startDate:"2027-01-05",endDate:"2027-01-15",sendingWindow:{startHour:10,endHour:21},audience:{sources:["imported","contacts"],combine:"AND"},templates:{en:{text:"Hello",buttons:[{id:"yes",label:"Yes please"}]},he:{text:"שלום"}},variableDefaults:{},fallbackLanguage:"en",participatingInstances:"all",defaultDailyCap:20,optOutPausePercent:3.5,followUpOfCampaignId:"parent-1",routingRules:[{dimension:"region",recipientValue:"+1",senderValue:"+1",enforcement:"mandatory"}],cooldownDays:14,optOutKeywords:{}});
+  expect(writes[0].body).toEqual({name:"Outreach",startDate:"2027-01-05",endDate:"2027-01-15",sendingWindow:{startHour:10,endHour:21},audience:{sources:["imported","contacts"],combine:"AND"},templates:{en:{text:"Hello",buttons:[{id:"yes",label:"Yes please"}]},he:{text:"שלום"}},variableDefaults:{},fallbackLanguage:"en",participatingInstances:"all",defaultDailyCap:20,optOutPausePercent:3.5,followUpOfCampaignId:"parent-1",routingRules:[{dimension:"region",recipientValue:"+1",senderValue:"+1",enforcement:"mandatory"}],cooldownDays:14,optOutKeywords:{},optOutLines:{en:"Reply STOP to leave."}});
 });
 
 test("campaign save blocks repeat submission when read-back differs",async({page})=>{

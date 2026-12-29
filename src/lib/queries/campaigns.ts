@@ -106,7 +106,7 @@ export type CampaignDefinitionDraft = {
   templates:Record<string,{text:string;buttons?:{id:string;label:string}[]}>;
   variableDefaults:Record<string,string>; fallbackLanguage:string; participatingInstances:"all";
   defaultDailyCap:number; optOutPausePercent?:number; followUpOfCampaignId?:string; routingRules:{dimension:"language"|"region";recipientValue:string;senderValue:string;enforcement:"prefer"|"mandatory"}[];
-  cooldownDays:number; optOutKeywords:Record<string,string[]>;
+  cooldownDays:number; optOutKeywords:Record<string,string[]>; optOutLines?:Record<string,string>;
 };
 export async function createCampaign(draft:CampaignDefinitionDraft):Promise<string> {
   const {data}=await apiGlobal.post("/campaigns/create",draft);
@@ -118,6 +118,7 @@ export async function confirmCampaignTemplates(id:string,draft:CampaignDefinitio
   if(data?.id!==id||!data.templates||typeof data.templates!=="object")return false;
   if(draft.optOutPausePercent!==undefined&&data.optOutPausePercent!==draft.optOutPausePercent)return false;
   if(draft.followUpOfCampaignId!==undefined&&data.followUpOfCampaignId!==draft.followUpOfCampaignId)return false;
+  if(draft.optOutLines&&Object.entries(draft.optOutLines).some(([lang,line])=>data.optOutLines?.[lang]!==line))return false;
   return Object.entries(draft.templates).every(([language,template])=>{
     const saved=data.templates[language];
     const buttons=template.buttons??[];
