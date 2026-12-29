@@ -939,3 +939,26 @@ test("operator verifies an unattributed observation against recorded archive evi
   expect(submitted).toMatchObject({instanceId:"",generation:"version-1",observationId:"observation",archiveRecordId:"archive-record",operator:"Reviewer"});
   expect(submitted).not.toHaveProperty("phone");
 });
+
+test("operator records one independently verified false positive",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
+  let submitted:Record<string,unknown>|undefined;
+  await page.route("**/campaigns/operator/**",async r=>{
+    const path=new URL(r.request().url()).pathname;
+    if(path.endsWith("/reconcile")){submitted=r.request().postDataJSON();return r.fulfill({json:{outcome:"reconciled",reason:"false_positive_recorded"}});}
+    if(path.endsWith("/unattributed-observations"))return r.fulfill({json:[{id:"observation",messageId:"message",jid:"123@lid",messageText:"Please stop by",observedAt:"2026-12-29T12:00:00Z",candidates:[{id:"archive-record",instanceName:"Sender A"}]}]});
+    if(path.endsWith("/follow-ups")||path.endsWith("/audit"))return r.fulfill({json:[]});
+    return r.fulfill({json:{globalHold:{generation:"version-1",observedAt:"2026-12-29T12:00:00Z"},numbers:[]}});
+  });
+  await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Manage campaigns"}).click();
+  const section=page.getByRole("region",{name:"Safety review"});await section.getByRole("button",{name:"Review number holds and follow-ups"}).click();
+  await section.getByRole("button",{name:"Review keep",exact:true}).click();await expect(section.getByText("Please stop by")).toBeVisible();
+  await section.getByRole("button",{name:"Review false positive"}).click();
+  const confirm=section.getByRole("button",{name:"Confirm false positive"});await expect(confirm).toBeDisabled();
+  await section.getByLabel("Operator").fill("Reviewer");await section.getByLabel("Evidence and reason").fill("Reviewed the original context independently");
+  await expect(confirm).toBeDisabled();await section.getByRole("checkbox",{name:/I reviewed this message/}).check();await confirm.click();
+  await expect(section.getByRole("status")).toContainText("Evidence reconciled");
+  expect(submitted).toMatchObject({instanceId:"",generation:"version-1",observationId:"observation",archiveRecordId:"archive-record",resolution:"false_positive",verifiedFalsePositive:true});
+  expect(submitted).not.toHaveProperty("phone");
+});
