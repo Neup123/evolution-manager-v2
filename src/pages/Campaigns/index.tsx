@@ -131,7 +131,7 @@ export default function Campaigns() {
     } catch { setDraftStorageError(true); }
   },[draftScope,templates,templateButtons,templateLanguage,fallbackLanguage,optOutKeywords,optOutLines,cooldownDays,campaignName,dailyCap,optOutPercent,followUpOf,startDate,endDate,startHour,endHour,saveUncertain,ruleValues,audience,routing,variableDefaults,savedId,saveBusy]);
   const creationDraft:CampaignTemplateDraft={text:templates[templateLanguage]??"",variableDefaults};
-  const previewLine=shownOptOutLine.replace(/\{\{\s*([\w.-]+)\s*\}\}/g,(_match,key:string)=>variableDefaults[key]||"["+key+"]").trim();
+  const previewLine=shownOptOutLine.replace(/\{\{\s*([\w.-]+)\s*\}\}/g,(_match,key:string)=>variableDefaults[key]||"["+key+"]").replace(/[\r\n\u2028\u2029]+/g," ").trim();
   const previewBody=creationDraft.text.replace(/\{\{\s*([\w.-]+)\s*\}\}/g,(_match,key:string)=>variableDefaults[key]||"["+key+"]").split(/\r?\n/).filter(part=>!previewLine||part.trim()!==previewLine).join("\n").trimEnd();
   type Selection={start:number;end:number};
   const templateRef=useRef<HTMLTextAreaElement>(null);
