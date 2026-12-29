@@ -283,6 +283,10 @@ test("planning selector and localized retry work at mobile, tablet and desktop w
     for(const width of [360,768,1280]){await page.setViewportSize({width,height:900});await page.screenshot({path:`screenshots/manager-planning-localized-${lang}-${width}.png`,fullPage:true});}
     await page.getByRole("navigation",{name:"Campaign views"}).getByRole("button").nth(3).click();
     await expect(page.getByRole("heading",{name:creation,exact:true})).toBeVisible();
+    const draft=page.getByRole("region",{name:"Campaign creation draft"});
+    await expect(draft.getByText(lang==="he"?"רשימת נמענים מיובאת":lang==="el"?"Εισαγόμενη λίστα παραληπτών":"Imported recipient list",{exact:true})).toBeVisible();
+    await expect(draft.getByLabel(lang==="he"?"שפת הנמען":lang==="el"?"Γλώσσα παραλήπτη":"Recipient language",{exact:true})).toBeVisible();
+    for(const width of [360,768,1280]){await page.setViewportSize({width,height:900});await page.screenshot({path:`screenshots/manager-creation-localized-${lang}-${width}.png`,fullPage:true});}
     if(lang==="el"){
       await page.getByRole("navigation",{name:"Campaign views"}).getByRole("button").nth(0).click();
       const manage=page.getByRole("region",{name:"Διαχείριση καμπανιών"});
