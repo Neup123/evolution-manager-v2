@@ -360,6 +360,8 @@ test("localized resources preserve keys, placeholders and routing literals",()=>
 
 test("synthetic Dify creation dialog localizes and exits across viewports",async({page})=>{
   test.setTimeout(120000);
+  const pageErrors: string[] = [];
+  page.on("pageerror", error => pageErrors.push(error.stack ?? error.message));
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");});
   await page.route("**/instance/fetchInstances*",r=>r.fulfill({json:[{id:"fixture",name:"fixture",token:"test-only",connectionStatus:"open"}]}));
   await page.route("**/dify/**",r=>new URL(r.request().url()).pathname.startsWith("/dify/")?r.fulfill({json:[]}):r.continue());
@@ -369,7 +371,7 @@ test("synthetic Dify creation dialog localizes and exits across viewports",async
     await page.screenshot({path:`screenshots/manager-dify-debug-${lang}.png`,fullPage:true});
     expect(page.url()).toContain("/manager/instance/fixture/dify");
     const trigger=page.getByRole("button",{name:"Dify",exact:true});
-    await expect(trigger).toBeVisible();
+    await expect(trigger, `Dify failed to render: ${pageErrors.join("\n")}`).toBeVisible();
     for(const width of [360,768,1280]){
       await page.setViewportSize({width,height:900}); await trigger.click();
       const dialog=page.getByRole("dialog"); await expect(dialog.getByRole("heading",{name:title})).toBeVisible();
