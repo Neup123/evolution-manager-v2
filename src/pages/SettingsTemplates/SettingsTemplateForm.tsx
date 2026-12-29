@@ -140,6 +140,7 @@ export function SettingsTemplateForm({
 }) {
   const { i18n } = useTranslation();
   const language = i18n.language.toLowerCase().split("-")[0];
+  const tr = (en: string, he: string, el: string) => language === "he" ? he : language === "el" ? el : en;
   const campaignSafetyNotice = language === "he" ? "שליחת קמפיינים דורשת שהגנת האוטומציה ומגבלת הפניות למספר יהיו פעילות. אם אחת מהן כבויה, המספר לא ייכלל בקמפיין כי לא ניתן לוודא את המכסה." : language === "el" ? "Οι καμπάνιες απαιτούν ενεργή προστασία αυτοματισμού και όριο νέων επαφών για τον αριθμό. Αν ένα από αυτά είναι ανενεργό, ο αριθμός αποκλείεται επειδή δεν μπορεί να ελεγχθεί το όριο." : "Campaigns require both outbound safety and the number’s outreach limit to be enabled. If either is off, the number is excluded because its daily usage cannot be verified.";
   const timeZoneList = useId();
   const form = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema), defaultValues: defaults });
@@ -297,8 +298,8 @@ export function SettingsTemplateForm({
           <Group title="Sending limits">
             <Grid>
               <Num name="instancePerMinute" label="Maximum messages per minute (whole instance)" helper="Counts messages to all recipients together." />
-              <FormInput name="instancePerHour" label="Maximum messages per hour (whole instance, optional)"><Input type="number" min={1} max={1000000} step={1} placeholder="No additional hourly limit" /></FormInput>
-              <p className="text-sm text-muted-foreground">Counts all sent messages, including campaigns, in a rolling hour. Pending and delivery-unknown sends also occupy capacity until resolved or their audit record is removed. Existing per-minute and daily limits continue to apply.</p>
+              <FormInput name="instancePerHour" label={tr("Maximum messages per hour (whole instance, optional)", "מספר הודעות מרבי בשעה (לכל המספר, רשות)", "Μέγιστα μηνύματα ανά ώρα (όλος ο αριθμός, προαιρετικό)")}><Input type="number" min={1} max={1000000} step={1} placeholder="No additional hourly limit" /></FormInput>
+              <p className="text-sm text-muted-foreground">{tr("Counts all sent messages, including campaigns, in a rolling hour. Pending and delivery-unknown sends also occupy capacity until resolved or their audit record is removed. Existing per-minute and daily limits continue to apply.", "סופר את כל ההודעות שנשלחו, כולל קמפיינים, בשעה מתגלגלת. גם שליחות ממתינות או שתוצאתן אינה ידועה תופסות מקום עד לבירור או למחיקת רישום המעקב. המגבלות הקיימות לדקה וליום ממשיכות לחול.", "Μετρά όλα τα μηνύματα που στάλθηκαν, και καμπάνιες, σε κυλιόμενη ώρα. Εκκρεμείς ή αβέβαιες αποστολές δεσμεύουν επίσης χωρητικότητα μέχρι να επιλυθούν ή να διαγραφεί η εγγραφή ελέγχου. Τα όρια ανά λεπτό και ημέρα εξακολουθούν να ισχύουν.")}</p>
               <Num name="instancePerDay" label="Maximum messages per 24 hours (whole instance)" helper="Counts messages to all recipients together in a rolling 24-hour window." />
               <Num name="recipientPerMinute" label="Maximum messages per minute to one recipient" helper="Counts messages to each recipient separately." />
               <Num name="recipientPerDay" label="Maximum messages per 24 hours to one recipient" helper="Counts messages to each recipient separately in a rolling 24-hour window." />
@@ -306,17 +307,17 @@ export function SettingsTemplateForm({
               <p className="text-sm text-muted-foreground">The server allows one send at a time per instance. The instance-wide gap is configured on the server, not in this template.</p>
             </Grid>
           </Group>
-          <Group title="Campaign number protections">
-            <p className="text-sm text-muted-foreground">Optional limits for campaigns using this number. Daily limits count distinct new or inactive contacts in a rolling 24-hour window. The strictest number, outreach and campaign limit applies.</p>
-            <FormSwitch name="campaignOverride" label="Configure campaign number policy" />
+          <Group title={tr("Campaign number protections", "הגנות קמפיין למספר", "Προστασία αριθμού για καμπάνιες")}>
+            <p className="text-sm text-muted-foreground">{tr("Optional limits for campaigns using this number. Daily limits count distinct new or inactive contacts in a rolling 24-hour window. The strictest number, outreach and campaign limit applies.", "מגבלות אופציונליות לקמפיינים המשתמשים במספר זה. המגבלה היומית סופרת אנשי קשר חדשים או לא פעילים בחלון מתגלגל של 24 שעות. המגבלה המחמירה ביותר חלה.", "Προαιρετικά όρια για καμπάνιες που χρησιμοποιούν τον αριθμό. Το ημερήσιο όριο μετρά διαφορετικές νέες ή ανενεργές επαφές σε κυλιόμενο 24ωρο. Ισχύει το αυστηρότερο όριο.")}</p>
+            <FormSwitch name="campaignOverride" label={tr("Configure campaign number policy", "הגדרת מדיניות קמפיין למספר", "Ρύθμιση πολιτικής καμπανιών για τον αριθμό")} />
             {form.watch("campaignOverride") && <>
-              <FormSwitch name="campaignAllowed" label="Allow campaigns to use this number" />
+              <FormSwitch name="campaignAllowed" label={tr("Allow campaigns to use this number", "אפשר שימוש במספר בקמפיינים", "Να επιτρέπεται η χρήση του αριθμού σε καμπάνιες")} />
               <Grid>
-                <FormInput name="campaignDailyCap" label="Number cold-opening cap (optional)"><Input type="number" min={0} step={1} placeholder="No additional cap" /></FormInput>
-                <FormInput name="warmupStart" label="Warm-up start (UTC)"><Input placeholder="2027-01-01T00:00:00Z" /></FormInput>
-                <FormInput name="warmupCaps" label="Warm-up daily caps"><Input placeholder="10, 20, 30" /></FormInput>
+                <FormInput name="campaignDailyCap" label={tr("Number cold-opening cap (optional)", "מכסת פניות חדשות למספר (רשות)", "Όριο νέων επαφών αριθμού (προαιρετικό)")}><Input type="number" min={0} step={1} placeholder="No additional cap" /></FormInput>
+                <FormInput name="warmupStart" label={tr("Warm-up start (UTC)", "תחילת חימום (UTC)", "Έναρξη προθέρμανσης (UTC)")}><Input placeholder="2027-01-01T00:00:00Z" /></FormInput>
+                <FormInput name="warmupCaps" label={tr("Warm-up daily caps", "מכסות חימום יומיות", "Ημερήσια όρια προθέρμανσης")}><Input placeholder="10, 20, 30" /></FormInput>
               </Grid>
-              <p className="text-sm text-muted-foreground">Enter one cap per consecutive 24-hour period, in nondecreasing order. After the last period, the warm-up ends; existing hard limits still apply. Leave both warm-up fields empty to disable it.</p>
+              <p className="text-sm text-muted-foreground">{tr("Enter one cap per consecutive 24-hour period, in nondecreasing order. After the last period, the warm-up ends; existing hard limits still apply. Leave both warm-up fields empty to disable it.", "הזינו מכסה לכל פרק רצוף של 24 שעות, בסדר שאינו יורד. לאחר הפרק האחרון החימום מסתיים והמגבלות הקיימות ממשיכות לחול. השאירו את שני השדות ריקים לביטול החימום.", "Εισάγετε ένα όριο ανά διαδοχικό 24ωρο, σε μη φθίνουσα σειρά. Μετά την τελευταία περίοδο η προθέρμανση τελειώνει και τα υπάρχοντα όρια παραμένουν. Αφήστε και τα δύο πεδία κενά για απενεργοποίηση.")}</p>
             </>}
           </Group>
           <Group title="Limits for new or inactive contacts">
