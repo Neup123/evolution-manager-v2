@@ -251,7 +251,9 @@ test("planning selector and localized retry work at mobile, tablet and desktop w
     const select=page.getByLabel(selector,{exact:true});
     await expect(page.getByRole("region",{name:"Planning preview"}).locator('bdi[dir="ltr"]').filter({hasText:"09:00–22:00"})).toBeVisible();
     for(const width of [360,768,1280]){
-      await page.setViewportSize({width,height:900}); const box=await select.boundingBox();
+      await page.setViewportSize({width,height:900});
+      if(width>=768)await expect(page.getByText(lang==="he"?"כל הזכויות שמורות":lang==="el"?"Με την επιφύλαξη κάθε δικαιώματος":"All rights reserved",{exact:false})).toBeVisible();
+      const box=await select.boundingBox();
       expect(box!.height).toBeGreaterThanOrEqual(44); expect(box!.x).toBeGreaterThanOrEqual(0); expect(box!.x+box!.width).toBeLessThanOrEqual(width+1);
       await select.selectOption("other"); await expect(select).toHaveValue("other"); await select.selectOption("demo");
       const languageMenu=page.locator("button:has(svg.lucide-languages)");
