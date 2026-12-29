@@ -886,3 +886,35 @@ test("number template retains campaign hard cap and edits the existing warm-up",
   expect(saved.settings.automationSafety.rateLimit.instancePerHour).toBe(12);
   expect(saved.settings.automationSafety.typing.maxMs).toBe(40000);
 });
+
+test("operator reviews pauses and reconciles held follow-ups safely",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
+  let held=true,followup=true;const writes:Record<string,unknown>[]=[];
+  await page.route("**/campaigns/operator/**",async r=>{
+    const path=new URL(r.request().url()).pathname;
+    if(r.request().method()==="POST"){
+      const body=r.request().postDataJSON();writes.push(body);
+      if(body.target==="pause")return r.fulfill({status:409,json:{outcome:"blocked",reason:"threshold_crossed"}});
+      if(body.target==="unattributed"){held=false;return r.fulfill({json:{outcome:"released"}});}
+      followup=false;return r.fulfill({json:{outcome:"skipped"}});
+    }
+    if(path.endsWith("/audit"))return r.fulfill({json:[]});
+    if(path.endsWith("/follow-ups"))return r.fulfill({json:followup?[{campaignId:"c",campaignName:"Follow-up",parentCampaignId:"p",phone:"+12025550101",reason:"unavailable"}]:[]});
+    return r.fulfill({json:{...(held?{globalHold:{generation:"hold-1",observedAt:"2026-12-29T12:00:00Z"}}:{}),numbers:[{instanceId:"sender",name:"Sender A",decision:"paused",reason:"threshold_crossed",pause:{generation:"pause-1",pausedAt:"2026-12-29T12:00:00Z",threshold:25,numerator:1,denominator:4}}]}});
+  });
+  await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Manage campaigns"}).click();
+  const section=page.getByRole("region",{name:"Safety review"});await section.getByRole("button",{name:"Review number holds and follow-ups"}).click();
+  await section.getByRole("button",{name:"Review release pause"}).click();
+  await section.getByLabel("Operator").fill("Reviewer");await section.getByLabel("Evidence and reason").fill("Reviewed recorded evidence");
+  await section.getByRole("button",{name:"Confirm action"}).click();await expect(section.getByRole("status")).toContainText("Opt-out threshold crossed");
+  await section.getByRole("button",{name:"Review release",exact:true}).click();
+  await section.getByLabel("Operator").fill("Reviewer");await section.getByLabel("Evidence and reason").fill("Verified all observations independently");
+  await expect(section.getByRole("button",{name:"Confirm action"})).toBeDisabled();await section.getByRole("checkbox").check();
+  await section.getByRole("button",{name:"Confirm action"}).click();await expect(section.getByText("Unattributed sender: all numbers held")).toHaveCount(0);
+  expect(writes[1]).toMatchObject({instanceId:"",target:"unattributed",generation:"hold-1",verifiedFalsePositive:true});
+  await section.getByRole("button",{name:"Review skip"}).click();await section.getByLabel("Operator").fill("Reviewer");await section.getByLabel("Evidence and reason").fill("No reliable identity available");
+  await section.getByRole("button",{name:"Confirm action"}).click();await expect(section.getByText("No held follow-ups.")).toBeVisible();
+  expect(writes[2]).toMatchObject({campaignId:"c",phone:"+12025550101",action:"skip"});
+});
