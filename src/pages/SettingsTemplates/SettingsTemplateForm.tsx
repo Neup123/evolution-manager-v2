@@ -76,8 +76,7 @@ const schema = z
   })
   .refine((v) => v.typingMinMs <= v.typingMaxMs, { path: ["typingMaxMs"], message: "Maximum must be at least minimum" })
   .refine((v) => !v.mistakesOverride || mistakesBounds(v), mistakesBoundsError)
-  .refine((v) => !v.campaignOverride || (!v.warmupStart && !v.warmupCaps) || validWarmup(v.warmupStart, v.warmupCaps), { path: ["warmupCaps"], message: "Enter a valid UTC start and 1–366 nondecreasing whole-number caps (0–100000)." })
-  .refine((v) => !v.campaignOverride || !v.campaignAllowed || (v.automationEnabled && v.outreachEnabled && validWarmup(v.warmupStart, v.warmupCaps)), { path: ["warmupCaps"], message: "Campaign-enabled numbers require a warm-up and enabled safety tracking." });
+  .refine((v) => !v.campaignOverride || (!v.warmupStart && !v.warmupCaps) || validWarmup(v.warmupStart, v.warmupCaps), { path: ["warmupCaps"], message: "Enter a valid UTC start and 1–366 nondecreasing whole-number caps (0–100000)." });
 type Values = z.infer<typeof schema>;
 const defaults: Values = {
   name: "",
@@ -324,7 +323,7 @@ export function SettingsTemplateForm({
                 <FormInput name="warmupCaps" label={tr("Warm-up daily caps", "מכסות חימום יומיות", "Ημερήσια όρια προθέρμανσης")}><Input placeholder="10, 20, 30" /></FormInput>
               </Grid>
               <p className="text-sm text-muted-foreground">{tr("When unset, an attributed opt-out holds sending until a threshold is set. Campaigns can only lower this threshold. A paused number stays paused until reviewed.", "ללא סף, בקשת הסרה משויכת תשהה שליחה עד להגדרת סף. קמפיין יכול רק להחמיר את הסף. מספר שהושהה נשאר מושהה עד לבדיקה.", "Χωρίς όριο, μια συσχετισμένη εξαίρεση αναστέλλει την αποστολή μέχρι να οριστεί όριο. Η καμπάνια μπορεί μόνο να το μειώσει. Ο αριθμός παραμένει σε παύση μέχρι να ελεγχθεί.")}</p>
-              <p className="text-sm text-muted-foreground">{tr("Campaign-enabled numbers require a warm-up and enabled safety tracking. Enter one cap per consecutive 24-hour period, in nondecreasing order. After the last period, existing hard limits still apply.", "מספר שמורשה לקמפיינים חייב תבנית חימום ומעקב בטיחות פעיל. הזינו מכסה לכל פרק רצוף של 24 שעות בסדר שאינו יורד. לאחר החימום המגבלות הקיימות ממשיכות לחול.", "Οι αριθμοί καμπάνιας απαιτούν προθέρμανση και ενεργή παρακολούθηση ασφάλειας. Εισάγετε ένα όριο ανά διαδοχικό 24ωρο σε μη φθίνουσα σειρά.")}</p>
+              <p className="text-sm text-muted-foreground">{tr("Enter one cap per consecutive 24-hour period, in nondecreasing order. After the last period, the warm-up ends; existing hard limits still apply. Leave both warm-up fields empty to disable it.", "הזינו מכסה לכל פרק רצוף של 24 שעות, בסדר שאינו יורד. לאחר הפרק האחרון החימום מסתיים והמגבלות הקיימות ממשיכות לחול. השאירו את שני השדות ריקים לביטול החימום.", "Εισάγετε ένα όριο ανά διαδοχικό 24ωρο, σε μη φθίνουσα σειρά. Μετά την τελευταία περίοδο η προθέρμανση τελειώνει και τα υπάρχοντα όρια παραμένουν. Αφήστε και τα δύο πεδία κενά για απενεργοποίηση.")}</p>
             </>}
           </Group>
           <Group title="Limits for new or inactive contacts">

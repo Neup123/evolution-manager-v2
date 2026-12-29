@@ -62,7 +62,7 @@ test("planning view shows server-provided capacity and handles unavailable data"
   const capacity=view.getByRole("region",{name:"Sending number capacity"});
   await expect(capacity.getByRole("row",{name:"sender-a 25 40 25 10 15 4 11"})).toBeVisible();
   await expect(capacity.getByRole("row",{name:"sender-b Not set 40 40 40 0 0 0"})).toBeVisible();
-  await expect(capacity.getByText("Cold-opening counts are a snapshot.",{exact:false})).toBeVisible();
+  await expect(capacity.getByText("Used counts distinct new or dormant recipients across all sends in a rolling 24 hours",{exact:false})).toBeVisible();
   await page.screenshot({path:"screenshots/manager-planning-capacity.png",fullPage:true});
   for(const width of [360,768,1280]){
     await page.setViewportSize({width,height:900});
