@@ -198,7 +198,7 @@ export default function Campaigns() {
       created=await createCampaign(payload);
       if(!await confirmCampaignTemplates(created,payload))throw new Error("Template verification failed");
       setSavedId(created);await catalog.refetch();
-    }catch{setSaveUncertain(true);setSaveError(created?"Campaign "+created+" was created, but its saved templates could not be verified. Check the campaign before retrying.":"Save could not be confirmed. Check the campaign list before retrying to avoid duplicates.");}
+    }catch(error){const status=(error as {response?:{status?:number}})?.response?.status;if(!created&&status===400){setSaveUncertain(false);setSaveError(tr("Campaign was not saved. Check that each opt-out line contains a configured response word and review the other fields.","הקמפיין לא נשמר. בדקו שבכל שורת הסרה יש מילת תגובה מוגדרת ובדקו את יתר השדות.","Η καμπάνια δεν αποθηκεύτηκε. Ελέγξτε ότι κάθε γραμμή εξαίρεσης περιέχει μια καθορισμένη λέξη απάντησης και ελέγξτε τα υπόλοιπα πεδία."));}else{setSaveUncertain(true);setSaveError(created?"Campaign "+created+" was created, but its saved templates could not be verified. Check the campaign before retrying.":"Save could not be confirmed. Check the campaign list before retrying to avoid duplicates.");}}
     finally{setSaveBusy(false);}
   }
   const {query:variableFields,recipientVariables,advancedVariables,variableLabel,variableExample}=useVariableCatalog();

@@ -1006,3 +1006,26 @@ test("running campaign requires explicit approval for a ready new number",async(
   const numbers=view.getByRole("region",{name:"Campaign numbers"});await expect(numbers.getByText("Awaiting approval")).toBeVisible();
   await numbers.getByRole("button",{name:"Approve number"}).click();await expect(numbers.getByText("Approved",{exact:true})).toBeVisible();expect(approved).toBe(true);
 });
+
+test("invalid opt-out wording can be corrected after a confirmed rejection",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  let attempts=0;let saved:Record<string,unknown>|null=null;
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/**",r=>{
+    const url=r.request().url();
+    if(url.endsWith("/opt-out-line-defaults"))return r.fulfill({json:{en:{text:"To opt out, reply STOP.",keyword:"STOP"}}});
+    if(url.endsWith("/create")&&r.request().method()==="POST"){
+      attempts++;if(attempts===1)return r.fulfill({status:400,json:{message:"Invalid campaign"}});
+      saved={...r.request().postDataJSON(),id:"corrected"};return r.fulfill({status:201,json:saved});
+    }
+    if(url.endsWith("/corrected"))return r.fulfill({json:saved});
+    return r.fulfill({status:404,json:{}});
+  });
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
+  await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Create campaign",exact:true}).click();
+  const draft=page.getByRole("region",{name:"Campaign creation draft"});await draft.getByLabel("Campaign name").fill("Test");await draft.getByLabel("Daily cap per number").fill("10");await draft.getByLabel("Cross-campaign cooldown (days)").fill("14");await draft.getByLabel("Message template").fill("Hello");
+  await draft.getByLabel("Opt-out line (en)").fill("Reply NO.");await draft.getByRole("button",{name:"Save campaign"}).click();
+  await expect(draft.getByRole("alert")).toContainText("Campaign was not saved");await expect(draft.getByRole("button",{name:"Save campaign"})).toBeEnabled();
+  await draft.getByLabel("Opt-out line (en)").fill("Reply STOP.");await draft.getByRole("button",{name:"Save campaign"}).click();
+  await expect(draft.getByText("Campaign saved and templates verified:",{exact:false})).toContainText("corrected");expect(attempts).toBe(2);
+});
