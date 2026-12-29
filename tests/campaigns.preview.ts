@@ -53,7 +53,7 @@ test("planning view shows server-provided capacity and handles unavailable data"
   await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:[]}}));
   await page.route("**/campaigns/demo/preview",r=>{
     methods.push(r.request().method());
-    const values=[{instanceId:"sender-a",privateDailyCap:25,campaignDailyCap:40,effectiveCap:25,coldOpeningsUsed:10,remaining:15,projectedColdOpenings:4,projectedRemaining:11},{instanceId:"sender-b",privateDailyCap:null,campaignDailyCap:40,effectiveCap:40,coldOpeningsUsed:40,remaining:0,projectedColdOpenings:0,projectedRemaining:0}];
+    const values=[{instanceId:"sender-a",privateDailyCap:25,campaignDailyCap:40,campaignWarmupDailyCap:12,effectiveHourlyCap:3,hourlyUsed:2,effectiveCap:25,coldOpeningsUsed:10,remaining:15,projectedColdOpenings:4,projectedRemaining:11},{instanceId:"sender-b",privateDailyCap:null,campaignDailyCap:40,effectiveCap:40,coldOpeningsUsed:40,remaining:0,projectedColdOpenings:0,projectedRemaining:0}];
     const numbers=response===0?values:response===1?undefined:response===2?[{...values[0],remaining:-1}]:[];
     response++;
     return r.fulfill({json:{asOf:"2026-12-25T10:00:00Z",recipientCount:1,assignedCount:1,assignments:[{phone:"+12025550101",instanceId:"sender-a",language:"en"}],...(numbers===undefined?{}:{numbers})}});
@@ -63,15 +63,15 @@ test("planning view shows server-provided capacity and handles unavailable data"
   await page.getByRole("button",{name:"Planning preview",exact:true}).click();
   const view=page.getByRole("region",{name:"Planning preview"});
   const capacity=view.getByRole("region",{name:"Sending number capacity"});
-  await expect(capacity.getByRole("row",{name:"sender-a 25 40 25 10 15 4 11"})).toBeVisible();
-  await expect(capacity.getByRole("row",{name:"sender-b Not set 40 40 40 0 0 0"})).toBeVisible();
+  await expect(capacity.getByRole("row",{name:"sender-a 25 40 12 3 / 2 25 10 15 4 11"})).toBeVisible();
+  await expect(capacity.getByRole("row",{name:"sender-b Not set 40 — — / — 40 40 0 0 0"})).toBeVisible();
   await expect(capacity.getByText("Used counts distinct new or dormant recipients across all sends in a rolling 24 hours",{exact:false})).toBeVisible();
   await page.screenshot({path:"screenshots/manager-planning-capacity.png",fullPage:true});
   for(const width of [360,768,1280]){
     await page.setViewportSize({width,height:900});
     const table=capacity.getByRole("region",{name:"Capacity table"});
     const headers=table.getByRole("columnheader");
-    await expect(headers).toHaveCount(8);
+    await expect(headers).toHaveCount(10);
     const boxes=await headers.evaluateAll(items=>items.map(item=>({left:item.getBoundingClientRect().left,right:item.getBoundingClientRect().right})));
     for(let i=1;i<boxes.length;i++)expect(boxes[i-1].right).toBeLessThanOrEqual(boxes[i].left+1);
     await table.focus(); await expect(table).toBeFocused();
