@@ -342,7 +342,7 @@ test("localized resources preserve keys, placeholders and routing literals",()=>
     return out;
   };
   const en=flatten(read("en-US"));
-  const areas=new Set(["common","sendMessage","qrCode","table","sessions","webhook","websocket","rabbitmq","sqs","license","testInteractive","chatwoot","dify","evoai","evolutionBot"]);
+  const areas=new Set(["common","sendMessage","qrCode","table","sessions","webhook","websocket","rabbitmq","sqs","license","testInteractive","chatwoot","dify","evoai","evolutionBot","flowise","n8n","openai","typebot"]);
   const keys=Object.keys(en).filter(key=>areas.has(key.split(".")[0]));
   for(const language of ["he","el"]){
     const translated=flatten(read(language));
@@ -352,7 +352,7 @@ test("localized resources preserve keys, placeholders and routing literals",()=>
       expect(tokens(translated[key]),language+" "+key).toEqual(tokens(en[key]));
       for(const literal of ["/webhook/","5511999999999","#FINISH","1234567890@s.whatsapp.net"])if(en[key].includes(literal))expect(translated[key]).toContain(literal);
     }
-    for(const key of keys.filter(k=>/^(dify|evoai|evolutionBot)\.form\.examples\./.test(k)))expect(translated[key],language+" "+key).toBe(en[key]);
+    for(const key of keys.filter(k=>/^(dify|evoai|evolutionBot|flowise|n8n|openai|typebot)\.form\.examples\./.test(k)))expect(translated[key],language+" "+key).toBe(en[key]);
     expect(Object.keys(translated).filter(k=>k.startsWith("sessions.filters.timeOptions.")).sort())
       .toEqual(Object.keys(en).filter(k=>k.startsWith("sessions.filters.timeOptions.")).sort());
   }
@@ -383,6 +383,35 @@ test("synthetic Dify creation dialog localizes and exits across viewports",async
       await page.keyboard.press("Escape"); await expect(dialog).toBeHidden();
       await trigger.click(); await dialog.getByRole("button",{name:close,exact:true}).click(); await expect(dialog).toBeHidden();
       await trigger.click(); await page.mouse.click(2,20); await expect(dialog).toBeHidden();
+    }
+  }
+});
+
+test("remaining integration dialogs localize and exit at responsive widths",async({page})=>{
+  test.setTimeout(180000);
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");});
+  await page.route("**/instance/fetchInstances*",r=>new URL(r.request().url()).pathname === "/instance/fetchInstances" ? r.fulfill({json:[{id:"fixture",name:"fixture",token:"test-only",connectionStatus:"open"}]}) : r.continue());
+  for(const area of ["flowise","n8n","openai","typebot"]) await page.route(`**/${area}/**`,r=>new URL(r.request().url()).pathname.startsWith(`/${area}/`)?r.fulfill({json:[]}):r.continue());
+  const cases=[
+    {area:"flowise",button:"Flowise",titles:["Flowise חדש","Νέο Flowise"]},
+    {area:"n8n",button:"n8n",titles:["בוט n8n חדש","Νέο chatbot n8n"]},
+    {area:"openai",button:"OpenAI",titles:["OpenAI חדש","Νέο OpenAI"]},
+    {area:"typebot",button:"Typebot",titles:["Typebot חדש","Νέο Typebot"]},
+  ];
+  for(const {area,button,titles} of cases){
+    await page.goto(`/manager/instance/fixture/${area}`);
+    for(const [index,lang] of ["he","el"].entries()){
+      await page.evaluate(value=>localStorage.setItem("i18nextLng",value),lang); await page.reload();
+      const trigger=page.getByRole("button",{name:button,exact:true}); await expect(trigger).toBeVisible();
+      for(const width of [360,768,1280]){
+        await page.setViewportSize({width,height:900}); await trigger.click();
+        const dialog=page.getByRole("dialog"); await expect(dialog.getByRole("heading",{name:titles[index]})).toBeVisible();
+        const box=await dialog.boundingBox(); expect(box).not.toBeNull(); expect(box!.y).toBeGreaterThanOrEqual(0); expect(box!.y+box!.height).toBeLessThanOrEqual(900);
+        await page.screenshot({path:`screenshots/manager-${area}-${lang}-${width}.png`,fullPage:true});
+        await page.keyboard.press("Escape"); await expect(dialog).toBeHidden();
+        await trigger.click(); await dialog.getByRole("button",{name:index===0?"סגירה":"Κλείσιμο",exact:true}).click(); await expect(dialog).toBeHidden();
+        await trigger.click(); await page.mouse.click(2,20); await expect(dialog).toBeHidden();
+      }
     }
   }
 });

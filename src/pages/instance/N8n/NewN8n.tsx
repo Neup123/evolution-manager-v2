@@ -70,12 +70,12 @@ function NewN8n({ resetTable }: { resetTable: () => void }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm">
+        <Button size="sm" aria-label={t("n8n.button.create")}>
           <PlusIcon size={16} className="mr-1" />
           <span className="hidden sm:inline">{t("n8n.button.create")}</span>
         </Button>
       </DialogTrigger>
-      <DialogContent className="overflow-y-auto sm:max-h-[600px] sm:max-w-[740px]">
+      <DialogContent closeLabel={t("qrCode.button.close")} className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-h-[min(600px,calc(100dvh-2rem))] sm:max-w-[740px]">
         <DialogHeader>
           <DialogTitle>{t("n8n.form.title")}</DialogTitle>
         </DialogHeader>

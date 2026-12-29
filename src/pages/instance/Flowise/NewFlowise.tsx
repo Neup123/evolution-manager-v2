@@ -69,12 +69,12 @@ function NewFlowise({ resetTable }: { resetTable: () => void }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm">
+        <Button size="sm" aria-label={t("flowise.button.create")}>
           <PlusIcon size={16} className="mr-1" />
           <span className="hidden sm:inline">{t("flowise.button.create")}</span>
         </Button>
       </DialogTrigger>
-      <DialogContent className="overflow-y-auto sm:max-h-[600px] sm:max-w-[740px]">
+      <DialogContent closeLabel={t("qrCode.button.close")} className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-h-[min(600px,calc(100dvh-2rem))] sm:max-w-[740px]">
         <DialogHeader>
           <DialogTitle>{t("flowise.form.title")}</DialogTitle>
         </DialogHeader>
