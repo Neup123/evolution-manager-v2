@@ -22,7 +22,7 @@ test("planning preview refreshes read-only assignments without locking",async({p
   await expect(view.locator("time")).toHaveAttribute("datetime","2026-12-25T10:00:00Z");
   await expect(view.locator("time")).not.toContainText("2026-12-25T10:00:00Z");
   await expect(view.getByText("cooldown",{exact:true})).toBeVisible();
-  await expect(view.getByText("Outbound safety or outreach tracking is disabled for this number")).toBeVisible();
+  await expect(view.getByText("Outreach tracking is disabled for this number")).toBeVisible();
   await expect(view.getByRole("region",{name:"Variable sources"}).getByRole("row",{name:"contact.pushName 0 1 0 0 0 1"})).toBeVisible();
   const messages=view.getByRole("region",{name:"Message preview by recipient"});
   await messages.getByText("+12025550101").click();

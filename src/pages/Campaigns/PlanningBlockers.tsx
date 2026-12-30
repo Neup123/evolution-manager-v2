@@ -11,7 +11,7 @@ export function PlanningBlockers({blockers}:{blockers:unknown}){
   const {i18n}=useTranslation();
   const language=i18n.language.toLowerCase().split("-")[0];
   const tr=(en:string,he:string,el:string)=>language==="he"?he:language==="el"?el:en;
-  const disabled=language==="he"?"הגנת האוטומציה או מעקב הפניות כבויים במספר השולח":language==="el"?"Η προστασία αυτοματισμού ή η παρακολούθηση νέων επαφών είναι ανενεργή στον αριθμό αποστολής":"Outbound safety or outreach tracking is disabled for this number";
+  const disabled=language==="he"?"מעקב הפניות כבוי במספר השולח":language==="el"?"Η παρακολούθηση νέων επαφών είναι ανενεργή στον αριθμό αποστολής":"Outreach tracking is disabled for this number";
   if(!Array.isArray(blockers)||!blockers.every(isBlocker))return <span>{tr("Blocker details unavailable","פרטי החסמים אינם זמינים","Οι λεπτομέρειες εμποδίων δεν είναι διαθέσιμες")}</span>;
   if(!blockers.length)return <span>{tr("No blocker detail reported","לא דווח פירוט חסמים","Δεν αναφέρθηκαν λεπτομέρειες εμποδίων")}</span>;
   return <ul className="space-y-1">{blockers.map((blocker,index)=><li key={JSON.stringify([blocker.tier,blocker.reason,blocker.instanceId,blocker.dimension,index])}>
