@@ -283,7 +283,7 @@ test("planning selector and localized retry work at mobile, tablet and desktop w
     await expect(capTable.getByRole("row")).toHaveCount(2);
     await expect(page.getByRole("row").filter({hasText:"+302101234567"})).toContainText(lang==="he"?"חדש":lang==="el"?"Νέα επαφή":"New");
     const excluded=page.getByRole("row").filter({hasText:"+302101234568"});
-    await expect(excluded).toContainText(lang==="he"?"הגנת האוטומציה":lang==="el"?"Η προστασία αυτοματισμού":"Outbound safety");
+    await expect(excluded).toContainText(lang==="he"?"מעקב הפניות":lang==="el"?"Η παρακολούθηση νέων επαφών":"Outreach tracking");
     await expect(excluded).toContainText(lang==="he"?"מכסת מספר":lang==="el"?"Όριο αριθμού":"Number cap");
     await expect(excluded).toContainText(lang==="he"?"לא דווח שולח קודם":lang==="el"?"Δεν αναφέρθηκε προηγούμενος αποστολέας":"No previous sender reported");
     for(const width of [360,768,1280]){await page.setViewportSize({width,height:900});await page.screenshot({path:`screenshots/manager-planning-localized-${lang}-${width}.png`,fullPage:true});}
