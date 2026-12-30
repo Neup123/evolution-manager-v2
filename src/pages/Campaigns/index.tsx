@@ -21,6 +21,15 @@ import { useFetchInstances } from "@/lib/queries/instance/fetchInstances";
 import { newDraftCredentialScope } from "@/lib/queries/token";
 import { campaignHistory, campaignResults, campaignUnreadCounts, createCampaign, confirmCampaignTemplates, discoverCampaigns, listCampaignReplies, mergeHistory, sendCampaignReply, threadKey, type CampaignThread, type CampaignMessage } from "@/lib/queries/campaigns";
 
+function matchesConversation(row: CampaignThread, input: string) {
+  const query = input.trim().normalize("NFKC").toLocaleLowerCase();
+  if (!query) return true;
+  const name = (row.name ?? "").normalize("NFKC").toLocaleLowerCase();
+  if (name.includes(query)) return true;
+  const digits = query.replace(/[\s()+.-]/g, "");
+  return /^\d+$/.test(digits) && row.phone.replace(/\D/g, "").includes(digits);
+}
+
 const field = "min-w-0 rounded border bg-background p-2 text-sm";
 
 type CampaignVariableField = { key: string; label: string };
@@ -229,7 +238,7 @@ export default function Campaigns() {
   const [actor,setActor]=useState("");
   const [edits,setEdits]=useState<Record<string,{statusId:string;note:string}>>({});
   const edit=edits[selected]??{statusId:current?.statusId??(statuses.data?.some(status=>status.id==="needs-follow-up")?"needs-follow-up":""),note:current?.note??""};
-  const visible=rows.filter(r=>(!repliedOnly||r.replied===true||r.replies.some(reply=>reply.direction==="inbound"))&&(!phoneSearch.trim()||r.phone.replace(/[\s()+-]/g,"").includes(phoneSearch.replace(/[\s()+-]/g,""))||(r.name??"").toLocaleLowerCase().includes(phoneSearch.trim().toLocaleLowerCase()))&&(!statusFilter||(r.outcomeStatusId??"needs-follow-up")===statusFilter)&&(!campaign||r.campaignId===campaign)&&(!sender||r.instanceId===sender)&&(!language||r.language===language)&&(!waiting||(!r.optedOut&&r.replies.at(-1)?.direction==="inbound"))&&(!unread||(unreadCount(r)??0)>0));
+  const visible=rows.filter(r=>(!repliedOnly||r.replied===true||r.replies.some(reply=>reply.direction==="inbound"))&&matchesConversation(r,phoneSearch)&&(!statusFilter||(r.outcomeStatusId??"needs-follow-up")===statusFilter)&&(!campaign||r.campaignId===campaign)&&(!sender||r.instanceId===sender)&&(!language||r.language===language)&&(!waiting||(!r.optedOut&&r.replies.at(-1)?.direction==="inbound"))&&(!unread||(unreadCount(r)??0)>0));
   const label=(r:CampaignThread)=>instances.data?.find(i=>i.id===r.instanceId)?.name??r.instanceId;
   const messages=mergeHistory([...(older[selected]??[]),...(history.data?.messages??[])],active?.replies??[]);
   async function send(){
@@ -292,7 +301,7 @@ export default function Campaigns() {
       </aside>
       <article className={active?"min-w-0 space-y-3 rounded border p-3":"hidden rounded border p-3 md:block"} aria-label="Selected conversation" onKeyDown={e=>{if(e.key==="Escape"&&!e.nativeEvent.isComposing)setSelected("");}}>
         {!active?<div className="flex min-h-40 items-center justify-center p-4 text-center text-sm text-muted-foreground"><p>{replies.isFetching?tr("Loading conversations…","טוען שיחות…","Φόρτωση συνομιλιών…"):replies.isError?tr("Conversations unavailable.","השיחות אינן זמינות.","Οι συνομιλίες δεν είναι διαθέσιμες."):!visible.length?tr("No conversations to display.","אין שיחות להצגה.","Δεν υπάρχουν συνομιλίες για εμφάνιση."):tr("Choose a conversation.","בחרו שיחה.","Επιλέξτε συνομιλία.")}</p></div>:<>
-          <header className="flex flex-wrap items-center gap-2"><Button variant="outline" onClick={()=>setSelected("")}>{tr("Back","חזרה","Πίσω")}</Button><bdi dir="ltr" className="font-semibold">{active.phone}</bdi><span>{label(active)}</span>{current&&<span style={{borderInlineStart:"4px solid "+(statuses.data?.find(s=>s.id===current.statusId)?.color??"currentColor"),paddingInlineStart:6}}>{statuses.data?.find(s=>s.id===current.statusId)?.name??"Outcome unavailable"}</span>}</header>
+          <header className="flex flex-wrap items-center gap-2"><Button variant="outline" onClick={()=>setSelected("")}>{tr("Back","חזרה","Πίσω")}</Button>{active.name&&<span dir="auto" className="font-semibold">{active.name}</span>}<bdi dir="ltr" className="font-semibold">{active.phone}</bdi><span>{label(active)}</span>{current&&<span style={{borderInlineStart:"4px solid "+(statuses.data?.find(s=>s.id===current.statusId)?.color??"currentColor"),paddingInlineStart:6}}>{statuses.data?.find(s=>s.id===current.statusId)?.name??"Outcome unavailable"}</span>}</header>
           {statuses.isFetching||outcomes.isFetching?<p role="status">{tr("Loading outcomes…","טוען תוצאות…","Φόρτωση αποτελεσμάτων…")}</p>:statuses.isError||outcomes.isError?<><p role="alert">{unavailable}</p><Button type="button" onClick={()=>{statuses.refetch();outcomes.refetch();}}>{tr("Retry outcomes","נסה שוב לטעון תוצאות","Δοκιμή ξανά για τα αποτελέσματα")}</Button></>:outcomes.data&&Array.isArray(statuses.data)?<div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
             <label className="grid min-w-0 gap-1 text-sm">{tr("Outcome status","סטטוס טיפול","Κατάσταση αποτελέσματος")}<select className={field+" w-full min-h-11"} aria-label="Outcome status" value={edit.statusId} onChange={e=>setEdits(v=>({...v,[selected]:{...edit,statusId:e.target.value}}))}><option value="">{tr("Select status","בחירת סטטוס","Επιλογή κατάστασης")}</option>{statuses.data.map(s=><option key={s.id} value={s.id} style={{color:s.color}}>{s.name}</option>)}</select></label>
             <input className={field} aria-label="Outcome note" placeholder={tr("Optional note","הערה (לא חובה)","Προαιρετική σημείωση")} value={edit.note} onChange={e=>setEdits(v=>({...v,[selected]:{...edit,note:e.target.value}}))}/><div className="flex min-w-0 items-center gap-2 sm:col-span-2"><input className={field+" flex-1"} aria-label="Marked by" placeholder={tr("Your name","שמך","Το όνομά σας")} value={actor} onChange={e=>setActor(e.target.value)}/><Button disabled={!canMark} onClick={()=>mark()}>{tr("Save outcome","שמירה","Αποθήκευση αποτελέσματος")}</Button></div>
