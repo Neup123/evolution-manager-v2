@@ -36,8 +36,6 @@ const schema = z
     }, "Enter a JSON object with TTL seconds"),
     ...mistakesFields,
     mistakesOverride: z.boolean(),
-    automationEnabled: z.boolean(),
-    typingEnabled: z.boolean(),
     typingMinMs: z.coerce.number().int().min(0).max(40000),
     typingMaxMs: z.coerce.number().int().min(0).max(40000),
     typingCharactersPerSecond: z.coerce.number().min(1).max(100),
@@ -77,7 +75,7 @@ const schema = z
   .refine((v) => v.typingMinMs <= v.typingMaxMs, { path: ["typingMaxMs"], message: "Maximum must be at least minimum" })
   .refine((v) => !v.mistakesOverride || mistakesBounds(v), mistakesBoundsError)
   .refine((v) => !v.campaignOverride || (!v.warmupStart && !v.warmupCaps) || validWarmup(v.warmupStart, v.warmupCaps), { path: ["warmupCaps"], message: "Enter a valid UTC start and 1–366 nondecreasing whole-number caps (0–100000)." })
-  .refine((v) => !v.campaignOverride || !v.campaignAllowed || (v.automationEnabled && v.outreachEnabled && validWarmup(v.warmupStart, v.warmupCaps)), { path: ["warmupCaps"], message: "Campaign-enabled numbers require a warm-up and enabled safety tracking." });
+  .refine((v) => !v.campaignOverride || !v.campaignAllowed || (v.outreachEnabled && validWarmup(v.warmupStart, v.warmupCaps)), { path: ["warmupCaps"], message: "Campaign-enabled numbers require a warm-up and enabled safety tracking." });
 type Values = z.infer<typeof schema>;
 const defaults: Values = {
   name: "",
@@ -85,10 +83,8 @@ const defaults: Values = {
   localReadTtlOverrides: "{}",
   ...readMistakesFields(),
   mistakesOverride: false,
-  automationEnabled: false,
-  typingEnabled: true,
-  typingMinMs: 500,
-  typingMaxMs: 5000,
+  typingMinMs: 0,
+  typingMaxMs: 0,
   typingCharactersPerSecond: 18,
   typingJitterPercent: 10,
   typingPresence: "composing",
@@ -98,7 +94,7 @@ const defaults: Values = {
   instancePerDay: 5000,
   recipientPerMinute: 10,
   recipientPerDay: 250,
-  minimumIntervalMs: 750,
+  minimumIntervalMs: 0,
   campaignOverride: false,
   campaignAllowed: true,
   campaignDailyCap: "",
@@ -144,7 +140,7 @@ export function SettingsTemplateForm({
   const { i18n } = useTranslation();
   const language = i18n.language.toLowerCase().split("-")[0];
   const tr = (en: string, he: string, el: string) => language === "he" ? he : language === "el" ? el : en;
-  const campaignSafetyNotice = language === "he" ? "שליחת קמפיינים דורשת שהגנת האוטומציה ומגבלת הפניות למספר יהיו פעילות. אם אחת מהן כבויה, המספר לא ייכלל בקמפיין כי לא ניתן לוודא את המכסה." : language === "el" ? "Οι καμπάνιες απαιτούν ενεργή προστασία αυτοματισμού και όριο νέων επαφών για τον αριθμό. Αν ένα από αυτά είναι ανενεργό, ο αριθμός αποκλείεται επειδή δεν μπορεί να ελεγχθεί το όριο." : "Campaigns require both outbound safety and the number’s outreach limit to be enabled. If either is off, the number is excluded because its daily usage cannot be verified.";
+  const campaignSafetyNotice = language === "he" ? "שליחת קמפיינים דורשת מגבלת פניות פעילה ותוכנית חימום תקינה למספר." : language === "el" ? "Οι καμπάνιες απαιτούν ενεργό όριο νέων επαφών και έγκυρο πρόγραμμα προθέρμανσης για τον αριθμό." : "Campaigns require the number’s outreach limit and a valid warm-up.";
   const timeZoneList = useId();
   const form = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema), defaultValues: defaults });
   useEffect(() => {
@@ -156,10 +152,8 @@ export function SettingsTemplateForm({
       localReadTtlOverrides: JSON.stringify(template?.settings.localReadTtlOverrides ?? {}, null, 2),
       ...readMistakesFields(template?.settings.mistakesGenerator),
       mistakesOverride: template?.settings.mistakesGenerator != null,
-      automationEnabled: a.enabled ?? false,
-      typingEnabled: a.typing?.enabled ?? true,
-      typingMinMs: a.typing?.minMs ?? 500,
-      typingMaxMs: a.typing?.maxMs ?? 5000,
+      typingMinMs: a.typing?.minMs ?? 0,
+      typingMaxMs: a.typing?.maxMs ?? 0,
       typingCharactersPerSecond: a.typing?.charactersPerSecond ?? 18,
       typingJitterPercent: a.typing?.jitterPercent ?? 10,
       typingPresence: a.typing?.presence ?? "composing",
@@ -169,7 +163,7 @@ export function SettingsTemplateForm({
       instancePerDay: a.rateLimit?.instancePerDay ?? 5000,
       recipientPerMinute: a.rateLimit?.recipientPerMinute ?? 10,
       recipientPerDay: a.rateLimit?.recipientPerDay ?? 250,
-      minimumIntervalMs: a.rateLimit?.minimumIntervalMs ?? 750,
+      minimumIntervalMs: a.rateLimit?.minimumIntervalMs ?? 0,
       campaignOverride: template?.settings.campaigns != null,
       campaignAllowed: template?.settings.campaigns?.allowed ?? true,
       campaignDailyCap: template?.settings.campaigns?.dailyCap?.toString() ?? "",
@@ -211,9 +205,8 @@ export function SettingsTemplateForm({
         localReadTtlOverrides: JSON.parse(v.localReadTtlOverrides || "{}"),
         ...(v.mistakesOverride ? { mistakesGenerator: serializeMistakesFields(v) } : {}),
         automationSafety: {
-          enabled: v.automationEnabled,
           typing: {
-            enabled: v.typingEnabled,
+            enabled: v.typingMinMs > 0 || v.typingMaxMs > 0,
             minMs: v.typingMinMs,
             maxMs: v.typingMaxMs,
             charactersPerSecond: v.typingCharactersPerSecond,
@@ -280,18 +273,14 @@ export function SettingsTemplateForm({
             <h4 className="font-medium">Automation safety &amp; pacing</h4>
             <p className="text-sm text-muted-foreground">Shared controls for automated API, n8n, and chatbot sends.</p>
           </div>
-          <FormSwitch name="automationEnabled" label="Enable outbound safety policy" />
           <p className="text-sm text-muted-foreground" role="note">{campaignSafetyNotice}</p>
           <div className="rounded-md border bg-muted/30 p-3 text-sm" aria-label={tr("Current template waits", "ההמתנות הנוכחיות בתבנית", "Τρέχουσες αναμονές προτύπου")}>
             <p className="font-medium">{tr("Current template waits", "ההמתנות הנוכחיות בתבנית", "Τρέχουσες αναμονές προτύπου")}</p>
-            {!form.watch("automationEnabled") ? <p>{tr("Outbound safety is off, so the template's typing and recipient-gap values are currently ignored.", "הגנת השליחה כבויה, ולכן זמני ההקלדה וההמתנה לנמען שבתבנית אינם פעילים כעת.", "Η ασφάλεια αποστολής είναι ανενεργή, οπότε οι χρόνοι πληκτρολόγησης και αναμονής παραλήπτη του προτύπου αγνοούνται.")}</p> : <>
-              <p>{form.watch("typingEnabled") ? tr(`Typing: ${form.watch("typingMinMs")}–${form.watch("typingMaxMs")} ms, depending on message length and variation.`, `הקלדה: ${form.watch("typingMinMs")}–${form.watch("typingMaxMs")} אלפיות שנייה, בהתאם לאורך ההודעה ולשונות.`, `Πληκτρολόγηση: ${form.watch("typingMinMs")}–${form.watch("typingMaxMs")} ms, ανάλογα με το μήκος και τη διακύμανση.`) : tr("Typing wait: off.", "המתנת הקלדה: כבויה.", "Αναμονή πληκτρολόγησης: ανενεργή.")}</p>
-              <p>{tr(`Minimum gap for the same recipient: ${form.watch("minimumIntervalMs")} ms.`, `המתנה מזערית לאותו נמען: ${form.watch("minimumIntervalMs")} אלפיות שנייה.`, `Ελάχιστο διάστημα για τον ίδιο παραλήπτη: ${form.watch("minimumIntervalMs")} ms.`)}</p>
-            </>}
+            <p>{tr(`Typing: ${form.watch("typingMinMs")}–${form.watch("typingMaxMs")} ms, depending on message length and variation.`, `הקלדה: ${form.watch("typingMinMs")}–${form.watch("typingMaxMs")} אלפיות שנייה.`, `Πληκτρολόγηση: ${form.watch("typingMinMs")}–${form.watch("typingMaxMs")} ms.`)}</p>
+            <p>{tr(`Minimum gap for the same recipient: ${form.watch("minimumIntervalMs")} ms.`, `המתנה מזערית לאותו נמען: ${form.watch("minimumIntervalMs")} אלפיות שנייה.`, `Ελάχιστο διάστημα για τον ίδιο παραλήπτη: ${form.watch("minimumIntervalMs")} ms.`)}</p>
             <p className="text-muted-foreground">{tr("Number-level restrictions and message-specific delays may be stricter. This is a template preview, not a live dispatch check.", "מגבלות המספר והשהיות של הודעה מסוימת עשויות להיות מחמירות יותר. זו תצוגת תבנית ולא בדיקת שליחה חיה.", "Οι περιορισμοί αριθμού και οι καθυστερήσεις μηνύματος μπορεί να είναι αυστηρότεροι. Αυτή είναι προεπισκόπηση προτύπου, όχι έλεγχος ζωντανής αποστολής.")}</p>
           </div>
           <Group title="Typing indicator duration">
-            <FormSwitch name="typingEnabled" label="Show typing status before sending" />
             <FormSwitch name="typingApplyToMediaCaptions" label="Calculate typing duration for photo and video captions too" />
             <Grid>
               <Num name="typingMinMs" label="Shortest typing indicator (ms)" helper="The indicator stays visible for at least this long when enabled." />

@@ -98,7 +98,7 @@ export default function SettingsTemplates() {
               </div>
               <dl className="mt-4 space-y-1 text-sm">
                 <div className="flex justify-between gap-2"><dt>Cached data</dt><dd>{item.settings.localReadTtlSeconds ?? "Instance default"}{item.settings.localReadTtlSeconds != null ? " s" : ""}</dd></div>
-                <div className="flex justify-between gap-2"><dt>Sending safety</dt><dd>{item.settings.automationSafety == null ? "Instance default" : item.settings.automationSafety.enabled === true ? "On" : "Off"}</dd></div>
+                <div className="flex justify-between gap-2"><dt>Sending safety</dt><dd>{item.settings.automationSafety == null ? "Instance default" : "Configured"}</dd></div>
                 <div className="flex justify-between gap-2"><dt>Custom cache rules</dt><dd>{Object.keys(item.settings.localReadTtlOverrides ?? {}).length}</dd></div>
               </dl>
               <details className="mt-3 text-xs text-muted-foreground"><summary className="cursor-pointer">Advanced configuration</summary><pre className="mt-2 max-h-48 overflow-auto rounded bg-muted p-3">{JSON.stringify(item.settings, null, 2)}</pre></details>

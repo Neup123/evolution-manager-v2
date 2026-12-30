@@ -819,10 +819,11 @@ test("automation safety dialog wraps labels and every exit works at responsive w
     await page.setViewportSize({width,height:900});
     await open.click();
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByText("Outbound safety is off, so the template's typing and recipient-gap values are currently ignored.")).toBeVisible();
-    const notice=dialog.getByText("Campaigns require both outbound safety",{exact:false});
+    await expect(dialog.getByText("Enable outbound safety policy",{exact:true})).toHaveCount(0);
+    await expect(dialog.getByText("Typing: 0–0 ms, depending on message length and variation.")).toBeVisible();
+    const notice=dialog.getByText("Campaigns require the number’s outreach limit",{exact:false});
     await notice.scrollIntoViewIfNeeded();
-    const label=dialog.getByText("Enable outbound safety policy",{exact:true});
+    const label=dialog.getByText("Automation safety & pacing",{exact:true});
     await expect(label).toBeVisible();
     expect(await label.evaluate(el=>getComputedStyle(el).wordBreak)).toBe("normal");
     await page.screenshot({path:`screenshots/manager-safety-settings-${width}.png`,fullPage:true});
@@ -846,6 +847,11 @@ test("automation safety dialog wraps labels and every exit works at responsive w
     await expect(dialog).toBeHidden();
   }
   expect(saves).toHaveLength(3);
+  for (const save of saves as any[]) {
+    expect(save.settings.automationSafety).not.toHaveProperty("enabled");
+    expect(save.settings.automationSafety.typing.minMs).toBe(0);
+    expect(save.settings.automationSafety.typing.maxMs).toBe(0);
+  }
 });
 
 test("Hebrew sign-out dialog exits work at mobile, tablet and desktop sizes",async({page})=>{

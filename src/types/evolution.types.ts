@@ -1,5 +1,4 @@
 export type AutomationSafetySettings = {
-  enabled: boolean;
   typing: {
     enabled: boolean;
     minMs: number;
