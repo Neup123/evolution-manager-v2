@@ -24,8 +24,8 @@ import { campaignHistory, campaignResults, campaignUnreadCounts, createCampaign,
 function matchesConversation(row: CampaignThread, input: string) {
   const query = input.trim().normalize("NFKC").toLocaleLowerCase();
   if (!query) return true;
-  const name = (row.name ?? "").normalize("NFKC").toLocaleLowerCase();
-  if (name.includes(query)) return true;
+  const names = [row.name, ...(row.searchNames ?? [])];
+  if (names.some(name => typeof name === "string" && name.normalize("NFKC").toLocaleLowerCase().includes(query))) return true;
   const digits = query.replace(/[\s()+.-]/g, "");
   return /^\d+$/.test(digits) && row.phone.replace(/\D/g, "").includes(digits);
 }
