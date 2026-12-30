@@ -14,6 +14,7 @@ export async function discoverCampaigns(): Promise<{id:string;name?:string;state
 const base = (id: string) => "/campaigns/" + encodeURIComponent(id);
 export const threadKey = (row: CampaignThread) => JSON.stringify([row.campaignId,row.instanceId,row.phone]);
 export async function listCampaignReplies(id: string): Promise<CampaignThread[]> {
+  await apiGlobal.post(base(id)+"/replies/initialize-outcomes");
   const {data} = await apiGlobal.get(base(id)+"/replies");
   if (!Array.isArray(data?.conversations)) throw new Error("Invalid replies response");
   return data.conversations;
