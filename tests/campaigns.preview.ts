@@ -14,6 +14,7 @@ test("planning preview refreshes read-only assignments without locking",async({p
     return r.fulfill({json:{asOf:refreshed?"2026-12-25T10:01:00Z":"2026-12-25T10:00:00Z",recipientCount:2,assignedCount:refreshed?2:1,assignments,variableSources:{"contact.pushName":{custom:0,database:1,default:0,unknownStored:0,missing:0,unassigned:1}}}});
   });
   await page.clock.install();
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   const firstResponse=page.waitForResponse(response=>new URL(response.url()).pathname==="/campaigns/demo/preview"&&response.request().method()==="GET");
   await page.getByRole("button",{name:"Planning preview",exact:true}).click();
@@ -59,6 +60,7 @@ test("planning view shows server-provided capacity and handles unavailable data"
     return r.fulfill({json:{asOf:"2026-12-25T10:00:00Z",recipientCount:1,assignedCount:1,assignments:[{phone:"+12025550101",instanceId:"sender-a",language:"en"}],...(numbers===undefined?{}:{numbers})}});
   });
   await page.clock.install();
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   await page.getByRole("button",{name:"Planning preview",exact:true}).click();
   const view=page.getByRole("region",{name:"Planning preview"});
@@ -103,6 +105,7 @@ test("planning view explains server-reported cap constraints per excluded recipi
       {phone:"+12025550104",instanceId:"sender-c",language:"en",capBlocks:[]}
     ]}});
   });
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   await page.getByRole("button",{name:"Planning preview",exact:true}).click();
   const view=page.getByRole("region",{name:"Planning preview"});
@@ -132,6 +135,7 @@ test("planning view shows reported sender stickiness and handles inconsistent da
       {phone:"+12025550105",instanceId:"sender-d",language:"en",previousInstanceId:"sender-e",sticky:true,stickinessSatisfied:true}
     ]}});
   });
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   await page.getByRole("button",{name:"Planning preview",exact:true}).click();
   const view=page.getByRole("region",{name:"Planning preview"});
@@ -158,6 +162,7 @@ test("planning view uses the server region breakdown without guessing missing re
     return r.fulfill({json:{asOf:"2026-12-25T10:00:00Z",recipientCount:0,assignedCount:0,assignments:[],numbers}});
   });
   await page.clock.install();
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   await page.getByRole("button",{name:"Planning preview",exact:true}).click();
   const view=page.getByRole("region",{name:"Planning preview"});
@@ -192,6 +197,7 @@ test("planning view shows server-reported blocker tiers for excluded recipients"
       {phone:"+12025550105",instanceId:"sender-c",language:"en"}
     ]}});
   });
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   await page.getByRole("button",{name:"Planning preview",exact:true}).click();
   const view=page.getByRole("region",{name:"Planning preview"});
@@ -223,6 +229,7 @@ test("planning view shows reported outreach categories without inferring capacit
       {phone:"+12025550106",excluded:"cooldown"}
     ]}});
   });
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   await page.getByRole("button",{name:"Planning preview",exact:true}).click();
   const view=page.getByRole("region",{name:"Planning preview"});
@@ -247,6 +254,7 @@ test("planning selector and localized retry work at mobile, tablet and desktop w
   await page.route("**/campaigns/other",r=>r.fulfill({json:{sendingWindow:{startHour:9,endHour:22}}}));
   let fail=true;
   await page.route("**/campaigns/*/preview",r=>fail?r.fulfill({status:503,json:{}}):r.fulfill({json:{asOf:"2026-12-25T10:00:00Z",recipientCount:2,assignedCount:1,assignments:[{phone:"+302101234567",instanceId:"sender-a",language:"en",outreachCategory:"NEW"},{phone:"+302101234568",excluded:"cooldown",blockers:[{tier:"number",reason:"safety_tracking_disabled",instanceId:"sender-a"}],capBlocks:[{instanceId:"sender-a",category:"NEW",tiers:["number"]}],previousInstanceId:null,sticky:false,stickinessSatisfied:false}],numbers:[{instanceId:"sender-a",privateDailyCap:50,campaignDailyCap:45,effectiveCap:45,coldOpeningsUsed:6,remaining:39,projectedColdOpenings:0,projectedRemaining:39,plannedRecipients:1,breakdown:[{language:"en",region:"+30",recipients:1}]}],variableSources:{}}}));
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   for(const [lang,title,selector,retry,capacity,creation] of [["en-US","Planning preview","Preview campaign","Retry","Sending number capacity","Campaign template draft"],["he","תצוגה מקדימה של התכנון","קמפיין לתצוגה","נסה שוב","קיבולת מספרים שולחים","טיוטת תבנית קמפיין"],["el","Προεπισκόπηση προγραμματισμού","Καμπάνια προεπισκόπησης","Δοκιμή ξανά","Χωρητικότητα αριθμών αποστολής","Πρόχειρο προτύπου καμπάνιας"]]){
     await page.evaluate(value=>localStorage.setItem("i18nextLng",value),lang); await page.reload();
@@ -318,6 +326,7 @@ test("planning selector and localized retry work at mobile, tablet and desktop w
 
 test("shared login copy is localized at mobile, tablet and desktop widths",async({page})=>{
   test.setTimeout(60000);
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/login");
   for(const [lang,server,button] of [["en-US","Server URL","Login"],["he","כתובת השרת","התחברות"],["el","URL διακομιστή","Σύνδεση"]]){
     await page.evaluate(value=>localStorage.setItem("i18nextLng",value),lang); await page.reload();
@@ -370,6 +379,7 @@ test("synthetic Dify creation dialog localizes and exits across viewports",async
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");});
   await page.route("**/instance/fetchInstances*",r=>new URL(r.request().url()).pathname === "/instance/fetchInstances" ? r.fulfill({json:[{id:"fixture",name:"fixture",token:"test-only",connectionStatus:"open"}]}) : r.continue());
   await page.route("**/dify/**",r=>new URL(r.request().url()).pathname.startsWith("/dify/")?r.fulfill({json:[]}):r.continue());
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/instance/fixture/dify");
   for(const [lang,title,close] of [["en-US","New Dify","Close"],["he","Dify חדש","סגירה"],["el","Νέο Dify","Κλείσιμο"]]){
     await page.evaluate(value=>localStorage.setItem("i18nextLng",value),lang); await page.reload();
@@ -402,7 +412,8 @@ test("remaining integration dialogs localize and exit at responsive widths",asyn
     {area:"typebot",button:"Typebot",titles:["Typebot חדש","Νέο Typebot"]},
   ];
   for(const {area,button,titles} of cases){
-    await page.goto(`/manager/instance/fixture/${area}`);
+    await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
+  await page.goto(`/manager/instance/fixture/${area}`);
     for(const [index,lang] of ["he","el"].entries()){
       await page.evaluate(value=>localStorage.setItem("i18nextLng",value),lang); await page.reload();
       const trigger=page.getByRole("button",{name:button,exact:true}); await expect(trigger).toBeVisible();

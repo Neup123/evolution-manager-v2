@@ -15,6 +15,7 @@ test("campaign variable picker keeps unavailable catalog honest and inserts draf
   });
   await page.route("**/instance/fetchInstances",route=>route.fulfill({json:[]}));
   await page.route("**/campaigns/",route=>route.fulfill({json:{campaigns:[]}}));
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   await page.getByRole("button",{name:"Create campaign",exact:true}).click();
   const draft=page.getByRole("region",{name:"Campaign creation draft"});

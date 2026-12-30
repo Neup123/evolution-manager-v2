@@ -26,6 +26,7 @@ test("manager campaigns route loads authenticated replies and historical context
     {id:"old",sentAt:"2026-12-22T12:00:00Z",fromMe:false,messageType:"conversation",deletedAt:null,projection:{text:"Earlier message"},campaignStart:false}
   ],nextCursor:null}}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo campaign"}]}}));
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   await expect(page.locator("section[dir=rtl]")).toBeVisible();
   await expect(page.getByRole("button",{name:/972501234567/})).toBeVisible();
@@ -80,6 +81,7 @@ test("configured outcome and results controls render and download in the manager
     return r.fulfill({status:404});
   });
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo campaign"}]}}));
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   await expect(page.getByRole("button",{name:/972501234567/})).toBeVisible();
   await page.getByRole("button",{name:/972501234567/}).click();
@@ -167,6 +169,7 @@ test("empty campaign catalog shows a genuine empty state",async({page})=>{
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");});
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   await expect(page.getByText("No campaigns available.",{exact:true})).toBeVisible();
   await expect(page.getByText("No conversations to display.",{exact:true})).toBeVisible();
@@ -185,6 +188,7 @@ test("Hebrew reply board renders a localized empty state without a composer",asy
   });
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   await expect(page.locator("section[dir=rtl]")).toBeVisible();
   await expect(page.getByText("אין קמפיינים זמינים.",{exact:true})).toBeVisible();
@@ -211,6 +215,7 @@ test("language-specific quick replies preserve drafts and require explicit send"
     return r.fulfill({status:404,json:{}});
   });
   await page.route("**/chat/findMessages/**",r=>r.fulfill({json:{messages:{records:[]}}}));
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   await page.getByRole("button",{name:/12025550101/}).click();
   await page.getByText("Quick replies (en)",{exact:true}).click();
@@ -262,6 +267,7 @@ test("reply filters persist per server and recover from invalid storage",async({
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"},{id:"b",name:"Number B"}]}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo campaign"}]}}));
   await page.route("**/campaigns/demo/replies",r=>{expect(r.request().method()).toBe("GET");return r.fulfill({json:{conversations:threads}});});
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   await expect(page.getByRole("button",{name:/12025550101/})).toBeVisible();
   await page.getByLabel("Sending number",{exact:true}).selectOption("a");
@@ -299,6 +305,7 @@ test("campaign filter isolates conversations and persists",async({page})=>{
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"one",name:"First campaign"},{id:"two",name:"Second campaign"}]}}));
   await page.route("**/campaigns/*/replies",r=>{const id=r.request().url().includes("/one/")?"one":"two";return r.fulfill({json:{conversations:[{campaignId:id,phone:id==="one"?"+12025550101":"+12025550102",instanceId:"a",language:"en",optedOut:false,replies:[]}]}});});
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   await expect(page.getByRole("button",{name:/12025550101/})).toBeVisible();
   await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
@@ -326,6 +333,7 @@ test("unread filter uses each sending number's chat count and handles unknown da
     if(r.request().url().endsWith("Number%20B"))return r.fulfill({status:503,json:{}});
     return r.fulfill({json:[{remoteJid:"12025550101@s.whatsapp.net",unreadCount:2},{remoteJid:"12025550102@s.whatsapp.net",unreadCount:0},{remoteJid:"12025550103@s.whatsapp.net",unreadCount:null}]});
   });
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
   await page.getByLabel("Unread",{exact:true}).check();
@@ -366,6 +374,7 @@ test("variable picker uses field catalog and saved contact values without sendin
     expect(r.request().postDataJSON()).toEqual({where:{remoteJid:"12025550101@s.whatsapp.net"}});
     return r.fulfill({json:[{remoteJid:"12025550101@s.whatsapp.net",pushName:"Miriam"}]});
   });
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   await page.getByRole("button",{name:"Create campaign",exact:true}).click();
   const template=page.getByRole("region",{name:"Campaign creation draft"});
@@ -427,6 +436,7 @@ test("retro-match preview requires explicit selection and refreshes the reply bo
     }
     return r.fulfill({status:404,json:{}});
   });
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   await expect.poll(()=>boardLoads).toBeGreaterThan(0);
   await page.getByRole("button",{name:"Find sent messages"}).click();
@@ -457,6 +467,7 @@ test("campaign draft buttons are optional, author configured and per language",a
   await page.route("**/campaigns/**",r=>{if(r.request().method()!=="GET")writes.push(r.request().url());return r.fulfill({status:404,json:{}});});
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   await page.getByRole("button",{name:"Create campaign",exact:true}).click();
   const draft=page.getByRole("region",{name:"Campaign creation draft"});
@@ -508,6 +519,7 @@ test("saving a campaign persists authored buttons and preserves text-only templa
     return r.fulfill({status:404,json:{}});
   });
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:saved?[{id:"created-1",name:"Outreach"},{id:"parent-1",name:"Previous"}]:[{id:"parent-1",name:"Previous"}]}}));
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   await page.getByRole("button",{name:"Create campaign",exact:true}).click();
   const draft=page.getByRole("region",{name:"Campaign creation draft"});
@@ -565,6 +577,7 @@ test("campaign save blocks repeat submission when read-back differs",async({page
     return r.fulfill({status:404,json:{}});
   });
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   await page.getByRole("button",{name:"Create campaign",exact:true}).click();
   const draft=page.getByRole("region",{name:"Campaign creation draft"});
@@ -595,6 +608,7 @@ test("history uses sender-scoped cursors through an empty page and preserves the
     const result=cursor==="first"?{messages:[record("new","2026-12-23T12:00:00Z","Newest",true)],nextCursor:"cursor-one"}:cursor==="cursor-one"?{messages:[],nextCursor:"cursor-two"}:{messages:[record("old","2026-12-21T12:00:00Z","Oldest")],nextCursor:null};
     return r.fulfill({json:result});
   });
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");await page.getByRole("button",{name:/12025550101/}).click();
   const log=page.getByRole("log"),older=page.getByRole("button",{name:"Load older messages"});
   await expect(log).toContainText("Campaign started");await expect(older).toBeVisible();
@@ -619,6 +633,7 @@ test("variable pickers insert at the selected cursor in both composers",async({p
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
   await page.route("**/chat/findMessages/**",r=>r.fulfill({json:{messages:{records:[]}}}));
   await page.route("**/chat/findContacts/**",r=>r.fulfill({json:[{remoteJid:"12025550101@s.whatsapp.net",pushName:"Miriam"}]}));
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   await page.getByRole("button",{name:"Create campaign",exact:true}).click();
   const draft=page.getByRole("region",{name:"Campaign creation draft"});
@@ -663,6 +678,7 @@ test("variable picker explains an empty database catalog",async({page})=>{
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
   await page.route("**/chat/findMessages/**",r=>r.fulfill({json:{messages:{records:[]}}}));
   await page.route("**/chat/findContacts/**",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   await page.getByRole("button",{name:/12025550101/}).click();
   await page.getByText("Insert a variable value",{exact:true}).click();
@@ -689,6 +705,7 @@ test("history and campaign replies sharing a message ID appear once",async({page
     {id:"wa-1",sentAt:"2026-12-23T12:05:00Z",fromMe:false,messageType:"conversation",deletedAt:null,projection:{text:"Shared message"},campaignStart:false},
     {id:"older",sentAt:"2026-12-23T12:04:00Z",fromMe:false,messageType:"conversation",deletedAt:null,projection:{text:"History-only message"},campaignStart:false}
   ],nextCursor:null}}));
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   await page.getByRole("button",{name:/12025550101/}).click();
   const log=page.getByRole("log");
@@ -706,6 +723,7 @@ test("draft management saves and deletes only after confirmation",async({page})=
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:deleted?[]:[{id:"demo",name,state:"draft"}]}}));
   await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:[]}}));
   await page.route("**/campaigns/demo",async r=>{const method=r.request().method();if(method==="PATCH"){writes.push(method);const body=r.request().postDataJSON();expect(body.templates.en.buttons).toEqual([{id:"b",label:"Button"}]);expect(body.templates.he.text).toBe("שלום");expect(body.variableDefaults.extra).toBe("Fallback");expect(body.audience.combine).toBe("AND");expect(body.webhook).toBeUndefined();name=body.name;return r.fulfill({json:{id:"demo"}});}if(method==="DELETE"){writes.push(method);deleted=true;return r.fulfill({status:204,body:""});}return r.fulfill({json:{id:"demo",name,defaultDailyCap:10,cooldownDays:14,fallbackLanguage:"en",audience:{sources:["imported","contacts"],combine:"AND"},participatingInstances:"all",routingRules:[],optOutKeywords:{en:["STOP"]},webhook:{targetUrl:"https://example.test/hook",configured:true},templates:{en:{text:"Hello {{name}}",buttons:[{id:"b",label:"Button"}]}},variableDefaults:{name:"Friend"}}});});
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Manage campaigns"}).click();
   const view=page.getByRole("region",{name:"Manage campaigns"});await view.getByRole("combobox",{name:"Campaign",exact:true}).selectOption("demo");
   await view.getByRole("button",{name:"Edit draft"}).click();await view.getByLabel("Campaign name").fill("Edited");await view.getByLabel("Default: name").fill("Guest");await view.getByLabel("New language code").fill("he");await view.getByRole("button",{name:"Add language"}).click();await view.getByLabel("Template (he)").fill("שלום");await view.getByLabel("New language code").fill("fr");await view.getByRole("button",{name:"Add language"}).click();await view.getByRole("button",{name:"Remove language fr"}).click();await view.getByLabel("New variable name").fill("temporary");await view.getByRole("button",{name:"Add custom variable"}).click();await view.getByRole("button",{name:"Remove variable temporary"}).click();await view.getByLabel("New variable name").fill("extra");await view.getByRole("button",{name:"Add custom variable"}).click();await view.getByLabel("Default: extra").fill("Fallback");await view.getByRole("button",{name:"Save changes"}).click();
@@ -719,6 +737,7 @@ test("draft advanced settings and webhook replacement and removal",async({page})
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"advanced",name:"Draft",state:"draft"}]}}));
   await page.route("**/campaigns/advanced/replies",r=>r.fulfill({json:{conversations:[]}}));
   await page.route("**/campaigns/advanced",r=>{if(r.request().method()==="PATCH"){writes.push(r.request().postDataJSON());return r.fulfill({json:{id:"advanced"}});}return r.fulfill({json:{id:"advanced",name:"Draft",defaultDailyCap:10,cooldownDays:14,fallbackLanguage:"en",templates:{en:{text:"Hello"}},variableDefaults:{},audience:{sources:["imported"],combine:"OR"},participatingInstances:"all",routingRules:[],optOutKeywords:{en:["STOP"]},webhook:{targetUrl:"https://example.test/old",configured:true}}});});
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Manage campaigns"}).click();const view=page.getByRole("region",{name:"Manage campaigns"});await view.getByRole("combobox",{name:"Campaign",exact:true}).selectOption("advanced");await view.getByRole("button",{name:"Edit draft"}).click();
   await view.getByLabel("Start date").fill("2027-01-05"); await view.getByLabel("End date").fill("2027-01-15"); await view.getByLabel("Use default window (09:00–22:00)").uncheck(); await view.getByLabel("Start hour").selectOption("10"); await view.getByLabel("End hour").selectOption("21");
   await view.getByLabel("Opt-out pause threshold (%)").fill("25");await view.getByLabel("Enable inbound trigger").check();await view.getByLabel("Message",{exact:true}).selectOption("different");await view.getByLabel("Inbound message (en)").fill("Thanks for writing");await view.getByLabel("Unit").selectOption("1440");await view.getByLabel("Delay").fill("2");
@@ -729,6 +748,7 @@ test("draft advanced settings and webhook replacement and removal",async({page})
 
 
 test("login form still validates synthetic credentials after dependency upgrades", async ({ page }) => {
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/login");
   await page.locator("#login-serverUrl").fill("not-a-url");
   await page.locator("#login-apiKey").fill("");
@@ -757,6 +777,7 @@ test("reply board keeps drafts and original senders separate for the same phone 
     if(parts.at(-1)==="history")return r.fulfill({json:{messages:[],nextCursor:null}});
     return r.fulfill({status:404,json:{message:"Synthetic endpoint unavailable"}});
   });
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   const a=page.getByRole("button",{name:/Number A.*alpha/}), b=page.getByRole("button",{name:/Number B.*beta/});
   await expect(a).toBeVisible();await expect(b).toBeVisible();
@@ -775,6 +796,7 @@ test("unsaved creation draft survives reload in the same authenticated tab",asyn
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
   await page.route("**/campaigns/**",r=>r.fulfill({status:404,json:{}}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns"); await page.getByRole("button",{name:"Create campaign",exact:true}).click();
   let draft=page.getByRole("region",{name:"Campaign creation draft"});
   await draft.getByLabel("Campaign name").fill("Reload draft");
@@ -794,6 +816,7 @@ test("Hebrew campaign navigation and management labels",async({page})=>{
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","he");});
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   await expect(page.getByRole("link",{name:"קמפיינים"})).toBeVisible();
   await page.getByRole("button",{name:"ניהול קמפיינים"}).click();
@@ -806,6 +829,7 @@ test("creation preview responds at mobile tablet and desktop widths",async({page
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
   await page.route("**/campaigns/variable-fields",r=>r.fulfill({json:{fields:[]}}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns"); await page.getByRole("button",{name:"Create campaign",exact:true}).click();
   const draft=page.getByRole("region",{name:"Campaign creation draft"});
   await draft.getByLabel("Message template").fill("Hello from the synthetic campaign");
@@ -820,6 +844,7 @@ test("automation safety dialog wraps labels and every exit works at responsive w
   await page.route("**/settings-template/list",r=>r.fulfill({json:[]}));
   await page.route("**/settings-template/create",async r=>{saves.push(r.request().postDataJSON());await r.fulfill({json:{id:"synthetic-template"}});});
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/settings-templates");
   const open=page.getByRole("button",{name:"New template"});
   const dialog=page.getByRole("dialog",{name:"New template"});
@@ -866,6 +891,7 @@ test("Hebrew sign-out dialog exits work at mobile, tablet and desktop sizes",asy
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","he");});
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   const signOut=page.locator("header").first().getByRole("button",{name:"התנתקות"});
   const dialog=page.getByRole("dialog",{name:"להתנתק?"});
@@ -892,6 +918,7 @@ test("number template retains campaign hard cap and edits the existing warm-up",
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
   await page.route("**/settings-template/list",r=>r.fulfill({json:[{id:"fixture",name:"Fixture",settings:{campaigns:policy,automationSafety:{enabled:true,rateLimit:{instancePerHour:12}}},createdAt:"2026-12-29T00:00:00Z",updatedAt:"2026-12-29T00:00:00Z"}]}));
   await page.route("**/settings-template/edit",r=>{saved=r.request().postDataJSON();return r.fulfill({json:{id:"fixture"}});});
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/settings-templates"); await page.getByRole("button",{name:"Edit",exact:true}).click();
   const dialog=page.getByRole("dialog",{name:"Edit template"});
   await expect(dialog.getByLabel("Number cold-opening cap (optional)")).toHaveValue("20");
@@ -928,6 +955,7 @@ test("operator reviews pauses and reconciles held follow-ups safely",async({page
     if(path.endsWith("/follow-ups"))return r.fulfill({json:followup?[{campaignId:"c",campaignName:"Follow-up",parentCampaignId:"p",phone:"+12025550101",reason:"unavailable"}]:[]});
     return r.fulfill({json:{...(held?{globalHold:{generation:"hold-1",observedAt:"2026-12-29T12:00:00Z"}}:{}),numbers:[{instanceId:"sender",name:"Sender A",decision:"paused",reason:"threshold_crossed",pause:{generation:"pause-1",pausedAt:"2026-12-29T12:00:00Z",threshold:25,numerator:1,denominator:4}}]}});
   });
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Manage campaigns"}).click();
   const section=page.getByRole("region",{name:"Safety review"});await section.getByRole("button",{name:"Review number holds and follow-ups"}).click();
   await section.getByRole("button",{name:"Review release pause"}).click();
@@ -954,6 +982,7 @@ test("operator verifies an unattributed observation against recorded archive evi
     if(path.endsWith("/follow-ups")||path.endsWith("/audit"))return r.fulfill({json:[]});
     return r.fulfill({json:{...(held?{globalHold:{generation:"version-1",observedAt:"2026-12-29T12:00:00Z"}}:{}),numbers:[]}});
   });
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Manage campaigns"}).click();
   const section=page.getByRole("region",{name:"Safety review"});await section.getByRole("button",{name:"Review number holds and follow-ups"}).click();
   await section.getByRole("button",{name:"Review keep",exact:true}).click();
@@ -975,6 +1004,7 @@ test("operator records one independently verified false positive",async({page})=
     if(path.endsWith("/follow-ups")||path.endsWith("/audit"))return r.fulfill({json:[]});
     return r.fulfill({json:{globalHold:{generation:"version-1",observedAt:"2026-12-29T12:00:00Z"},numbers:[]}});
   });
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Manage campaigns"}).click();
   const section=page.getByRole("region",{name:"Safety review"});await section.getByRole("button",{name:"Review number holds and follow-ups"}).click();
   await section.getByRole("button",{name:"Review keep",exact:true}).click();await expect(section.getByText("Please stop by")).toBeVisible();
@@ -998,6 +1028,7 @@ test("operator attaches verified references while preserving an unresolved legac
     if(path.endsWith("/follow-ups")||path.endsWith("/audit"))return r.fulfill({json:[]});
     return r.fulfill({json:{globalHold:{generation,legacyUntracked:true,observedAt:"2026-12-29T12:00:00Z"},numbers:[]}});
   });
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Manage campaigns"}).click();
   const section=page.getByRole("region",{name:"Safety review"});await section.getByRole("button",{name:"Review number holds and follow-ups"}).click();await section.getByRole("button",{name:"Review keep",exact:true}).click();
   await section.getByLabel("Operator").fill("Reviewer");await section.getByLabel("Evidence and reason").fill("Reviewed supporting case records");await section.getByLabel("Evidence reference").fill("case:42");
@@ -1019,6 +1050,7 @@ test("running campaign requires explicit approval for a ready new number",async(
   await page.route("**/campaigns/onboarding/senders/new/enroll",r=>{approved=true;return r.fulfill({json:{enrolled:true}});});
   await page.route("**/campaigns/onboarding/senders",r=>r.fulfill({json:{senders:[{id:"new",name:"New number",enrolled:approved,selected:true,ready:true}]}}));
   await page.route("**/campaigns/onboarding",r=>r.fulfill({json:{id:"onboarding",name:"Running",defaultDailyCap:10,cooldownDays:14,fallbackLanguage:"en",templates:{en:{text:"Hello"}},variableDefaults:{},audience:{sources:["imported"],combine:"OR"},participatingInstances:"all",routingRules:[],optOutKeywords:{}}}));
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Manage campaigns"}).click();
   const view=page.getByRole("region",{name:"Manage campaigns"});await view.getByRole("combobox",{name:"Campaign",exact:true}).selectOption("onboarding");
   const numbers=view.getByRole("region",{name:"Campaign numbers"});await expect(numbers.getByText("Awaiting approval")).toBeVisible();
@@ -1040,6 +1072,7 @@ test("invalid opt-out wording can be corrected after a confirmed rejection",asyn
     return r.fulfill({status:404,json:{}});
   });
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Create campaign",exact:true}).click();
   const draft=page.getByRole("region",{name:"Campaign creation draft"});await draft.getByLabel("Campaign name").fill("Test");await draft.getByLabel("Daily cap per number").fill("10");await draft.getByLabel("Cross-campaign cooldown (days)").fill("14");await draft.getByLabel("Message template").fill("Hello");
   await draft.getByLabel("Opt-out line (en)").fill("Reply NO.");await draft.getByRole("button",{name:"Save campaign"}).click();
@@ -1057,6 +1090,7 @@ test("replies default to anyone who replied and phone search filters live",async
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
   await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:threads}}));
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   const filter=page.getByLabel("Only conversations with replies");
   await expect(filter).toBeChecked();
