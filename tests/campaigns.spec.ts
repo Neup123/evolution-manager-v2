@@ -532,6 +532,7 @@ test("saving a campaign persists authored buttons and preserves text-only templa
   await draft.getByLabel("Add language code").fill("he");
   await draft.getByRole("button",{name:"Add language",exact:true}).click();
   await draft.getByLabel("Message template").fill("שלום");
+  await draft.getByLabel("Request link preview").uncheck();
   await expect(draft.getByLabel("Opt-out line (he)")).toHaveValue("להסרה, השיבו הסר.");
   await expect(draft.getByRole("complementary",{name:"Message preview"})).toContainText("להסרה, השיבו הסר.");
   await draft.getByLabel("Existing contacts and chats").check();
@@ -546,7 +547,7 @@ test("saving a campaign persists authored buttons and preserves text-only templa
   await expect(draft.getByText("Campaign saved and templates verified:",{exact:false})).toContainText("created-1");
   await expect(save).toBeDisabled();
   expect(writes).toHaveLength(1);
-  expect(writes[0].body).toEqual({name:"Outreach",startDate:"2027-01-05",endDate:"2027-01-15",sendingWindow:{startHour:10,endHour:21},audience:{sources:["imported","contacts"],combine:"AND"},templates:{en:{text:"Hello",buttons:[{id:"yes",label:"Yes please"}]},he:{text:"שלום"}},variableDefaults:{},fallbackLanguage:"en",participatingInstances:"all",defaultDailyCap:20,hourlyCap:4,warmup:{startedAt:"2027-01-05T10:00:00Z",dailyCaps:[5,10,20]},optOutPausePercent:3.5,followUpOfCampaignId:"parent-1",routingRules:[{dimension:"region",recipientValue:"+1",senderValue:"+1",enforcement:"mandatory"}],cooldownDays:14,optOutKeywords:{},optOutLines:{en:"Reply STOP to leave."}});
+  expect(writes[0].body).toEqual({name:"Outreach",startDate:"2027-01-05",endDate:"2027-01-15",sendingWindow:{startHour:10,endHour:21},audience:{sources:["imported","contacts"],combine:"AND"},templates:{en:{text:"Hello",buttons:[{id:"yes",label:"Yes please"}]},he:{text:"שלום",linkPreview:false}},variableDefaults:{},fallbackLanguage:"en",participatingInstances:"all",defaultDailyCap:20,hourlyCap:4,warmup:{startedAt:"2027-01-05T10:00:00Z",dailyCaps:[5,10,20]},optOutPausePercent:3.5,followUpOfCampaignId:"parent-1",routingRules:[{dimension:"region",recipientValue:"+1",senderValue:"+1",enforcement:"mandatory"}],cooldownDays:14,optOutKeywords:{},optOutLines:{en:"Reply STOP to leave."}});
 });
 
 test("campaign save blocks repeat submission when read-back differs",async({page})=>{

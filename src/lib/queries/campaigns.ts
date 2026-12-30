@@ -103,7 +103,7 @@ export async function campaignContactFields(instanceName:string,phone:string):Pr
 
 export type CampaignDefinitionDraft = {
   name:string; startDate?:string; endDate?:string; sendingWindow?:{startHour:number;endHour:number}; audience:{sources:("imported"|"contacts")[];combine:"AND"|"OR"};
-  templates:Record<string,{text:string;buttons?:{id:string;label:string}[]}>;
+  templates:Record<string,{text:string;linkPreview?:boolean;buttons?:{id:string;label:string}[]}>;
   variableDefaults:Record<string,string>; fallbackLanguage:string; participatingInstances:"all";
   defaultDailyCap:number; hourlyCap?:number; warmup?:{startedAt:string;dailyCaps:number[]}; optOutPausePercent?:number; followUpOfCampaignId?:string; routingRules:{dimension:"language"|"region";recipientValue:string;senderValue:string;enforcement:"prefer"|"mandatory"}[];
   cooldownDays:number; optOutKeywords:Record<string,string[]>; optOutLines?:Record<string,string>;
@@ -124,7 +124,7 @@ export async function confirmCampaignTemplates(id:string,draft:CampaignDefinitio
   return Object.entries(draft.templates).every(([language,template])=>{
     const saved=data.templates[language];
     const buttons=template.buttons??[];
-    if(saved?.text!==template.text||!Array.isArray(saved.buttons??[]))return false;
+    if(saved?.text!==template.text||!Array.isArray(saved.buttons??[])||(template.linkPreview!==undefined&&saved.linkPreview!==template.linkPreview))return false;
     const actual=saved.buttons??[];
     return actual.length===buttons.length&&buttons.every((button,index)=>actual[index]?.id===button.id&&actual[index]?.label===button.label);
   });
