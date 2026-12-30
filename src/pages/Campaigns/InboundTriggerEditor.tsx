@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { LinkPreviewOption } from "./LinkPreviewOption";
 
-type Template = {text:string;buttons?:{id:string;label:string}[]};
+type Template = {text:string;linkPreview?:boolean;buttons?:{id:string;label:string}[]};
 export type Trigger = {delayMinutes:number;existing:boolean;newRecipients:boolean;messageMode?:"same"|"different"|"none";templates?:Record<string,Template>};
 type Props = {value:Trigger|null;onChange:(value:Trigger|null)=>void;templates:Record<string,Template>;fallback:string};
 
@@ -27,7 +28,7 @@ export function InboundTriggerEditor({value,onChange,templates,fallback}:Props) 
       {(!Number.isSafeInteger(value.delayMinutes)||value.delayMinutes<5||value.delayMinutes>525600)&&<p role="alert">{tr("Choose a whole number of minutes between 5 and 525600.","יש לבחור מספר שלם של דקות בין 5 ל־525600.","Επιλέξτε ακέραια λεπτά μεταξύ 5 και 525600.")}</p>}
       <label><input type="checkbox" checked={value.existing} onChange={e=>update({existing:e.target.checked})}/> {tr("Existing recipients","נמענים קיימים","Υπάρχοντες παραλήπτες")}</label>
       <label><input type="checkbox" checked={value.newRecipients} onChange={e=>update({newRecipients:e.target.checked})}/> {tr("New recipients","נמענים חדשים","Νέοι παραλήπτες")}</label>
-      {mode==="different"&&Object.entries(value.templates??{}).map(([lang,t])=><label key={lang} className="grid gap-1">{tr("Inbound message","הודעה לפנייה נכנסת","Εισερχόμενο μήνυμα")} ({lang})<textarea dir="auto" value={t.text} onChange={e=>update({templates:{...value.templates,[lang]:{...t,text:e.target.value}}})}/></label>)}
+      {mode==="different"&&Object.entries(value.templates??{}).map(([lang,t])=><div key={lang}><label className="grid gap-1">{tr("Inbound message","הודעה לפנייה נכנסת","Εισερχόμενο μήνυμα")} ({lang})<textarea dir="auto" value={t.text} onChange={e=>update({templates:{...value.templates,[lang]:{...t,text:e.target.value}}})}/></label><LinkPreviewOption languageCode={lang} value={t.linkPreview} hasButtons={(t.buttons?.length??0)>0} onChange={linkPreview=>update({templates:{...value.templates,[lang]:{...t,linkPreview}}})}/></div>)}
       {mode==="different"&&Object.entries(templates).filter(([lang])=>!value.templates?.[lang]).map(([lang,t])=><button type="button" className="w-fit rounded border px-3 py-2" key={lang} onClick={()=>update({templates:{...value.templates,[lang]:structuredClone(t)}})}>{tr("Add inbound language","הוספת שפה להודעה נכנסת","Προσθήκη γλώσσας εισερχόμενου")} {lang}</button>)}
       {mode==="different"&&!value.templates?.[fallback]&&<p role="alert">{tr("Add the fallback language to the campaign templates first.","יש להוסיף תחילה את שפת ברירת המחדל לתבניות הקמפיין.","Προσθέστε πρώτα την εναλλακτική γλώσσα στα πρότυπα.")}</p>}
     </div>}

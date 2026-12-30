@@ -1,7 +1,7 @@
 import { apiGlobal } from "./api";
 
 export type CampaignMessage = { id: string; messageId?: string; direction: "inbound" | "outbound" | "unknown"; text: string; createdAt: string; campaignStart?: boolean };
-export type CampaignThread = { campaignId: string; phone: string; instanceId: string; language: string; optedOut: boolean; replies: CampaignMessage[]; campaignMessageId?: string; sentAt?: string };
+export type CampaignThread = { campaignId: string; phone: string; instanceId: string; language: string; optedOut: boolean; replied?: boolean; replies: CampaignMessage[]; campaignMessageId?: string; sentAt?: string };
 export type OutcomeStatus = { id: string; name: string; color: string; countsAsSuccess: boolean };
 export type OutcomeRow = { phone: string; statusId: string; note?: string; markedBy?: string; markedAt?: string };
 export type Totals = { recipients: number; sent: number; failed: number; replied: number; optedOut: number; successes: number };

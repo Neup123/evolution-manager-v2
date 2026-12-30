@@ -228,7 +228,7 @@ export default function Campaigns() {
   const [actor,setActor]=useState("");
   const [edits,setEdits]=useState<Record<string,{statusId:string;note:string}>>({});
   const edit=edits[selected]??{statusId:current?.statusId??"",note:current?.note??""};
-  const visible=rows.filter(r=>(!repliedOnly||r.replies.some(reply=>reply.direction==="inbound"))&&(!phoneSearch.trim()||r.phone.replace(/[\s()+-]/g,"").includes(phoneSearch.replace(/[\s()+-]/g,"")))&&(!campaign||r.campaignId===campaign)&&(!sender||r.instanceId===sender)&&(!language||r.language===language)&&(!waiting||(!r.optedOut&&r.replies.at(-1)?.direction==="inbound"))&&(!unread||(unreadCount(r)??0)>0));
+  const visible=rows.filter(r=>(!repliedOnly||r.replied===true||r.replies.some(reply=>reply.direction==="inbound"))&&(!phoneSearch.trim()||r.phone.replace(/[\s()+-]/g,"").includes(phoneSearch.replace(/[\s()+-]/g,"")))&&(!campaign||r.campaignId===campaign)&&(!sender||r.instanceId===sender)&&(!language||r.language===language)&&(!waiting||(!r.optedOut&&r.replies.at(-1)?.direction==="inbound"))&&(!unread||(unreadCount(r)??0)>0));
   const label=(r:CampaignThread)=>instances.data?.find(i=>i.id===r.instanceId)?.name??r.instanceId;
   const messages=mergeHistory([...(older[selected]??[]),...(history.data?.messages??[])],active?.replies??[]);
   async function send(){
