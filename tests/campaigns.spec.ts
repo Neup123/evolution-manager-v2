@@ -197,6 +197,7 @@ test("Hebrew reply board renders a localized empty state without a composer",asy
 });
 
 test("language-specific quick replies preserve drafts and require explicit send",async({page})=>{
+  await page.addInitScript(()=>{const key="campaign.replyFilters.v1:"+location.origin;if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({repliedOnly:false}));});
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
   const threads=[{phone:"+12025550101",instanceId:"a",language:"en",optedOut:false},{phone:"+972501234567",instanceId:"b",language:"he",optedOut:false},{phone:"+12025550102",instanceId:"a",language:"en",optedOut:true}].map(row=>({...row,campaignId:"demo",replies:[]}));
   const sends:unknown[]=[];
@@ -293,6 +294,7 @@ test("reply filters persist per server and recover from invalid storage",async({
 
 
 test("campaign filter isolates conversations and persists",async({page})=>{
+  await page.addInitScript(()=>{const key="campaign.replyFilters.v1:"+location.origin;if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({repliedOnly:false}));});
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"one",name:"First campaign"},{id:"two",name:"Second campaign"}]}}));
@@ -312,6 +314,7 @@ test("campaign filter isolates conversations and persists",async({page})=>{
 });
 
 test("unread filter uses each sending number's chat count and handles unknown data",async({page})=>{
+  await page.addInitScript(()=>{const key="campaign.replyFilters.v1:"+location.origin;if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({repliedOnly:false}));});
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
   const threads=[{phone:"+12025550101",instanceId:"a"},{phone:"+12025550102",instanceId:"a"},{phone:"+12025550101",instanceId:"b"},{phone:"+12025550103",instanceId:"a"}].map(row=>({...row,campaignId:"demo",language:"en",optedOut:false,replies:[]}));
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"},{id:"b",name:"Number B"}]}));
@@ -344,6 +347,7 @@ test("unread filter uses each sending number's chat count and handles unknown da
 });
 
 test("variable picker uses field catalog and saved contact values without sending",async({page})=>{
+  await page.addInitScript(()=>{const key="campaign.replyFilters.v1:"+location.origin;if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({repliedOnly:false}));});
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
   const sends:unknown[]=[];
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
@@ -578,6 +582,7 @@ test("campaign save blocks repeat submission when read-back differs",async({page
 });
 
 test("history uses sender-scoped cursors through an empty page and preserves the campaign marker",async({page})=>{
+  await page.addInitScript(()=>{const key="campaign.replyFilters.v1:"+location.origin;if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({repliedOnly:false}));});
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
   const requests:string[]=[];
   const record=(id:string,date:string,text:string,campaignStart=false)=>({id,sentAt:date,fromMe:campaignStart,messageType:"conversation",deletedAt:null,projection:{text},campaignStart});
@@ -600,6 +605,7 @@ test("history uses sender-scoped cursors through an empty page and preserves the
 });
 
 test("variable pickers insert at the selected cursor in both composers",async({page})=>{
+  await page.addInitScript(()=>{const key="campaign.replyFilters.v1:"+location.origin;if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({repliedOnly:false}));});
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
   const writes:string[]=[];
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
@@ -646,6 +652,7 @@ test("variable pickers insert at the selected cursor in both composers",async({p
 });
 
 test("variable picker explains an empty database catalog",async({page})=>{
+  await page.addInitScript(()=>{const key="campaign.replyFilters.v1:"+location.origin;if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({repliedOnly:false}));});
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
   await page.route("**/campaigns/**",r=>{
@@ -1039,4 +1046,30 @@ test("invalid opt-out wording can be corrected after a confirmed rejection",asyn
   await expect(draft.getByRole("alert").filter({hasText:"Campaign was not saved"})).toBeVisible();await expect(draft.getByRole("button",{name:"Save campaign"})).toBeEnabled();
   await draft.getByLabel("Opt-out line (en)").fill("Reply STOP.");await draft.getByRole("button",{name:"Save campaign"}).click();
   await expect(draft.getByText("Campaign saved and templates verified:",{exact:false})).toContainText("corrected");expect(attempts).toBe(2);
+});
+
+
+test("replies default to anyone who replied and phone search filters live",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const inbound={id:"in",direction:"inbound",text:"Hello",createdAt:"2026-12-23T12:05:00Z"};
+  const outbound={id:"out",direction:"outbound",text:"Answer",createdAt:"2026-12-23T12:06:00Z"};
+  const threads=[{phone:"+12025550101",replies:[inbound]},{phone:"+12025550102",replies:[inbound,outbound]},{phone:"+12025550103",replies:[]}].map(row=>({...row,campaignId:"demo",instanceId:"a",language:"en",optedOut:false}));
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
+  await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:threads}}));
+  await page.goto("/manager/campaigns");
+  const filter=page.getByLabel("Only conversations with replies");
+  await expect(filter).toBeChecked();
+  await expect(page.getByRole("button",{name:/12025550101/})).toBeVisible();
+  await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
+  await expect(page.getByRole("button",{name:/12025550103/})).toHaveCount(0);
+  await page.getByLabel("Search phone").fill("50102");
+  await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
+  await page.getByLabel("Search phone").clear();
+  await filter.uncheck();
+  await expect(page.getByRole("button",{name:/12025550103/})).toBeVisible();
+  await page.reload();
+  await expect(filter).not.toBeChecked();
+  await expect(page.getByRole("button",{name:/12025550103/})).toBeVisible();
 });
