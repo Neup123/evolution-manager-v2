@@ -119,6 +119,8 @@ async function setup(page: Page, locale: string) {
 }
 
 test("structured draft edit preserves legacy config and confirms persisted values without unlocking tracked status fields", async ({page}) => {
+  test.setTimeout(60_000);
+  page.setDefaultTimeout(10_000);
   const {writes, unexpectedWrites} = await setup(page, "en-US");
   await page.goto("/manager/campaigns");
   await page.getByRole("button", {name: "Manage campaigns", exact: true}).click();
@@ -153,7 +155,8 @@ test("structured draft edit preserves legacy config and confirms persisted value
   await settings.getByLabel("Opt-out keywords (en)").fill("STOP\nPAUSE");
   await expect(settings.getByLabel("Opt-out keywords (fr)")).toHaveValue("NE PAS ENVOYER");
 
-  const editor = settings.getByLabel("Template (en)", {exact: true});
+  const editor = settings.getByRole("textbox", {name: "Template (en)", exact: true});
+  await expect(editor).toHaveValue("Hello {{name}}");
   await editor.press("End");
   // This fixture deliberately includes an alternate inbound English
   // message too. Anchor the picker and preview to the actual list template.
@@ -208,10 +211,15 @@ test("structured draft edit preserves legacy config and confirms persisted value
   expect(unexpectedWrites).toEqual([]);
 });
 
+// Targeted acceptance may exercise one representative viewport per language.
+// Normal CI retains all nine viewport/language combinations.
+const focusedViewport = {en: 1280, he: 360, el: 768};
 for (const locale of ["en", "he", "el"] as const) {
-  for (const width of [360, 768, 1280]) {
+  const widths = process.env.CAMPAIGN_SETTINGS_FOCUSED === "1" ? [focusedViewport[locale]] : [360, 768, 1280];
+  for (const width of widths) {
     test("campaign settings edit and sealed readback evidence: "+locale+" "+width, async ({page}) => {
       test.setTimeout(60_000);
+      page.setDefaultTimeout(10_000);
       await page.setViewportSize({width, height: 900});
       const t=text[locale];
       const {writes, unexpectedWrites}=await setup(page,t.lang);
@@ -240,11 +248,19 @@ for (const locale of ["en", "he", "el"] as const) {
       await expect(regionValue).toHaveAttribute("dir","ltr");
       await capture("edit-routing",regionValue);
       await capture("edit-outcomes",settings.getByRole("group",{name:t.outcomes,exact:true}));
-      const composer=settings.getByLabel(t.message,{exact:true}).locator("xpath=../..");
-      await composer.getByText(t.preview,{exact:true}).click();
-      await capture("edit-template-preview",composer.getByRole("complementary",{name:t.previewRegion,exact:true}));
-      await composer.getByText(t.insert,{exact:true}).click();
-      await capture("edit-template-variables",composer.getByRole("region",{name:t.variables,exact:true}));
+      const editor=settings.getByRole("textbox",{name:t.message,exact:true});
+      await expect(editor).toHaveValue("Hello {{name}}");
+      const composer=editor.locator("xpath=../..");
+      const preview=composer.locator("aside[aria-label]");
+      await test.step("Open the primary template preview",async()=>{
+        await composer.getByText(t.preview,{exact:true}).click();
+        await expect(preview).toHaveAttribute("aria-label",t.previewRegion);
+        await capture("edit-template-preview",preview);
+      });
+      await test.step("Open the primary template variable picker",async()=>{
+        await composer.getByText(t.insert,{exact:true}).click();
+        await capture("edit-template-variables",composer.getByRole("region",{name:t.variables,exact:true}));
+      });
       await capture("edit-inbound",settings.getByRole("group",{name:t.inbound,exact:true}));
       const webhook=settings.getByRole("group",{name:"Webhook",exact:true});
       await expect(webhook.getByText(t.secret,{exact:false})).toBeVisible();
@@ -255,15 +271,16 @@ for (const locale of ["en", "he", "el"] as const) {
       await view.getByRole("button",{name:t.view,exact:true}).click();
       await expect(settings.getByLabel(t.name,{exact:true})).toHaveValue("  Synthetic community newsletter  ");
       await expect(settings.getByLabel(t.name,{exact:true})).toBeDisabled();
-      await expect(settings.getByLabel(t.message,{exact:true})).toHaveValue("Hello {{name}}");
-      await expect(settings.getByLabel(t.message,{exact:true})).toBeDisabled();
+      await expect(editor).toHaveValue("Hello {{name}}");
+      await expect(editor).toBeDisabled();
       await expect(view.getByRole("button",{name:t.edit,exact:true})).toHaveCount(0);
       await composer.getByText(t.preview,{exact:true}).click();
       await expect(webhook.getByText(t.secret,{exact:false})).toBeVisible();
       await expect(page.getByText(writeOnlySecret,{exact:false})).toHaveCount(0);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
       await capture("readonly-reason",view.getByText(t.sealed,{exact:false}));
-      await capture("readonly-template",composer.getByRole("complementary",{name:t.previewRegion,exact:true}));
+      await expect(preview).toHaveAttribute("aria-label",t.previewRegion);
+      await capture("readonly-template",preview);
       await view.getByRole("button",{name:t.close,exact:true}).click();
       await expect(settings).toHaveCount(0);
       await page.goto("/manager/instance/synthetic-settings-number/dashboard");

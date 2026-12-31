@@ -235,3 +235,28 @@ test("replies pagination applies after campaign sender status and live search; s
   await expect(page.getByText(/Custom unmarked outcome: 1/)).toBeVisible();
   expect(writes).toEqual([]);
 });
+
+// In targeted settings-remedy CI, collect new-head representative evidence
+// without replaying the previously verified 3×3 Replies acceptance matrix.
+if(process.env.EVOLUTION_FOCUSED_SETTINGS==="1")for(const locale of ["en","he","el"] as const)test("focused Replies representative evidence: "+locale,async({page,baseURL})=>{
+  const t=words[locale],writes:string[]=[];
+  await installFixture(page,baseURL??"http://127.0.0.1:4173",locale,fixtureRows,writes,true);
+  await page.setViewportSize({width:1280,height:900});
+  await page.goto("/manager/campaigns");
+  const board=page.getByRole("complementary",{name:t.board});
+  const filter=board.getByRole("radio",{name:t.withReplies,exact:true});
+  const count=board.getByText(t.count(6,8),{exact:true});
+  await expect(filter).toBeChecked();
+  await expect(count).toBeVisible();
+  await filter.evaluate(el=>el.closest("fieldset")?.scrollIntoView({block:"start"}));
+  await count.scrollIntoViewIfNeeded();
+  await expect(filter).toBeInViewport();
+  await expect(count).toBeInViewport();
+  await page.screenshot({path:"screenshots/focused-replies-filter-"+locale+"-1280.png",animations:"disabled"});
+  const item=rowButton(board,fixtureRows[1].phone);
+  await item.evaluate(el=>el.scrollIntoView({block:"start"}));
+  await expect(item.getByText(t.replied,{exact:true})).toBeInViewport();
+  await expect(rowButton(board,fixtureRows[2].phone).getByText(t.followUp,{exact:true})).toBeInViewport();
+  await page.screenshot({path:"screenshots/focused-replies-neutral-"+locale+"-1280.png",animations:"disabled"});
+  expect(writes).toEqual([]);
+});

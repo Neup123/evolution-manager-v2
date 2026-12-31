@@ -43,7 +43,7 @@ export function CampaignTemplateEditor({language, name, template, optOutLine, de
   }
   return <div className="min-w-0 space-y-3">
     <label className="grid min-w-0 gap-1">{name} ({language})
-      <textarea className="min-h-11 w-full min-w-0 rounded border bg-background p-2" dir="auto" lang={language} rows={4}
+      <textarea aria-label={name+" ("+language+")"} className="min-h-11 w-full min-w-0 rounded border bg-background p-2" dir="auto" lang={language} rows={4}
         ref={textarea} value={template.text} onChange={event => onText(event.target.value)} onSelect={event => {
           const input = event.currentTarget;
           selection.current = {start: input.selectionStart, end: input.selectionEnd};
