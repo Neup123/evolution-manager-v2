@@ -326,6 +326,17 @@ test("campaign filter isolates conversations and persists",async({page})=>{
   await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
   await page.getByRole("button",{name:"Clear filters",exact:true}).click();
   await expect(page.getByRole("button",{name:/12025550101/})).toBeVisible();
+  await page.getByLabel("Search phone or name").fill("stale");
+  await page.getByRole("button",{name:"Manage campaigns",exact:true}).click();
+  const manage=page.getByRole("region",{name:"Manage campaigns"});
+  await manage.getByRole("combobox",{name:"Campaign",exact:true}).selectOption("two");
+  await manage.getByRole("button",{name:"View campaign replies"}).click();
+  await expect(page.getByLabel("Campaign",{exact:true})).toHaveValue("two");
+  await expect(page.getByLabel("Search phone or name")).toHaveValue("");
+  await expect(page.getByLabel("Only conversations with replies")).toBeChecked();
+  await page.getByLabel("Only conversations with replies").uncheck();
+  await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
+  await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(0);
 });
 
 test("unread filter uses each sending number's chat count and handles unknown data",async({page})=>{
