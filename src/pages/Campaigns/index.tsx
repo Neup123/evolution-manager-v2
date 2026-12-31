@@ -237,8 +237,8 @@ export default function Campaigns() {
   const current=outcomes.data?.current;
   const [actor,setActor]=useState("");
   const [edits,setEdits]=useState<Record<string,{statusId:string;note:string}>>({});
-  const edit=edits[selected]??{statusId:current?.statusId??(statuses.data?.some(status=>status.id==="needs-follow-up")?"needs-follow-up":""),note:current?.note??""};
-  const visible=rows.filter(r=>(!repliedOnly||r.replied===true||r.replies.some(reply=>reply.direction==="inbound"))&&matchesConversation(r,phoneSearch)&&(!statusFilter||(r.outcomeStatusId??"needs-follow-up")===statusFilter)&&(!campaign||r.campaignId===campaign)&&(!sender||r.instanceId===sender)&&(!language||r.language===language)&&(!waiting||(!r.optedOut&&r.replies.at(-1)?.direction==="inbound"))&&(!unread||(unreadCount(r)??0)>0));
+  const edit=edits[selected]??{statusId:current?.statusId??"",note:current?.note??""};
+  const visible=rows.filter(r=>(!repliedOnly||r.replied===true||r.replies.some(reply=>reply.direction==="inbound"))&&matchesConversation(r,phoneSearch)&&(!statusFilter||r.outcomeStatusId===statusFilter)&&(!campaign||r.campaignId===campaign)&&(!sender||r.instanceId===sender)&&(!language||r.language===language)&&(!waiting||(!r.optedOut&&r.replies.at(-1)?.direction==="inbound"))&&(!unread||(unreadCount(r)??0)>0));
   const label=(r:CampaignThread)=>instances.data?.find(i=>i.id===r.instanceId)?.name??r.instanceId;
   const messages=mergeHistory([...(older[selected]??[]),...(history.data?.messages??[])],active?.replies??[]);
   async function send(){

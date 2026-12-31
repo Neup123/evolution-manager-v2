@@ -1106,7 +1106,7 @@ test("replies default to anyone who replied and phone search filters live",async
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
   const inbound={id:"in",direction:"inbound",text:"Hello",createdAt:"2026-12-23T12:05:00Z"};
   const outbound={id:"out",direction:"outbound",text:"Answer",createdAt:"2026-12-23T12:06:00Z"};
-  const threads=[{phone:"+12025550101",replies:[inbound]},{phone:"+12025550102",name:"Miriam",outcomeStatusId:"successful",replies:[inbound,outbound]},{phone:"+12025550103",replies:[]},{phone:"+12025550104",replied:true,replies:[]}].map(row=>({...row,campaignId:"demo",instanceId:"a",language:"en",optedOut:false}));
+  const threads=[{phone:"+12025550101",outcomeStatusId:"needs-follow-up",replies:[inbound]},{phone:"+12025550102",name:"Miriam",outcomeStatusId:"successful",replies:[inbound,outbound]},{phone:"+12025550103",replies:[]},{phone:"+12025550104",replied:true,replies:[]}].map(row=>({...row,campaignId:"demo",instanceId:"a",language:"en",optedOut:false}));
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
   await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:threads}}));
@@ -1129,6 +1129,7 @@ test("replies default to anyone who replied and phone search filters live",async
   await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
   await page.getByLabel("Status",{exact:true}).selectOption("needs-follow-up");
   await expect(page.getByRole("button",{name:/12025550101/})).toBeVisible();
+  await expect(page.getByRole("button",{name:/12025550104/})).toHaveCount(0);
   await expect(page.getByRole("button",{name:/12025550102/})).toHaveCount(0);
   await page.getByLabel("Status",{exact:true}).selectOption("");
   await filter.uncheck();
