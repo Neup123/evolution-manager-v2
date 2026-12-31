@@ -13,6 +13,7 @@ function isCandidate(row:unknown):row is Candidate {
 }
 export function RetroMatch({campaigns,onApproved}:{campaigns:{id:string;name:string}[];onApproved:()=>void}){
   const { i18n } = useTranslation();
+  const tr=(en:string,he:string,el:string)=>i18n.language.toLowerCase().startsWith("he")?he:i18n.language.toLowerCase().startsWith("el")?el:en;
   const [chosen,setChosen]=useState("");
   const id=campaigns.some(c=>c.id===chosen)?chosen:campaigns[0]?.id??"";
   const [days,setDays]=useState("7");
@@ -44,19 +45,19 @@ export function RetroMatch({campaigns,onApproved}:{campaigns:{id:string;name:str
     }catch{setCandidates(null);setSelected([]);setError("Approval could not be confirmed. Refresh the board and preview again before retrying.");}finally{setBusy(false);}
   }
   return <section aria-label="Retro-match messages" className="space-y-4">
-    <h2 className="font-semibold">Find previously sent messages</h2>
-    <p className="text-sm text-muted-foreground">Preview similar outgoing messages, then select those to add as already sent. No message is sent. The server rechecks matches when you approve; results may change.</p>
-    {!id?<p>No saved campaign available.</p>:<>
+    <h2 className="font-semibold">{tr("Find previously sent messages","איתור הודעות שנשלחו בעבר","Εύρεση μηνυμάτων που έχουν σταλεί")}</h2>
+    <p className="text-sm text-muted-foreground">{tr("Preview similar outgoing messages, then select those to add as already sent. No message is sent. The server rechecks matches when you approve; results may change.","הציגו הודעות יוצאות דומות ובחרו אילו להוסיף כהודעות שנשלחו. לא תישלח הודעה. ההתאמות נבדקות שוב באישור ועשויות להשתנות.","Δείτε παρόμοια εξερχόμενα μηνύματα και επιλέξτε όσα θα προστεθούν ως ήδη σταλμένα. Δεν αποστέλλεται μήνυμα. Οι αντιστοιχίες επανελέγχονται κατά την έγκριση.")}</p>
+    {!id?<p>{tr("No saved campaign available.","אין קמפיין שמור זמין.","Δεν υπάρχει αποθηκευμένη καμπάνια.")}</p>:<>
       <div className="flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-sm">Campaign to match<select aria-label="Campaign to match" className="rounded border bg-background p-2" value={id} disabled={busy} onChange={e=>{setChosen(e.target.value);clear();}}>{campaigns.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-        <label className="grid gap-1 text-sm">Lookback days<input className="rounded border bg-background p-2" type="number" min="1" max="30" step="1" value={days} disabled={busy} onChange={e=>{setDays(e.target.value);clear();}}/></label>
-        <label className="grid gap-1 text-sm">Minimum similarity (%)<input className="rounded border bg-background p-2" type="number" min="0" max="100" step="any" value={threshold} disabled={busy} onChange={e=>{setThreshold(e.target.value);clear();}}/></label>
-        <Button type="button" disabled={busy||!valid} onClick={preview}>Preview matches</Button>
+        <label className="grid gap-1 text-sm">{tr("Lookback days","ימי חיפוש לאחור","Ημέρες αναζήτησης")}<input className="rounded border bg-background p-2" type="number" min="1" max="30" step="1" value={days} disabled={busy} onChange={e=>{setDays(e.target.value);clear();}}/></label>
+        <label className="grid gap-1 text-sm">{tr("Minimum similarity (%)","דמיון מינימלי (%)","Ελάχιστη ομοιότητα (%)")}<input className="rounded border bg-background p-2" type="number" min="0" max="100" step="any" value={threshold} disabled={busy} onChange={e=>{setThreshold(e.target.value);clear();}}/></label>
+        <Button type="button" disabled={busy||!valid} onClick={preview}>{tr("Preview matches","תצוגת התאמות","Προεπισκόπηση αντιστοιχιών")}</Button>
       </div>
-      {!valid&&<p role="alert">Enter 1–30 whole days and a similarity from 0 to 100.</p>}
-      {busy&&<p role="status">Working…</p>}{error&&<p role="alert">{error}</p>}{result!==null&&<p role="status">{result} matches added as already sent. Refresh the preview to review remaining matches.</p>}
+      {!valid&&<p role="alert">{tr("Enter 1–30 whole days and a similarity from 0 to 100.","יש להזין 1–30 ימים שלמים ודמיון בין 0 ל־100.","Εισαγάγετε 1–30 ακέραιες ημέρες και ομοιότητα από 0 έως 100.")}</p>}
+      {busy&&<p role="status">{tr("Working…","מעבד…","Επεξεργασία…")}</p>}{error&&<p role="alert">{error}</p>}{result!==null&&<p role="status">{result} matches added as already sent. Refresh the preview to review remaining matches.</p>}
       {candidates&&<div className="space-y-3"><p>{candidates.length} candidates. Message text is not included in this preview; check the message ID and conversation before approving.</p>
-        {!candidates.length?<p>No matches found.</p>:<><div className="overflow-x-auto"><table className="w-full text-start text-sm"><thead><tr><th scope="col">Select</th><th scope="col">Recipient</th><th scope="col">Sending number ID</th><th scope="col">Language</th><th scope="col">Sent at</th><th scope="col">Similarity</th><th scope="col">Message ID</th></tr></thead><tbody>{candidates.map(row=><tr key={key(row)} className="border-t"><td><input type="checkbox" aria-label={"Select "+row.phone+" "+row.messageId} checked={selected.includes(key(row))} disabled={busy} onChange={e=>setSelected(old=>e.target.checked?[...old,key(row)]:old.filter(k=>k!==key(row)))}/></td><td><bdi dir="ltr">{row.phone}</bdi></td><td>{row.instanceId}</td><td>{row.language}</td><td><time dateTime={row.sentAt}><bdi>{formatCampaignDateTime(row.sentAt,i18n.language)}</bdi></time></td><td>{row.similarity}%</td><td><bdi dir="ltr">{row.messageId}</bdi></td></tr>)}</tbody></table></div><Button type="button" disabled={busy||!selected.length} onClick={approve}>Add selected as already sent ({selected.length})</Button></>}
+        {!candidates.length?<p>{tr("No matches found.","לא נמצאו התאמות.","Δεν βρέθηκαν αντιστοιχίες.")}</p>:<><div className="overflow-x-auto"><table className="w-full text-start text-sm"><thead><tr><th scope="col">{tr("Select","בחירה","Επιλογή")}</th><th scope="col">{tr("Recipient","נמען","Παραλήπτης")}</th><th scope="col">{tr("Sending number ID","מזהה מספר שולח","Αναγνωριστικό αριθμού")}</th><th scope="col">{tr("Language","שפה","Γλώσσα")}</th><th scope="col">{tr("Sent at","זמן שליחה","Ώρα αποστολής")}</th><th scope="col">{tr("Similarity","דמיון","Ομοιότητα")}</th><th scope="col">{tr("Message ID","מזהה הודעה","Αναγνωριστικό μηνύματος")}</th></tr></thead><tbody>{candidates.map(row=><tr key={key(row)} className="border-t"><td><input type="checkbox" aria-label={"Select "+row.phone+" "+row.messageId} checked={selected.includes(key(row))} disabled={busy} onChange={e=>setSelected(old=>e.target.checked?[...old,key(row)]:old.filter(k=>k!==key(row)))}/></td><td><bdi dir="ltr">{row.phone}</bdi></td><td>{row.instanceId}</td><td>{row.language}</td><td><time dateTime={row.sentAt}><bdi>{formatCampaignDateTime(row.sentAt,i18n.language)}</bdi></time></td><td>{row.similarity}%</td><td><bdi dir="ltr">{row.messageId}</bdi></td></tr>)}</tbody></table></div><Button type="button" disabled={busy||!selected.length} onClick={approve}>Add selected as already sent ({selected.length})</Button></>}
       </div>}
     </>}
   </section>;
