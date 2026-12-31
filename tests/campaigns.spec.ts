@@ -17,6 +17,7 @@ import "./campaigns.settings-parity";
 import "./campaigns.number-template";
 import "./campaigns.reply-send";
 import "./campaigns.running-content";
+import "./campaigns.media-192";
 
 function syntheticReplyReceipt(campaignId:string,body:{phone:string;instanceId:string;text:string}) {
   return {id:"synthetic-reply-"+campaignId,campaignId,phone:body.phone,instanceId:body.instanceId,

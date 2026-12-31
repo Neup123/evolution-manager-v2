@@ -3,15 +3,16 @@ import { useTranslation } from "react-i18next";
 import { LinkPreviewOption } from "./LinkPreviewOption";
 import { CampaignButtons } from "./CampaignButtons";
 import { CampaignTemplateEditor, type EditableCampaignTemplate } from "./CampaignTemplateEditor";
+import { applyCampaignMediaSelection, campaignTemplateType, type CampaignMediaPolicy } from "@/lib/campaign-media";
 
 type Template = EditableCampaignTemplate;
 const field = "min-h-11 w-full min-w-0 rounded border bg-background p-2";
 const label = "grid min-w-0 gap-1";
 const button = "min-h-11 max-w-full whitespace-normal rounded border px-3 py-2";
 export type Trigger = {delayMinutes:number;existing:boolean;newRecipients:boolean;messageMode?:"same"|"different"|"none";templates?:Record<string,Template>};
-type Props = {value:Trigger|null;onChange:(value:Trigger|null)=>void;templates:Record<string,Template>;fallback:string; defaults:Record<string,string>; onDefault:(key:string,value:string)=>void; optOutLine:(language:string)=>string; standardOptOutLine?:(language:string)=>string|undefined; optOutKeywords?:(language:string)=>readonly string[]; readOnly:boolean};
+type Props = {value:Trigger|null;onChange:(value:Trigger|null)=>void;templates:Record<string,Template>;fallback:string; defaults:Record<string,string>; onDefault:(key:string,value:string)=>void; optOutLine:(language:string)=>string; standardOptOutLine?:(language:string)=>string|undefined; optOutKeywords?:(language:string)=>readonly string[]; readOnly:boolean; mediaPolicy?:CampaignMediaPolicy; mediaPolicyLoading?:boolean; onMediaPending?:(language:string,pending:boolean)=>void};
 
-export function InboundTriggerEditor({value,onChange,templates,fallback,defaults,onDefault,optOutLine,standardOptOutLine,optOutKeywords,readOnly}:Props) {
+export function InboundTriggerEditor({value,onChange,templates,fallback,defaults,onDefault,optOutLine,standardOptOutLine,optOutKeywords,readOnly,mediaPolicy,mediaPolicyLoading,onMediaPending}:Props) {
   const {i18n}=useTranslation();
   const tr=(en:string,he:string,el:string)=>i18n.language.startsWith("he")?he:i18n.language.startsWith("el")?el:en;
   const [unit,setUnit]=useState(1);
@@ -37,12 +38,12 @@ export function InboundTriggerEditor({value,onChange,templates,fallback,defaults
       {mode==="different"&&Object.entries(value.templates??{}).map(([lang,t])=>{
         const updateTemplate=(patch:Partial<Template>)=>update({templates:{...value.templates,[lang]:{...t,...patch}}});
         return <div key={lang} className="min-w-0 space-y-3 rounded border p-3">
-          <CampaignTemplateEditor language={lang} name={tr("Inbound message","הודעה לפנייה נכנסת","Εισερχόμενο μήνυμα")} template={t} optOutLine={optOutLine(lang)} standardOptOutLine={standardOptOutLine?.(lang)} optOutKeywords={optOutKeywords?.(lang)} defaults={defaults} readOnly={readOnly} onText={text=>updateTemplate({text})} onDefault={onDefault}/>
-          <LinkPreviewOption languageCode={lang} value={t.linkPreview} hasButtons={(t.buttons?.length??0)>0} onChange={linkPreview=>updateTemplate({linkPreview})}/>
-          <CampaignButtons language={lang} buttons={t.buttons??[]} onChange={buttons=>{
+          <CampaignTemplateEditor language={lang} name={tr("Inbound message","הודעה לפנייה נכנסת","Εισερχόμενο μήνυμα")} template={t} optOutLine={optOutLine(lang)} standardOptOutLine={standardOptOutLine?.(lang)} optOutKeywords={optOutKeywords?.(lang)} defaults={defaults} readOnly={readOnly} mediaPolicy={mediaPolicy} mediaPolicyLoading={mediaPolicyLoading} onMediaSelection={selection=>update({templates:{...value.templates,[lang]:applyCampaignMediaSelection(t,selection)}})} onMediaPending={pending=>onMediaPending?.(lang,pending)} onText={text=>updateTemplate({text})} onDefault={onDefault}/>
+          <LinkPreviewOption languageCode={lang} value={t.linkPreview} hasButtons={(t.buttons?.length??0)>0} messageType={campaignTemplateType(t)} onChange={linkPreview=>updateTemplate({linkPreview})}/>
+          {campaignTemplateType(t)==="text"&&<CampaignButtons language={lang} buttons={t.buttons??[]} onChange={buttons=>{
             const next={...t,buttons};if(buttons.length&&next.linkPreview===true)delete next.linkPreview;
             update({templates:{...value.templates,[lang]:next}});
-          }}/>
+          }}/>}
           {!readOnly&&lang!==fallback&&<button type="button" className={button} onClick={()=>update({templates:Object.fromEntries(Object.entries(value.templates??{}).filter(([key])=>key!==lang))})}>
             {tr("Remove inbound language","הסרת שפה להודעה נכנסת","Αφαίρεση γλώσσας εισερχόμενου")} {lang}
           </button>}

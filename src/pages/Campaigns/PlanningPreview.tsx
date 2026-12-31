@@ -5,6 +5,8 @@ import { apiGlobal } from "@/lib/queries/api";
 
 import { PlanningSnapshot, type Preview } from "./PlanningSnapshot";
 import { formatCampaignDate } from "./campaign-date";
+import { campaignTemplateType } from "@/lib/campaign-media";
+import { useCampaignMediaPolicy } from "@/lib/queries/campaign-media";
 
 export function PlanningPreview({campaigns}:{campaigns:{id:string;name:string}[]}){
   const { i18n } = useTranslation();
@@ -16,8 +18,14 @@ export function PlanningPreview({campaigns}:{campaigns:{id:string;name:string}[]
   const preview=useQuery({queryKey:["campaign-preview",id],enabled:!!id,retry:false,refetchInterval:15000,refetchOnWindowFocus:true,queryFn:async():Promise<Preview>=>{
     const {data}=await apiGlobal.get("/campaigns/"+encodeURIComponent(id)+"/preview");
     if(!Array.isArray(data?.assignments)||typeof data.asOf!=="string"||!Number.isFinite(data.recipientCount)||!Number.isFinite(data.assignedCount))throw new Error("Invalid preview response");
+    if(data.mediaDispatchAvailable!==undefined&&typeof data.mediaDispatchAvailable!=="boolean")throw new Error("Invalid media preview response");
+    if(data.mediaPreviewIssues!==undefined&&(!Array.isArray(data.mediaPreviewIssues)||!data.mediaPreviewIssues.every((issue:unknown)=>{
+      const row=issue as {phone?:unknown;language?:unknown;reason?:unknown}|null;
+      return !!row&&typeof row.phone==="string"&&typeof row.language==="string"&&row.reason==="invalid_media_caption";
+    })))throw new Error("Invalid media preview issues");
     return data;
   }});
+  const mediaPolicy=useCampaignMediaPolicy(!!preview.data&&(preview.data.mediaDispatchAvailable===false||preview.data.assignments.some(row=>row.template&&campaignTemplateType(row.template)!=="text"))).policy;
   const definition=useQuery({queryKey:["campaign-schedule",id],enabled:!!id,retry:false,queryFn:async()=>{const {data}=await apiGlobal.get("/campaigns/"+encodeURIComponent(id));return data as {startDate?:string;endDate?:string;sendingWindow?:{startHour:number;endHour:number}};}});
   return <section aria-label={tr("Planning preview","תצוגה מקדימה של התכנון","Προεπισκόπηση προγραμματισμού")} className="min-w-0 max-w-full space-y-4">
     <h2 className="font-semibold">{tr("Planning preview", "תצוגה מקדימה של התכנון", "Προεπισκόπηση προγραμματισμού")}</h2>
@@ -27,7 +35,7 @@ export function PlanningPreview({campaigns}:{campaigns:{id:string;name:string}[]
       <div className="flex min-w-0 flex-wrap items-end gap-2"><label className="grid min-w-0 w-full max-w-sm gap-1 text-sm">{tr("Preview campaign", "קמפיין לתצוגה", "Καμπάνια προεπισκόπησης")}<select aria-label={tr("Preview campaign", "קמפיין לתצוגה", "Καμπάνια προεπισκόπησης")} className="min-h-11 w-full min-w-0 rounded border bg-background p-2" value={id} onChange={e=>setChosen(e.target.value)}>{campaigns.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label></div>
       {definition.data&&<p>{tr("Schedule", "לוח זמנים", "Πρόγραμμα")}: {definition.data.startDate ? formatCampaignDate(definition.data.startDate,i18n.language) : tr("No start date", "ללא תאריך התחלה", "Χωρίς ημερομηνία έναρξης")} – {definition.data.endDate ? formatCampaignDate(definition.data.endDate,i18n.language) : tr("No end date", "ללא תאריך סיום", "Χωρίς ημερομηνία λήξης")}; <bdi dir="ltr">{String(definition.data.sendingWindow?.startHour ?? 9).padStart(2,"0")}:00–{String(definition.data.sendingWindow?.endHour ?? 22).padStart(2,"0")}:00</bdi> {tr("recipient time. Shabbat restrictions apply.", "לפי שעון הנמען. מגבלות שבת חלות.", "στην ώρα του παραλήπτη. Ισχύουν οι περιορισμοί του Σαββάτου.")}</p>}
       {preview.isFetching?<p role="status">{tr("Loading preview…", "טוען תצוגה מקדימה…", "Φόρτωση προεπισκόπησης…")}</p>:preview.isError?<div role="alert" className="flex flex-wrap items-center gap-2"><span>{tr("Planning preview unavailable.", "התצוגה המקדימה של התכנון אינה זמינה.", "Η προεπισκόπηση δεν είναι διαθέσιμη.")}</span><button type="button" className="min-h-11 rounded border px-3" onClick={()=>preview.refetch()}>{tr("Retry", "נסה שוב", "Δοκιμή ξανά")}</button></div>:preview.data&&<>
-        <PlanningSnapshot snapshot={preview.data}/>
+        <PlanningSnapshot snapshot={preview.data} mediaPolicy={mediaPolicy}/>
       </>}
     </>}
   </section>;

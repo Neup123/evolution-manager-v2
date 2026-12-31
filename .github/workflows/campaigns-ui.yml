@@ -24,7 +24,10 @@ jobs:
           npm run dev -- --host 127.0.0.1 --port 4173 > /tmp/campaign-vite.log 2>&1 &
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:4173/manager/campaigns >/dev/null && break; sleep 1; done
           export PLAYWRIGHT_TEST_BASE_URL=http://127.0.0.1:4173
-          if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [ "$GITHUB_HEAD_REF" = "dot-evo-5610-optout" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [ "$GITHUB_HEAD_REF" = "dot-evo-192-media-draft" ]; then
+            echo "Owner-requested minimal campaign media draft smoke (no full matrix)"
+            /tmp/campaign-playwright/node_modules/.bin/playwright test tests/campaigns.spec.ts --workers=1 --reporter=list --trace=retain-on-failure --grep 'campaign media preparation:'
+          elif [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [ "$GITHUB_HEAD_REF" = "dot-evo-5610-optout" ]; then
             echo "Owner-requested focused 5.6.10 opt-out advisory and internal tag screenshots (not the full campaign matrix)"
             /tmp/campaign-playwright/node_modules/.bin/playwright test tests/campaigns.spec.ts --workers=1 --reporter=list --trace=retain-on-failure --grep 'Evolution 5\.6\.10 opt-out: focused advisory and internal tag evidence'
           elif [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [ "$GITHUB_HEAD_REF" = "fix/sender-protection-569-3112" ]; then
@@ -47,12 +50,14 @@ jobs:
           path: screenshots/
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
-        if: failure() && (github.head_ref == 'fix/replies-settings-edit-3112' || github.head_ref == 'fix/reply-send-active-content-3112' || github.head_ref == 'fix/sender-protection-569-3112' || github.head_ref == 'dot-evo-5610-optout')
+        if: failure() && (github.head_ref == 'fix/replies-settings-edit-3112' || github.head_ref == 'fix/reply-send-active-content-3112' || github.head_ref == 'fix/sender-protection-569-3112' || github.head_ref == 'dot-evo-5610-optout' || github.head_ref == 'dot-evo-192-media-draft')
         with:
           name: campaign-manager-focused-failure-diagnostics
           path: test-results/
           if-no-files-found: warn
   docker-build:
+    # The owner requested no test-container build for this focused draft only.
+    if: github.event_name != 'pull_request' || github.head_ref != 'dot-evo-192-media-draft'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
