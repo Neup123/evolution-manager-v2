@@ -44,9 +44,9 @@ test("manager campaigns route loads authenticated replies and historical context
   await page.getByRole("button",{name:"חזרה",exact:true}).click();
   await page.getByRole("button",{name:/972501234567/}).click();
   await page.screenshot({path:"screenshots/manager-rtl-history.png",fullPage:true});
-  await page.getByRole("textbox",{name:"Write a reply"}).fill("Answer");
+  await page.getByRole("textbox",{name:"כתיבת תשובה"}).fill("Answer");
   const sent=page.waitForRequest(r=>r.method()==="POST"&&r.url().endsWith("/replies"));
-  await page.getByRole("textbox",{name:"Write a reply"}).press("Enter");
+  await page.getByRole("textbox",{name:"כתיבת תשובה"}).press("Enter");
   await sent;
   await page.getByRole("button",{name:"סטטיסטיקה",exact:true}).click();
   await expect(page.getByRole("alert")).toContainText("לא ניתן לטעון את תוצאות הקמפיין");
@@ -196,7 +196,7 @@ test("Hebrew reply board renders a localized empty state without a composer",asy
   await expect(page.getByText("אין שיחות להצגה.",{exact:true})).toBeVisible();
   await expect(page.getByRole("button",{name:"תשובות",exact:true})).toBeVisible();
   await expect(page.getByRole("button",{name:"סטטיסטיקה",exact:true})).toBeVisible();
-  await expect(page.getByRole("textbox",{name:"Write a reply"})).toHaveCount(0);
+  await expect(page.getByRole("textbox",{name:"כתיבת תשובה"})).toHaveCount(0);
   await page.screenshot({path:"screenshots/manager-rtl-empty.png",fullPage:true});
 });
 
