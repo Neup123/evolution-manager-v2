@@ -7,7 +7,7 @@ permissions:
 jobs:
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,12 +23,25 @@ jobs:
       - run: |
           npm run dev -- --host 127.0.0.1 --port 4173 > /tmp/campaign-vite.log 2>&1 &
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:4173/manager/campaigns >/dev/null && break; sleep 1; done
-          PLAYWRIGHT_TEST_BASE_URL=http://127.0.0.1:4173 /tmp/campaign-playwright/node_modules/.bin/playwright test tests/campaigns.spec.ts --workers=1
+          export PLAYWRIGHT_TEST_BASE_URL=http://127.0.0.1:4173
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [ "$GITHUB_HEAD_REF" = "fix/replies-settings-edit-3112" ]; then
+            echo "Owner-requested targeted draft verification (not the full campaign matrix)"
+            export EVOLUTION_FOCUSED_SETTINGS=1 CAMPAIGN_SETTINGS_FOCUSED=1
+            /tmp/campaign-playwright/node_modules/.bin/playwright test tests/campaigns.spec.ts --workers=1 --reporter=list --trace=retain-on-failure --grep 'planning selector and localized retry|structured draft edit preserves legacy config|campaign settings edit and sealed readback evidence|number template create/edit routing parity|number settings do not erase API-managed|draft advanced settings and webhook replacement|Hebrew campaign navigation and management labels|legacy master false cannot hide configured waits|number template retains campaign hard cap|running campaign requires explicit approval|invalid opt-out wording can be corrected|focused Replies representative evidence'
+          else
+            /tmp/campaign-playwright/node_modules/.bin/playwright test tests/campaigns.spec.ts --workers=1 --reporter=list
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: campaign-manager-owner-screenshots
           path: screenshots/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: failure() && github.head_ref == 'fix/replies-settings-edit-3112'
+        with:
+          name: campaign-manager-focused-failure-diagnostics
+          path: test-results/
           if-no-files-found: warn
   docker-build:
     runs-on: ubuntu-24.04

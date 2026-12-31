@@ -12,6 +12,9 @@ import "./campaigns.variables";
 import "./campaigns.preview";
 import "./campaigns.audit";
 import "./campaigns.handoff";
+import "./campaigns.replies";
+import "./campaigns.settings-parity";
+import "./campaigns.number-template";
 
 test("manager campaigns route loads authenticated replies and historical context",async({page})=>{
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","he");});
@@ -64,7 +67,8 @@ test("configured outcome and results controls render and download in the manager
   const status={id:"custom",name:"Confirmed appointment",color:"#16804b",countsAsSuccess:true};
   const followUp={id:"needs-follow-up",name:"Needs follow-up",color:"#b45309",countsAsSuccess:false};
   let initializations=0,repliesReads=0;
-  let current:null|{phone:string;statusId:string;note:string;markedBy:string;markedAt:string}=null;
+  const legacyAutomatic={phone,statusId:followUp.id,markedBy:"system",markedAt:"2026-12-23T12:05:00Z"};
+  let current:null|{phone:string;statusId:string;note:string;markedBy:string;markedAt:string;source:"operator"}=null;
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"sender-id",name:"Number A"}]}));
   await page.route("**/chat/findMessages/**",r=>r.fulfill({json:{messages:{records:[]}}}));
   await page.route("**/campaigns/demo/**",async r=>{
@@ -72,16 +76,18 @@ test("configured outcome and results controls render and download in the manager
     if(url.pathname.endsWith("/replies")){
       expect(r.request().method()).toBe("GET");
       repliesReads++;
-      return r.fulfill({json:{conversations:[{campaignId:"demo",phone,instanceId:"sender-id",language:"he",optedOut:false,replied:true,outcomeStatusId:current?.statusId??null,outcomeStatusName:current?.statusId===status.id?status.name:current?.statusId===followUp.id?followUp.name:null,replies:[{id:"reply",direction:"inbound",text:"שלום",createdAt:"2026-12-23T12:05:00Z"}]}]}});
+      return r.fulfill({json:{conversations:[{campaignId:"demo",phone,instanceId:"sender-id",language:"he",optedOut:false,replied:true,outcomeStatusId:current?.statusId??null,outcomeStatusName:current?.statusId===status.id?status.name:current?.statusId===followUp.id?followUp.name:null,outcomeStatusSource:current?"operator":"legacy-automatic",replies:[{id:"reply",direction:"inbound",text:"שלום",createdAt:"2026-12-23T12:05:00Z"}]}]}});
     }
     if(url.pathname.endsWith("/outcome-statuses"))return r.fulfill({json:[followUp,{id:"pending",name:"Pending",color:"#64748b",countsAsSuccess:false},status]});
     if(url.pathname.endsWith("/outcome")){
       if(r.request().method()==="POST"){
         expect(r.request().postDataJSON()).toEqual({statusId:"custom",note:"Confirmed",markedBy:"Test operator"});
-        current={phone,statusId:"custom",note:"Confirmed",markedBy:"Test operator",markedAt:"2026-12-24T10:00:00Z"};
+        current={phone,statusId:"custom",note:"Confirmed",markedBy:"Test operator",markedAt:"2026-12-24T10:00:00Z",source:"operator"};
         return r.fulfill({status:201,json:current});
       }
-      return r.fulfill({json:{current,history:current?[current]:[]}});
+      // Mixed-version compatibility fixture: even a raw legacy current must be
+      // suppressed when effectiveCurrent is present and null.
+      return r.fulfill({json:{current:current??legacyAutomatic,effectiveCurrent:current,outcomeStatusSource:current?"operator":"legacy-automatic",history:current?[legacyAutomatic,current]:[legacyAutomatic]}});
     }
     const totals={recipients:1,sent:1,failed:0,replied:1,optOuts:0,successes:current?.statusId===status.id?1:0,replyRate:1,optOutRate:0,successRate:current?.statusId===status.id?1:0};
     if(url.pathname.endsWith("/stats"))return r.fulfill({json:{totals,outcomes:[{statusId:status.id,name:status.name,color:status.color,count:totals.successes,rate:totals.successes}],byInstance:[{instanceId:"sender-id",...totals}],byLanguage:[{language:"he",...totals}],timeSeries:[{date:"2026-12-24",sent:1,replied:1,optOuts:0,successes:totals.successes}]}});
@@ -92,18 +98,20 @@ test("configured outcome and results controls render and download in the manager
   await page.route("**/campaigns/*/replies/initialize-outcomes", r => {
     expect(r.request().method()).toBe("POST");
     initializations++;
-    if(!current)current={phone,statusId:followUp.id,note:"",markedBy:"system",markedAt:"2026-12-23T12:05:00Z"};
-    return r.fulfill({status:204});
+    return r.fulfill({status:409,json:{message:"Unexpected write during read"}});
   });
   await page.goto("/manager/campaigns");
   const row=page.getByRole("button",{name:/972501234567/});
   const filter=page.getByLabel("Status",{exact:true});
-  await expect(row).toContainText("Needs follow-up");
-  await filter.selectOption("needs-follow-up");
+  await expect(row).toContainText("Replied");
+  await expect(row).not.toContainText("Needs follow-up");
+  await filter.selectOption("reply:neutral");
   await row.click();
+  await expect(page.getByLabel("Outcome status")).toHaveValue("");
   const composer=page.getByRole("textbox",{name:"Write a reply"});
   await composer.fill("Unsent draft");
   const initialReads=repliesReads, initialWrites=initializations;
+  expect(initialWrites).toBe(0);
   await page.getByLabel("Search phone or name").fill("no matching conversation");
   await expect(row).toHaveCount(0);
   await expect(composer).toHaveCount(0);
@@ -118,9 +126,9 @@ test("configured outcome and results controls render and download in the manager
   await page.getByRole("button",{name:"Save outcome"}).click();
   await expect(row).toHaveCount(0);
   await expect(composer).toHaveCount(0);
-  await expect(filter).toHaveValue("needs-follow-up");
-  await expect(filter.getByRole("option",{name:"Confirmed appointment",exact:true})).toHaveAttribute("value","custom");
-  await filter.selectOption("custom");
+  await expect(filter).toHaveValue("reply:neutral");
+  await expect(filter.getByRole("option",{name:"Confirmed appointment",exact:true})).toHaveAttribute("value","outcome:custom");
+  await filter.selectOption("outcome:custom");
   await expect(row).toContainText("Confirmed appointment");
   await row.click();
   await expect(composer).toHaveValue("Unsent draft");
@@ -309,13 +317,13 @@ test("reply filters persist per server and recover from invalid storage",async({
   await expect(page.getByRole("button",{name:/12025550101/})).toBeVisible();
   await page.getByLabel("Sending number",{exact:true}).selectOption("a");
   await page.getByLabel("Language",{exact:true}).selectOption("en");
-  await page.getByLabel("Waiting for reply").check();
+  await page.getByLabel("Last message: incoming (not opted out)").check();
   await expect(page.getByRole("button",{name:/12025550102/})).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("button",{name:/12025550101/})).toBeVisible();
   await expect(page.getByLabel("Sending number",{exact:true})).toHaveValue("a");
   await expect(page.getByLabel("Language",{exact:true})).toHaveValue("en");
-  await expect(page.getByLabel("Waiting for reply")).toBeChecked();
+  await expect(page.getByLabel("Last message: incoming (not opted out)")).toBeChecked();
   await expect(page.getByRole("button",{name:/972501234567/})).toHaveCount(0);
   await expect(page.getByRole("textbox",{name:"Write a reply"})).toHaveCount(0);
   await page.screenshot({path:"screenshots/manager-reply-saved-filters.png",fullPage:true});
@@ -323,7 +331,7 @@ test("reply filters persist per server and recover from invalid storage",async({
   await page.reload();
   await expect(page.getByRole("button",{name:/972501234567/})).toBeVisible();
   await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
-  await expect(page.getByLabel("Waiting for reply")).not.toBeChecked();
+  await expect(page.getByLabel("Last message: incoming (not opted out)")).not.toBeChecked();
   await page.evaluate(()=>localStorage.setItem("campaign.replyFilters.v1:"+location.origin,"{invalid"));
   await page.reload();
   await expect(page.getByRole("button",{name:/972501234567/})).toBeVisible();
@@ -332,7 +340,7 @@ test("reply filters persist per server and recover from invalid storage",async({
   await page.reload();
   await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
   await expect(page.getByLabel("Sending number",{exact:true})).toHaveValue("");
-  await expect(page.getByLabel("Waiting for reply")).not.toBeChecked();
+  await expect(page.getByLabel("Last message: incoming (not opted out)")).not.toBeChecked();
 });
 
 
@@ -364,7 +372,7 @@ test("campaign filter isolates conversations and persists",async({page})=>{
   await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
   await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(0);
   await page.getByLabel("Search phone or name").fill("");
-  await page.getByLabel("Status",{exact:true}).selectOption("successful");
+  await page.getByLabel("Status",{exact:true}).selectOption("outcome:successful");
   await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(0);
   await expect(page.getByRole("button",{name:/12025550102/})).toContainText("Second campaign");
   await page.getByLabel("Status",{exact:true}).selectOption("");
@@ -377,7 +385,7 @@ test("campaign filter isolates conversations and persists",async({page})=>{
   await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
   await page.getByRole("button",{name:"Clear filters",exact:true}).click();
   await expect(page.getByRole("button",{name:/12025550101/})).toBeVisible();
-  await page.getByLabel("Status",{exact:true}).selectOption("successful");
+  await page.getByLabel("Status",{exact:true}).selectOption("outcome:successful");
   await page.getByLabel("Search phone or name").fill("stale");
   await page.getByRole("button",{name:"Manage campaigns",exact:true}).click();
   const manage=page.getByRole("region",{name:"Manage campaigns"});
@@ -386,11 +394,11 @@ test("campaign filter isolates conversations and persists",async({page})=>{
   await expect(page.getByLabel("Campaign",{exact:true})).toHaveValue("two");
   await expect(page.getByLabel("Search phone or name")).toHaveValue("");
   await expect(page.getByLabel("Status",{exact:true})).toHaveValue("");
-  await expect(page.getByLabel("Only conversations with replies")).toBeChecked();
+  await expect(page.getByRole("radio",{name:"With replies",exact:true})).toBeChecked();
   await expect(page.getByRole("button",{name:/12025550102/})).toContainText("Recipient wrote after the campaign send; source campaign not confirmed.");
   await expect(page.getByRole("button",{name:/12025550103/})).toHaveCount(0);
   await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(0);
-  await page.getByLabel("Only conversations with replies").uncheck();
+  await page.getByRole("radio",{name:"All",exact:true}).check();
   await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
   await expect(page.getByRole("button",{name:/12025550103/})).toBeVisible();
   await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(0);
@@ -823,10 +831,11 @@ test("draft management saves and deletes only after confirmation",async({page})=
   let savedTemplates:Record<string,{text:string;linkPreview?:boolean;buttons?:{id:string;label:string}[]}>={en:{text:"Hello {{name}}",buttons:[{id:"b",label:"Button"}]}};
   let savedLines:Record<string,string>={};
   let savedKeywords:Record<string,string[]>={en:["STOP"],fr:["arrêtez"]};
+  let savedDefaults:Record<string,string>={name:"Friend"};
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:deleted?[]:[{id:"demo",name,state:"draft"}]}}));
   await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:[]}}));
-  await page.route("**/campaigns/demo",async r=>{const method=r.request().method();if(method==="PATCH"){writes.push(method);const body=r.request().postDataJSON();expect(body.templates.en.buttons).toEqual([{id:"b",label:"Button"}]);expect(body.templates.he).toEqual({text:"שלום "+url,linkPreview:false});expect(body.templates.el).toEqual({text:"Δείτε "+url,linkPreview:true});savedTemplates=body.templates;expect(body.optOutLines.el).toBe("Για εξαίρεση, απαντήστε μην στέλνετε.");expect(body.optOutKeywords).toEqual({en:["STOP"],fr:["arrêtez"],el:["παύση","μην στέλνετε"]});savedLines=body.optOutLines;savedKeywords=body.optOutKeywords;expect(body.variableDefaults.extra).toBe("Fallback");expect(body.audience.combine).toBe("AND");expect(body.webhook).toBeUndefined();name=body.name;return r.fulfill({json:{id:"demo"}});}if(method==="DELETE"){writes.push(method);deleted=true;return r.fulfill({status:204,body:""});}return r.fulfill({json:{id:"demo",name,defaultDailyCap:10,cooldownDays:14,fallbackLanguage:"en",audience:{sources:["imported","contacts"],combine:"AND"},participatingInstances:"all",routingRules:[],optOutKeywords:savedKeywords,optOutLines:savedLines,webhook:{targetUrl:"https://example.test/hook",configured:true},templates:savedTemplates,variableDefaults:{name:"Friend"}}});});
+  await page.route("**/campaigns/demo",async r=>{const method=r.request().method();if(method==="PATCH"){writes.push(method);const body=r.request().postDataJSON();expect(body.templates.en.buttons).toEqual([{id:"b",label:"Button"}]);expect(body.templates.he).toEqual({text:"שלום "+url,linkPreview:false});expect(body.templates.el).toEqual({text:"Δείτε "+url,linkPreview:true});savedTemplates=body.templates;expect(body.optOutLines.el).toBe("Για εξαίρεση, απαντήστε μην στέλνετε.");expect(body.optOutKeywords).toEqual({en:["STOP"],fr:["arrêtez"],el:["παύση","μην στέλνετε"]});savedLines=body.optOutLines;savedKeywords=body.optOutKeywords;expect(body.variableDefaults.extra).toBe("Fallback");savedDefaults=body.variableDefaults;expect(body.audience).toBeUndefined();expect(body.webhook).toBeUndefined();name=body.name;return r.fulfill({json:{id:"demo"}});}if(method==="DELETE"){writes.push(method);deleted=true;return r.fulfill({status:204,body:""});}return r.fulfill({json:{id:"demo",name,editability:{editable:true,reason:null,lockedOutcomeStatusIds:[]},defaultDailyCap:10,cooldownDays:14,fallbackLanguage:"en",audience:{sources:["imported","contacts"],combine:"AND"},participatingInstances:"all",routingRules:[],optOutKeywords:savedKeywords,optOutLines:savedLines,webhook:{targetUrl:"https://example.test/hook",configured:true},templates:savedTemplates,variableDefaults:savedDefaults}});});
   await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Manage campaigns"}).click();
   const view=page.getByRole("region",{name:"Manage campaigns"});await view.getByRole("combobox",{name:"Campaign",exact:true}).selectOption("demo");
@@ -840,6 +849,7 @@ test("draft management saves and deletes only after confirmation",async({page})=
   await expect(view.getByLabel("Template (el)")).toHaveValue("Δείτε "+url);
   await expect(view.getByLabel("Opt-out line (el)")).toHaveValue("Για εξαίρεση, απαντήστε μην στέλνετε.");
   await expect(view.getByLabel("Opt-out keywords (el)")).toHaveValue("παύση\nμην στέλνετε");
+  await expect(view.getByLabel("Default: extra")).toHaveValue("Fallback");
   await view.getByRole("button",{name:"Cancel edit"}).click();
   await view.getByRole("button",{name:"Delete draft"}).click();expect(writes).toEqual(["PATCH"]);await view.getByRole("button",{name:"Confirm delete"}).click();await expect(view.getByText("Draft deleted. Related records are retained.")).toBeVisible();expect(writes).toEqual(["PATCH","DELETE"]);
 });
@@ -850,14 +860,29 @@ test("draft advanced settings and webhook replacement and removal",async({page})
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"advanced",name:"Draft",state:"draft"}]}}));
   await page.route("**/campaigns/advanced/replies",r=>r.fulfill({json:{conversations:[]}}));
-  await page.route("**/campaigns/advanced",r=>{if(r.request().method()==="PATCH"){writes.push(r.request().postDataJSON());return r.fulfill({json:{id:"advanced"}});}return r.fulfill({json:{id:"advanced",name:"Draft",defaultDailyCap:10,cooldownDays:14,fallbackLanguage:"en",templates:{en:{text:"Hello"}},variableDefaults:{},audience:{sources:["imported"],combine:"OR"},participatingInstances:"all",routingRules:[],optOutKeywords:{en:["STOP"]},webhook:{targetUrl:"https://example.test/old",configured:true}}});});
+  const saved:Record<string,unknown>={id:"advanced",name:"Draft",editability:{editable:true,reason:null,lockedOutcomeStatusIds:[]},defaultDailyCap:10,cooldownDays:14,fallbackLanguage:"en",templates:{en:{text:"Hello"}},variableDefaults:{},audience:{sources:["imported"],combine:"OR"},participatingInstances:"all",routingRules:[],optOutKeywords:{en:["STOP"]},webhook:{targetUrl:"https://example.test/old",configured:true}};
+  await page.route("**/campaigns/advanced",r=>{
+    if(r.request().method()==="PATCH"){
+      const body=r.request().postDataJSON() as Record<string,unknown>;writes.push(body);
+      for(const [key,value] of Object.entries(body)){
+        if(value===null)delete saved[key];
+        else if(key==="webhook")saved[key]={targetUrl:(value as {targetUrl:string}).targetUrl,configured:true};
+        else saved[key]=value;
+      }
+      return r.fulfill({json:{id:"advanced"}});
+    }
+    return r.fulfill({json:saved});
+  });
   await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Manage campaigns"}).click();const view=page.getByRole("region",{name:"Manage campaigns"});await view.getByRole("combobox",{name:"Campaign",exact:true}).selectOption("advanced");await view.getByRole("button",{name:"Edit draft"}).click();
   await view.getByLabel("Start date").fill("2027-01-05"); await view.getByLabel("End date").fill("2027-01-15"); await view.getByLabel("Use default window (09:00–22:00)").uncheck(); await view.getByLabel("Start hour").selectOption("10"); await view.getByLabel("End hour").selectOption("21");
   await view.getByLabel("Opt-out pause threshold (%)").fill("25");await view.getByLabel("Enable inbound trigger").check();await view.getByLabel("Message",{exact:true}).selectOption("different");await view.getByLabel("Inbound message (en)").fill("Thanks for writing");await view.getByLabel("Unit").selectOption("1440");await view.getByLabel("Delay").fill("2");
   await view.getByText("Advanced campaign settings").click();await view.getByLabel("Routing rules").fill(JSON.stringify([{dimension:"region",recipientValue:"+1",senderValue:"+1",enforcement:"mandatory"}]));
-  await view.getByLabel("Action",{exact:true}).selectOption("replace");await view.getByLabel("Webhook URL").fill("https://example.test/new");await view.getByLabel("New signing secret").fill("synthetic-secret");await view.getByRole("button",{name:"Save changes"}).click();await expect(view.getByText("Draft saved.")).toBeVisible();expect(writes[0].startDate).toBe("2027-01-05");expect(writes[0].endDate).toBe("2027-01-15");expect(writes[0].sendingWindow).toEqual({startHour:10,endHour:21});expect(writes[0].routingRules).toEqual([{dimension:"region",recipientValue:"+1",senderValue:"+1",enforcement:"mandatory"}]);expect(writes[0].optOutPausePercent).toBe(25);expect(writes[0].inboundTrigger).toEqual({delayMinutes:2880,existing:true,newRecipients:false,messageMode:"different",templates:{en:{text:"Thanks for writing"}}});expect(writes[0].webhook).toEqual({targetUrl:"https://example.test/new",signingSecret:"synthetic-secret"});
-  await view.getByRole("button",{name:"Edit draft"}).click();await view.getByLabel("Action",{exact:true}).selectOption("remove");await view.getByRole("button",{name:"Save changes"}).click();await expect.poll(()=>writes.length).toBe(2);expect(writes[1].webhook).toBeNull();expect(writes[1].startDate).toBeNull();expect(writes[1].endDate).toBeNull();expect(writes[1].sendingWindow).toBeNull();
+  await view.getByLabel("Action",{exact:true}).selectOption("replace");await view.getByLabel("Webhook URL",{exact:true}).fill("https://example.test/new");await view.getByLabel("New signing secret").fill("synthetic-secret");await view.getByRole("button",{name:"Save changes"}).click();await expect(view.getByText("Draft saved.")).toBeVisible();expect(writes[0].startDate).toBe("2027-01-05");expect(writes[0].endDate).toBe("2027-01-15");expect(writes[0].sendingWindow).toEqual({startHour:10,endHour:21});expect(writes[0].routingRules).toEqual([{dimension:"region",recipientValue:"+1",senderValue:"+1",enforcement:"mandatory"}]);expect(writes[0].optOutPausePercent).toBe(25);expect(writes[0].inboundTrigger).toEqual({delayMinutes:2880,existing:true,newRecipients:false,messageMode:"different",templates:{en:{text:"Thanks for writing"}}});expect(writes[0].webhook).toEqual({targetUrl:"https://example.test/new",signingSecret:"synthetic-secret"});
+  await view.getByRole("button",{name:"Edit draft"}).click();
+  await expect(view.getByLabel("Start date")).toHaveValue("2027-01-05");await expect(view.getByLabel("End date")).toHaveValue("2027-01-15");
+  if(!await view.getByLabel("Action",{exact:true}).isVisible())await view.getByText("Advanced campaign settings").click();
+  await view.getByLabel("Action",{exact:true}).selectOption("remove");await view.getByRole("button",{name:"Save changes"}).click();await expect(view.getByText("Draft saved.")).toBeVisible();await expect.poll(()=>writes.length).toBe(2);expect(writes[1]).toEqual({webhook:null});expect(saved.startDate).toBe("2027-01-05");expect(saved.endDate).toBe("2027-01-15");expect(saved.sendingWindow).toEqual({startHour:10,endHour:21});
 });
 
 
@@ -1260,7 +1285,7 @@ test("replies default to anyone who replied and phone search filters live",async
   await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:threads}}));
   await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
-  const filter=page.getByLabel("Only conversations with replies");
+  const filter=page.getByRole("radio",{name:"With replies",exact:true});
   await expect(filter).toBeChecked();
   await expect(page.getByRole("button",{name:/12025550101/})).toBeVisible();
   await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
@@ -1273,15 +1298,15 @@ test("replies default to anyone who replied and phone search filters live",async
   await page.getByLabel("Search phone or name").fill("Miriam");
   await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
   await page.getByLabel("Search phone or name").clear();
-  await page.getByLabel("Status",{exact:true}).selectOption("successful");
+  await page.getByLabel("Status",{exact:true}).selectOption("outcome:successful");
   await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(0);
   await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
-  await page.getByLabel("Status",{exact:true}).selectOption("needs-follow-up");
+  await page.getByLabel("Status",{exact:true}).selectOption("outcome:needs-follow-up");
   await expect(page.getByRole("button",{name:/12025550101/})).toBeVisible();
   await expect(page.getByRole("button",{name:/12025550104/})).toHaveCount(0);
   await expect(page.getByRole("button",{name:/12025550102/})).toHaveCount(0);
   await page.getByLabel("Status",{exact:true}).selectOption("");
-  await filter.uncheck();
+  await page.getByRole("radio",{name:"All",exact:true}).check();
   await expect(page.getByRole("button",{name:/12025550103/})).toBeVisible();
   await page.reload();
   await expect(filter).not.toBeChecked();

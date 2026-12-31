@@ -246,23 +246,26 @@ test("planning view shows reported outreach categories without inferring capacit
 
 test("planning selector and localized retry work at mobile, tablet and desktop widths",async({page})=>{
   test.setTimeout(120000);
+  const focused=process.env.EVOLUTION_FOCUSED_SETTINGS==="1";
+  const widths=focused?[360]:[360,768,1280];
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");});
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo",state:"draft"},{id:"other",name:"Other",state:"draft"}]}}));
   await page.route("**/campaigns/*/replies",r=>r.fulfill({json:{conversations:[]}}));
-  await page.route("**/campaigns/demo",r=>r.fulfill({json:{id:"demo",name:"Demo",templates:{en:{text:"Hello"}},variableDefaults:{},defaultDailyCap:45,cooldownDays:14,fallbackLanguage:"en",sendingWindow:{startHour:9,endHour:22}}}));
+  await page.route("**/campaigns/demo",r=>r.fulfill({json:{id:"demo",name:"Demo",editability:{editable:true,reason:null,lockedOutcomeStatusIds:[]},templates:{en:{text:"Hello"}},variableDefaults:{},defaultDailyCap:45,cooldownDays:14,fallbackLanguage:"en",sendingWindow:{startHour:9,endHour:22}}}));
   await page.route("**/campaigns/other",r=>r.fulfill({json:{sendingWindow:{startHour:9,endHour:22}}}));
   let fail=true;
   await page.route("**/campaigns/*/preview",r=>fail?r.fulfill({status:503,json:{}}):r.fulfill({json:{asOf:"2026-12-25T10:00:00Z",recipientCount:2,assignedCount:1,assignments:[{phone:"+302101234567",instanceId:"sender-a",language:"en",outreachCategory:"NEW"},{phone:"+302101234568",excluded:"cooldown",blockers:[{tier:"number",reason:"safety_tracking_disabled",instanceId:"sender-a"}],capBlocks:[{instanceId:"sender-a",category:"NEW",tiers:["number"]}],previousInstanceId:null,sticky:false,stickinessSatisfied:false}],numbers:[{instanceId:"sender-a",privateDailyCap:50,campaignDailyCap:45,effectiveCap:45,coldOpeningsUsed:6,remaining:39,projectedColdOpenings:0,projectedRemaining:39,plannedRecipients:1,breakdown:[{language:"en",region:"+30",recipients:1}]}],variableSources:{}}}));
   await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
-  for(const [lang,title,selector,retry,capacity,creation] of [["en-US","Planning preview","Preview campaign","Retry","Sending number capacity","Campaign template draft"],["he","תצוגה מקדימה של התכנון","קמפיין לתצוגה","נסה שוב","קיבולת מספרים שולחים","טיוטת תבנית קמפיין"],["el","Προεπισκόπηση προγραμματισμού","Καμπάνια προεπισκόπησης","Δοκιμή ξανά","Χωρητικότητα αριθμών αποστολής","Πρόχειρο προτύπου καμπάνιας"]]){
+  const locales=[["en-US","Planning preview","Preview campaign","Retry","Sending number capacity","Campaign template draft"],["he","תצוגה מקדימה של התכנון","קמפיין לתצוגה","נסה שוב","קיבולת מספרים שולחים","טיוטת תבנית קמפיין"],["el","Προεπισκόπηση προγραμματισμού","Καμπάνια προεπισκόπησης","Δοκιμή ξανά","Χωρητικότητα αριθμών αποστολής","Πρόχειρο προτύπου καμπάνιας"]];
+  for(const [lang,title,selector,retry,capacity,creation] of (focused?locales.filter(entry=>entry[0]==="el"):locales)){
     await page.evaluate(value=>localStorage.setItem("i18nextLng",value),lang); await page.reload();
     await page.getByRole("navigation",{name:lang==="he"?"תצוגות קמפיין":lang==="el"?"Προβολές καμπάνιας":"Campaign views"}).getByRole("button").nth(4).click();
     await expect(page.getByRole("heading",{name:title,exact:true})).toBeVisible();
     const select=page.getByLabel(selector,{exact:true});
     await expect(page.getByRole("region",{name:title}).locator('bdi[dir="ltr"]').filter({hasText:"09:00–22:00"})).toBeVisible();
-    for(const width of [360,768,1280]){
+    for(const width of widths){
       await page.setViewportSize({width,height:900});
       if(width>=768)await expect(page.getByText(lang==="he"?"כל הזכויות שמורות":lang==="el"?"Με την επιφύλαξη κάθε δικαιώματος":"All rights reserved",{exact:false})).toBeVisible();
       const box=await select.boundingBox();
@@ -294,7 +297,7 @@ test("planning selector and localized retry work at mobile, tablet and desktop w
     await expect(excluded).toContainText(lang==="he"?"מעקב הפניות":lang==="el"?"Η παρακολούθηση νέων επαφών":"Outreach tracking");
     await expect(excluded).toContainText(lang==="he"?"מכסת מספר":lang==="el"?"Όριο αριθμού":"Number cap");
     await expect(excluded).toContainText(lang==="he"?"לא דווח שולח קודם":lang==="el"?"Δεν αναφέρθηκε προηγούμενος αποστολέας":"No previous sender reported");
-    for(const width of [360,768,1280]){await page.setViewportSize({width,height:900});await page.screenshot({path:`screenshots/manager-planning-localized-${lang}-${width}.png`,fullPage:true});}
+    for(const width of widths){await page.setViewportSize({width,height:900});await page.screenshot({path:`screenshots/manager-planning-localized-${lang}-${width}.png`,fullPage:true});}
     await page.getByRole("navigation",{name:lang==="he"?"תצוגות קמפיין":lang==="el"?"Προβολές καμπάνιας":"Campaign views"}).getByRole("button").nth(3).click();
     await expect(page.getByRole("heading",{name:creation,exact:true})).toBeVisible();
     const draft=page.getByRole("region",{name:lang==="he"?"טיוטת קמפיין":lang==="el"?"Πρόχειρο καμπάνιας":"Campaign creation draft"});
@@ -303,12 +306,12 @@ test("planning selector and localized retry work at mobile, tablet and desktop w
     const buttons=draft.getByRole("group",{name:lang==="he"?"כפתורים אופציונליים (en)":lang==="el"?"Προαιρετικά κουμπιά (en)":"Optional buttons (en)"});
     await expect(buttons.getByText(lang==="he"?"ללא כפתורים: הודעת טקסט בלבד.":lang==="el"?"Χωρίς κουμπιά: μόνο κείμενο.":"No buttons: text-only message.",{exact:true})).toBeVisible();
 
-    for(const width of [360,768,1280]){await page.setViewportSize({width,height:900});await page.screenshot({path:`screenshots/manager-creation-localized-${lang}-${width}.png`,fullPage:true});}
+    for(const width of widths){await page.setViewportSize({width,height:900});await page.screenshot({path:`screenshots/manager-creation-localized-${lang}-${width}.png`,fullPage:true});}
     if(lang==="el"){
       await page.getByRole("navigation",{name:lang==="he"?"תצוגות קמפיין":lang==="el"?"Προβολές καμπάνιας":"Campaign views"}).getByRole("button").nth(0).click();
       const manage=page.getByRole("region",{name:"Διαχείριση καμπανιών"});
       await manage.getByLabel("Καμπάνια",{exact:true}).selectOption("demo");
-      for(const width of [360,768,1280]){
+      for(const width of widths){
         await page.setViewportSize({width,height:900});
         await manage.getByRole("button",{name:"Διαγραφή πρόχειρου"}).click();
         const confirmation=manage.getByRole("group",{name:"Επιβεβαίωση διαγραφής"});

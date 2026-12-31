@@ -105,7 +105,7 @@ async function installFixture(page:Page, baseURL:string, locale:string, unexpect
       if(p.endsWith("/outcome"))return json({current,history:[current]});
       if(p.endsWith("/reply-variables"))return json({values:{"contact.pushName":"Miriam","sender.name":"Sender A"},imported:{greeting:"Welcome"},timezoneKnown:true});
       if(p.endsWith("/senders"))return json({senders:[{id:"sender-id",name:"Sender A",enrolled:true,selected:true,ready:true},{id:"new",name:"New number",enrolled:false,selected:true,ready:true}]});
-      if(p==="/campaigns/demo"||p==="/campaigns/running")return json({...definition,id:p.endsWith("running")?"running":"demo",name:p.endsWith("running")?"Running campaign":"Demo campaign"});
+      if(p==="/campaigns/demo"||p==="/campaigns/running")return json({...definition,id:p.endsWith("running")?"running":"demo",name:p.endsWith("running")?"Running campaign":"Demo campaign",editability:{editable:!p.endsWith("running"),reason:p.endsWith("running")?"sealed-after-start":null,lockedOutcomeStatusIds:[]}});
       return json({},404);
     }
     if(p.startsWith("/chat/"))return json(p.includes("findContacts")?[{remoteJid:"12025550101@s.whatsapp.net",pushName:"Miriam"}]:p.includes("findMessages")?{messages:{records:[]}}:[]);
