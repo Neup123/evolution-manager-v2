@@ -42,7 +42,7 @@ export function GoNewInstance({ resetTable, open, onOpenChange }: { resetTable: 
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<FormData>({
+  } = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({
     resolver: zodResolver(schema),
     defaultValues: {
       instanceName: "",

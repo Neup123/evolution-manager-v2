@@ -1,25 +1,32 @@
 import type { Totals } from "@/lib/queries/campaigns";
 
 const metrics = [
-  ["recipients", "Recipients", "נמענים"],
-  ["sent", "Sent", "נשלחו"],
-  ["failed", "Failed", "נכשלו"],
-  ["replied", "Replied", "השיבו"],
-  ["optedOut", "Opted out", "הוסרו"],
-  ["successes", "Successful", "הצלחות"],
+  ["recipients", "Recipients", "נמענים", "Παραλήπτες"],
+  ["sent", "Sent", "נשלחו", "Στάλθηκαν"],
+  ["failed", "Failed", "נכשלו", "Απέτυχαν"],
+  ["replied", "Replied", "השיבו", "Απάντησαν"],
+  ["optedOut", "Opted out", "הוסרו", "Εξαιρέθηκαν"],
+  ["successes", "Successful", "הצלחות", "Επιτυχίες"],
 ] as const;
 
-export function StatisticsTotals({totals,rtl}:{totals:Totals;rtl:boolean}) {
-  const format=new Intl.NumberFormat(rtl?"he":"en");
-  return <dl aria-label={rtl?"סיכום קמפיין":"Campaign totals"} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-    {metrics.map(([key,en,he])=>{
+export function campaignPercentFormatter(language:string,minimumFractionDigits=0) {
+  return new Intl.NumberFormat(language,{style:"percent",minimumFractionDigits,maximumFractionDigits:1});
+}
+
+export function StatisticsTotals({totals,language}:{totals:Totals;language:string}) {
+  const locale=language.split("-")[0];
+  const tr = (en:string,he:string,el:string) => locale==="he" ? he : locale==="el" ? el : en;
+  const format=new Intl.NumberFormat(language);
+  const percent=campaignPercentFormatter(language,1);
+  return <dl aria-label={tr("Campaign totals","סיכום קמפיין","Σύνολα καμπάνιας")} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+    {metrics.map(([key,en,he,el])=>{
       const value=totals[key];
       const showRate=key==="replied"||key==="optedOut"||key==="successes";
-      const rate=totals.recipients?100*value/totals.recipients:0;
+      const rate=totals.recipients?value/totals.recipients:0;
       return <div key={key} className="min-w-0 rounded-lg border p-3">
-        <dt className="text-sm text-muted-foreground">{rtl?he:en}</dt>
+        <dt className="text-sm text-muted-foreground">{tr(en,he,el)}</dt>
         <dd className="text-2xl font-semibold tabular-nums">{format.format(value)}</dd>
-        {showRate&&<dd className="text-xs text-muted-foreground"><bdi>{rate.toFixed(1)}%</bdi> {rtl?"מהנמענים":"of recipients"}</dd>}
+        {showRate&&<dd className="text-xs text-muted-foreground"><bdi>{percent.format(rate)}</bdi> {tr("of recipients","מהנמענים","των παραληπτών")}</dd>}
       </div>;
     })}
   </dl>;

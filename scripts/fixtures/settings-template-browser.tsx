@@ -13,7 +13,7 @@ const template: SettingsTemplate = {
   updatedAt: "2026-01-01T00:00:00Z",
   settings: {
     mistakesGenerator: { enabled: false, minLetters: 2, maxLetters: 3, probability: 0 },
-    automationSafety: { enabled: true },
+    automationSafety: { enabled: false, typing: { enabled: false, minMs: 1200, maxMs: 1800 }, rateLimit: { instancePerHour: 7, minimumIntervalMs: 900 } },
   },
 };
 function Fixture() {

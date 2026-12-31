@@ -1,10 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useId } from "react";
+import { useEffect, useId, useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@evoapi/design-system/button";
 import { Form, FormInput, FormSelect, FormSwitch } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { UtcDateTimeInput } from "@/components/ui/utc-date-time-input";
 import { Textarea } from "@/components/ui/textarea";
 import { SettingsTemplate, TemplateSettings } from "@/lib/queries/settingsTemplates";
 
@@ -13,7 +15,17 @@ import { TemplateLookup, CacheOverridesField, RecipientListField } from "./Templ
 import { MistakesGeneratorFields } from "@/components/settings/MistakesGeneratorFields";
 import { mistakesFields, mistakesBounds, mistakesBoundsError, readMistakesFields, serializeMistakesFields } from "@/lib/mistakes-settings";
 
-const schema = z
+const validWarmup = (start: string, caps: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(start)) return false;
+  const time = Date.parse(start);
+  if (!Number.isFinite(time) || new Date(time).toISOString() !== (start.length === 20 ? start.replace("Z", ".000Z") : start)) return false;
+  const values = caps.split(",").map(x => x.trim());
+  return values.length > 0 && values.length <= 366 && values.every((v, i) => /^\d+$/.test(v) && Number.isSafeInteger(Number(v)) && Number(v) <= 100000 && (i === 0 || Number(v) >= Number(values[i - 1])));
+};
+
+type Translate = (en: string, he: string, el: string) => string;
+const translation = (language: string): Translate => (en, he, el) => language === "he" ? he : language === "el" ? el : en;
+const makeSchema = (tr: Translate) => z
   .object({
     name: z.string().trim().min(1).max(255),
     localReadTtlSeconds: z.coerce.number().int().min(0).max(2592000),
@@ -24,29 +36,34 @@ const schema = z
       } catch {
         return false;
       }
-    }, "Enter a JSON object with TTL seconds"),
+    }, tr("Enter a JSON object with TTL seconds", "יש להזין אובייקט JSON עם זמני שמירה בשניות", "Εισαγάγετε αντικείμενο JSON με χρόνους cache σε δευτερόλεπτα")),
     ...mistakesFields,
     mistakesOverride: z.boolean(),
-    automationEnabled: z.boolean(),
-    typingEnabled: z.boolean(),
-    typingMinMs: z.coerce.number().int().min(0).max(20000),
-    typingMaxMs: z.coerce.number().int().min(0).max(20000),
+    typingMinMs: z.coerce.number().int().min(0).max(40000),
+    typingMaxMs: z.coerce.number().int().min(0).max(40000),
     typingCharactersPerSecond: z.coerce.number().min(1).max(100),
     typingJitterPercent: z.coerce.number().int().min(0).max(25),
     typingPresence: z.enum(["composing", "recording"]),
     typingApplyToMediaCaptions: z.boolean(),
     instancePerMinute: z.coerce.number().int().min(1).max(10000),
+    instancePerHour: z.string().refine(v => v === "" || (/^\d+$/.test(v) && Number.isSafeInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 1000000), tr("Enter a whole number between 1 and 1000000", "יש להזין מספר שלם בין 1 ל־1,000,000", "Εισαγάγετε ακέραιο από 1 έως 1.000.000")),
     instancePerDay: z.coerce.number().int().min(1).max(1000000),
     recipientPerMinute: z.coerce.number().int().min(1).max(1000),
     recipientPerDay: z.coerce.number().int().min(1).max(100000),
     minimumIntervalMs: z.coerce.number().int().min(0).max(600000),
+    campaignOverride: z.boolean(),
+    campaignAllowed: z.boolean(),
+    campaignDailyCap: z.string().refine(v => v === "" || (/^\d+$/.test(v) && Number.isSafeInteger(Number(v))), tr("Enter a nonnegative whole number", "יש להזין מספר שלם לא שלילי", "Εισαγάγετε μη αρνητικό ακέραιο")),
+    optOutPausePercent: z.string().refine(v => v === "" || (Number.isFinite(Number(v)) && Number(v) > 0 && Number(v) <= 100), tr("Enter a percentage greater than 0 and at most 100", "יש להזין אחוז גדול מ־0 ועד 100", "Εισαγάγετε ποσοστό μεγαλύτερο από 0 και έως 100")),
+    warmupStart: z.string(),
+    warmupCaps: z.string(),
     outreachEnabled: z.boolean(),
     newOrDormantRecipientsPerDay: z.coerce.number().int().min(1).max(100000),
     dormantAfterDays: z.coerce.number().int().min(1).max(3650),
     quietHoursEnabled: z.boolean(),
     quietHoursStart: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
     quietHoursEnd: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-    quietHoursTimeZone: z.string().min(1).max(100).refine(isTemplateTimeZone, "Choose a valid IANA time zone"),
+    quietHoursTimeZone: z.string().min(1).max(100).refine(isTemplateTimeZone, tr("Choose a valid IANA time zone", "בחרו אזור זמן תקין לפי IANA", "Επιλέξτε έγκυρη ζώνη ώρας IANA")),
     duplicateEnabled: z.boolean(),
     duplicateWindowSeconds: z.coerce.number().int().min(1).max(86400),
     duplicateSimilarityThresholdPercent: z.coerce.number().int().min(1).max(100),
@@ -58,28 +75,35 @@ const schema = z
     failurePauseSeconds: z.coerce.number().int().min(1).max(86400),
     auditRetentionDays: z.coerce.number().int().min(1).max(3650),
   })
-  .refine((v) => v.typingMinMs <= v.typingMaxMs, { path: ["typingMaxMs"], message: "Maximum must be at least minimum" })
-  .refine((v) => !v.mistakesOverride || mistakesBounds(v), mistakesBoundsError);
-type Values = z.infer<typeof schema>;
+  .refine((v) => v.typingMinMs <= v.typingMaxMs, { path: ["typingMaxMs"], message: tr("Maximum must be at least minimum", "הערך המרבי חייב להיות לפחות הערך המזערי", "Το μέγιστο πρέπει να είναι τουλάχιστον ίσο με το ελάχιστο") })
+  .refine((v) => !v.mistakesOverride || mistakesBounds(v), mistakesBoundsError)
+  .refine((v) => !v.campaignOverride || (!v.warmupStart && !v.warmupCaps) || validWarmup(v.warmupStart, v.warmupCaps), { path: ["warmupCaps"], message: tr("Enter a valid UTC start and 1–366 nondecreasing whole-number caps (0–100000).", "הזינו מועד התחלה תקין ב־UTC ו־1–366 מכסות שלמות שאינן יורדות (0–100000).", "Εισαγάγετε έγκυρη έναρξη UTC και 1–366 μη φθίνοντα ακέραια όρια (0–100000).") })
+  .refine((v) => !v.campaignOverride || !v.campaignAllowed || (v.outreachEnabled && validWarmup(v.warmupStart, v.warmupCaps)), { path: ["warmupCaps"], message: tr("Campaign-enabled numbers require a warm-up and enabled safety tracking.", "מספרים שמורשים לקמפיינים דורשים חימום ומעקב בטיחות פעיל.", "Οι αριθμοί καμπάνιας απαιτούν προθέρμανση και ενεργή παρακολούθηση ασφάλειας.") });
+type Values = z.infer<ReturnType<typeof makeSchema>>;
 const defaults: Values = {
   name: "",
   localReadTtlSeconds: 300,
   localReadTtlOverrides: "{}",
   ...readMistakesFields(),
   mistakesOverride: false,
-  automationEnabled: false,
-  typingEnabled: true,
-  typingMinMs: 500,
-  typingMaxMs: 5000,
+  typingMinMs: 0,
+  typingMaxMs: 0,
   typingCharactersPerSecond: 18,
   typingJitterPercent: 10,
   typingPresence: "composing",
   typingApplyToMediaCaptions: true,
   instancePerMinute: 60,
+  instancePerHour: "",
   instancePerDay: 5000,
   recipientPerMinute: 10,
   recipientPerDay: 250,
-  minimumIntervalMs: 750,
+  minimumIntervalMs: 0,
+  campaignOverride: false,
+  campaignAllowed: true,
+  campaignDailyCap: "",
+  optOutPausePercent: "",
+  warmupStart: "",
+  warmupCaps: "",
   outreachEnabled: true,
   newOrDormantRecipientsPerDay: 50,
   dormantAfterDays: 180,
@@ -116,8 +140,13 @@ export function SettingsTemplateForm({
   onCancel: () => void;
   onSave: (value: { name: string; settings: TemplateSettings }) => Promise<void>;
 }) {
+  const { i18n } = useTranslation();
+  const language = i18n.language.toLowerCase().split("-")[0];
+  const tr = translation(language);
+  const schema = useMemo(() => makeSchema(translation(language)), [language]);
+  const campaignSafetyNotice = language === "he" ? "שליחת קמפיינים דורשת מגבלת פניות פעילה ותוכנית חימום תקינה למספר." : language === "el" ? "Οι καμπάνιες απαιτούν ενεργό όριο νέων επαφών και έγκυρο πρόγραμμα προθέρμανσης για τον αριθμό." : "Campaigns require the number’s outreach limit and a valid warm-up.";
   const timeZoneList = useId();
-  const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: defaults });
+  const form = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema), defaultValues: defaults });
   useEffect(() => {
     const a = (template?.settings.automationSafety ?? {}) as any;
     form.reset({
@@ -127,19 +156,24 @@ export function SettingsTemplateForm({
       localReadTtlOverrides: JSON.stringify(template?.settings.localReadTtlOverrides ?? {}, null, 2),
       ...readMistakesFields(template?.settings.mistakesGenerator),
       mistakesOverride: template?.settings.mistakesGenerator != null,
-      automationEnabled: a.enabled ?? false,
-      typingEnabled: a.typing?.enabled ?? true,
-      typingMinMs: a.typing?.minMs ?? 500,
-      typingMaxMs: a.typing?.maxMs ?? 5000,
+      typingMinMs: a.typing?.minMs ?? 0,
+      typingMaxMs: Math.max(a.typing?.minMs ?? 0, a.typing?.maxMs ?? 0),
       typingCharactersPerSecond: a.typing?.charactersPerSecond ?? 18,
       typingJitterPercent: a.typing?.jitterPercent ?? 10,
       typingPresence: a.typing?.presence ?? "composing",
       typingApplyToMediaCaptions: a.typing?.applyToMediaCaptions ?? true,
       instancePerMinute: a.rateLimit?.instancePerMinute ?? 60,
+      instancePerHour: a.rateLimit?.instancePerHour?.toString() ?? "",
       instancePerDay: a.rateLimit?.instancePerDay ?? 5000,
       recipientPerMinute: a.rateLimit?.recipientPerMinute ?? 10,
       recipientPerDay: a.rateLimit?.recipientPerDay ?? 250,
-      minimumIntervalMs: a.rateLimit?.minimumIntervalMs ?? 750,
+      minimumIntervalMs: a.rateLimit?.minimumIntervalMs ?? 0,
+      campaignOverride: template?.settings.campaigns != null,
+      campaignAllowed: template?.settings.campaigns?.allowed ?? true,
+      campaignDailyCap: template?.settings.campaigns?.dailyCap?.toString() ?? "",
+      optOutPausePercent: template?.settings.campaigns?.optOutPausePercent?.toString() ?? "",
+      warmupStart: template?.settings.campaigns?.warmup?.startedAt ?? "",
+      warmupCaps: template?.settings.campaigns?.warmup?.dailyCaps.join(", ") ?? "",
       outreachEnabled: a.outreach?.enabled ?? true,
       newOrDormantRecipientsPerDay: a.outreach?.newOrDormantRecipientsPerDay ?? 50,
       dormantAfterDays: a.outreach?.dormantAfterDays ?? 180,
@@ -159,17 +193,28 @@ export function SettingsTemplateForm({
       auditRetentionDays: a.audit?.retentionDays ?? 90,
     });
   }, [form, template]);
+  const typingMin = Number(form.watch("typingMinMs") ?? 0);
+  const typingMax = Number(form.watch("typingMaxMs") ?? 0);
+  const sameRecipientGap = Number(form.watch("minimumIntervalMs") ?? 0);
+  const validWaitPreview = [typingMin, typingMax].every(value => Number.isInteger(value) && value >= 0 && value <= 40000) && typingMin <= typingMax;
   const submit = (v: Values) =>
     onSave({
       name: v.name,
       settings: {
+        ...(v.campaignOverride ? { campaigns: {
+          allowed: v.campaignAllowed,
+          region: template?.settings.campaigns?.region ?? "",
+          languages: template?.settings.campaigns?.languages ?? [],
+          ...(v.campaignDailyCap !== "" ? { dailyCap: Number(v.campaignDailyCap) } : {}),
+          ...(v.optOutPausePercent !== "" ? { optOutPausePercent: Number(v.optOutPausePercent) } : {}),
+          ...(v.warmupStart && v.warmupCaps ? { warmup: { startedAt: v.warmupStart, dailyCaps: v.warmupCaps.split(",").map(x => Number(x.trim())) } } : {}),
+        } } : {}),
         localReadTtlSeconds: v.localReadTtlSeconds,
         localReadTtlOverrides: JSON.parse(v.localReadTtlOverrides || "{}"),
         ...(v.mistakesOverride ? { mistakesGenerator: serializeMistakesFields(v) } : {}),
         automationSafety: {
-          enabled: v.automationEnabled,
           typing: {
-            enabled: v.typingEnabled,
+            enabled: v.typingMinMs > 0 || v.typingMaxMs > 0,
             minMs: v.typingMinMs,
             maxMs: v.typingMaxMs,
             charactersPerSecond: v.typingCharactersPerSecond,
@@ -179,6 +224,7 @@ export function SettingsTemplateForm({
           },
           rateLimit: {
             instancePerMinute: v.instancePerMinute,
+            ...(v.instancePerHour !== "" ? { instancePerHour: Number(v.instancePerHour) } : {}),
             instancePerDay: v.instancePerDay,
             recipientPerMinute: v.recipientPerMinute,
             recipientPerDay: v.recipientPerDay,
@@ -196,121 +242,143 @@ export function SettingsTemplateForm({
     });
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submit)} className="space-y-5">
-        <FormInput name="name" label="Template name">
-          <Input placeholder="Careful outreach" />
+      <form onSubmit={form.handleSubmit(submit)} className="space-y-5 [&_button:not([data-slot=switch])]:min-h-11 [&_input:not([type=checkbox])]:min-h-11 [&_select]:min-h-11 [&_[role=switch]]:relative [&_[role=switch]]:after:absolute [&_[role=switch]]:after:inset-[-13px_-7px]">
+        <FormInput name="name" label={tr("Template name", "שם התבנית", "Όνομα προτύπου")}>
+          <Input placeholder={tr("Careful outreach", "פנייה זהירה", "Προσεκτική επικοινωνία")} />
         </FormInput>
         {lookup && <div className="space-y-2">
-          <label htmlFor="template-lookup-instance" className="text-sm font-medium">Find recipients and cache methods in an instance</label>
+          <label htmlFor="template-lookup-instance" className="text-sm font-medium">{tr("Find recipients and cache methods in an instance", "חיפוש נמענים ופעולות מטמון במספר", "Εύρεση παραληπτών και λειτουργιών cache σε αριθμό")}</label>
           <select id="template-lookup-instance" className="h-10 w-full rounded-md border bg-background px-3" value={lookup.instanceId} onChange={event => lookup.onInstanceChange(event.target.value)}>
-            <option value="">Choose instance</option>
+            <option value="">{tr("Choose instance", "בחירת מספר", "Επιλέξτε αριθμό")}</option>
             {lookup.instances.map(instance => <option key={instance.id} value={instance.id}>{instance.name}</option>)}
           </select>
-          <p className="text-xs text-muted-foreground">The instance is only a lookup source. This shared template stores the exact recipient IDs.</p>
+          <p className="text-xs text-muted-foreground">{tr("The instance is only a lookup source. This shared template stores the exact recipient IDs.", "המספר משמש לחיפוש בלבד. התבנית המשותפת שומרת את מזהי הנמענים המדויקים.", "Ο αριθμός χρησιμοποιείται μόνο για αναζήτηση. Το κοινό πρότυπο αποθηκεύει τα ακριβή αναγνωριστικά παραληπτών.")}</p>
         </div>}
         <section className="space-y-4 rounded-md border p-4">
           <div>
-            <h4 className="font-medium">Local data cache</h4>
-            <p className="text-sm text-muted-foreground">Control how long PostgreSQL snapshots can be reused before checking WhatsApp.</p>
+            <h4 className="font-medium">{tr("Local data cache", "מטמון נתונים מקומי", "Τοπική cache δεδομένων")}</h4>
+            <p className="text-sm text-muted-foreground">{tr("Control how long PostgreSQL snapshots can be reused before checking WhatsApp.", "קבעו למשך כמה זמן אפשר להשתמש בנתונים שמורים לפני בדיקה בוואטסאפ.", "Ορίστε πόσο διατηρούνται τα αποθηκευμένα δεδομένα πριν από νέο έλεγχο στο WhatsApp.")}</p>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
-            <FormInput name="localReadTtlSeconds" label="Default TTL (seconds)">
+            <FormInput name="localReadTtlSeconds" label={tr("Default TTL (seconds)", "זמן שמירה כברירת מחדל (שניות)", "Προεπιλεγμένη διάρκεια cache (δευτερόλεπτα)")}>
               <Input type="number" min={0} max={2592000} />
             </FormInput>
             <CacheOverridesField value={form.watch("localReadTtlOverrides")} onChange={value => form.setValue("localReadTtlOverrides", value, { shouldDirty: true, shouldValidate: true })} methods={lookup?.methods ?? []} />
-            <details className="md:col-span-2 text-sm"><summary className="cursor-pointer text-muted-foreground">Advanced: edit cache rules as JSON</summary>
-              <FormInput name="localReadTtlOverrides" label="Method TTL overrides (JSON)">
+            <details className="md:col-span-2 text-sm"><summary className="cursor-pointer text-muted-foreground">{tr("Advanced: edit cache rules as JSON", "מתקדם: עריכת כללי מטמון ב־JSON", "Για προχωρημένους: κανόνες cache σε JSON")}</summary>
+              <FormInput name="localReadTtlOverrides" label={tr("Method TTL overrides (JSON)", "זמני שמירה לפי פעולה (JSON)", "Διάρκεια cache ανά λειτουργία (JSON)")}>
                 <Textarea rows={3} placeholder={'{"groupMetadata": 3600}'} />
               </FormInput>
             </details>
           </div>
         </section>
         <section className="space-y-4 rounded-md border p-4">
-          <h4 className="font-medium">Mistakes generator</h4>
-          <FormSwitch name="mistakesOverride" label="Use template-specific settings" helper="When off, the instance setting applies." />
+          <h4 className="font-medium">{tr("Mistakes generator", "מחולל שגיאות הקלדה", "Γεννήτρια λαθών πληκτρολόγησης")}</h4>
+          <FormSwitch name="mistakesOverride" label={tr("Use template-specific settings", "שימוש בהגדרות התבנית", "Χρήση ρυθμίσεων προτύπου")} helper={tr("When off, the instance setting applies.", "כשהאפשרות כבויה, הגדרות המספר חלות.", "Όταν είναι ανενεργό, ισχύουν οι ρυθμίσεις αριθμού.")} />
           {form.watch("mistakesOverride") && <MistakesGeneratorFields />}
         </section>
         <section className="space-y-5 rounded-md border p-4">
           <div>
-            <h4 className="font-medium">Automation safety &amp; pacing</h4>
-            <p className="text-sm text-muted-foreground">Shared controls for automated API, n8n, and chatbot sends.</p>
+            <h4 className="font-medium">{tr("Automation safety & pacing", "בטיחות וקצב שליחה", "Ασφάλεια και ρυθμός αποστολής")}</h4>
+            <p className="text-sm text-muted-foreground">{tr("Shared controls for automated API, n8n, and chatbot sends.", "הגדרות משותפות לשליחות אוטומטיות מה־API, מ־n8n ומצ׳אטבוטים.", "Κοινές ρυθμίσεις για αυτόματες αποστολές από API, n8n και chatbot.")}</p>
           </div>
-          <FormSwitch name="automationEnabled" label="Enable outbound safety policy" />
-          <Group title="Typing indicator duration">
-            <FormSwitch name="typingEnabled" label="Show typing status before sending" />
-            <FormSwitch name="typingApplyToMediaCaptions" label="Calculate typing duration for photo and video captions too" />
+          <p className="text-sm text-muted-foreground" role="note">{campaignSafetyNotice}</p>
+          <div className="rounded-md border bg-muted/30 p-3 text-sm" aria-label={tr("Current template waits", "ההמתנות הנוכחיות בתבנית", "Τρέχουσες αναμονές προτύπου")}>
+            <p className="font-medium">{tr("Current template waits", "ההמתנות הנוכחיות בתבנית", "Τρέχουσες αναμονές προτύπου")}</p>
+            <p>{validWaitPreview ? tr(`Typing: ${typingMin}–${typingMax} ms, depending on message length and variation.`, `הקלדה: ${typingMin}–${typingMax} אלפיות שנייה.`, `Πληκτρολόγηση: ${typingMin}–${typingMax} ms.`) : tr("Correct the typing duration bounds to preview the wait.", "תקנו את גבולות משך ההקלדה כדי להציג את ההמתנה.", "Διορθώστε τα όρια πληκτρολόγησης για την προεπισκόπηση αναμονής.")}</p>
+            <p>{Number.isInteger(sameRecipientGap) && sameRecipientGap >= 0 && sameRecipientGap <= 600000 ? tr(`Minimum gap for the same recipient: ${sameRecipientGap} ms.`, `המתנה מזערית לאותו נמען: ${sameRecipientGap} אלפיות שנייה.`, `Ελάχιστο διάστημα για τον ίδιο παραλήπτη: ${sameRecipientGap} ms.`) : tr("Correct the minimum gap to preview the wait.", "תקנו את ההמתנה המזערית כדי להציג אותה.", "Διορθώστε το ελάχιστο διάστημα για την προεπισκόπηση.")}</p>
+            <p className="text-muted-foreground">{tr("Number-level restrictions and message-specific delays may be stricter. This is a template preview, not a live dispatch check.", "מגבלות המספר והשהיות של הודעה מסוימת עשויות להיות מחמירות יותר. זו תצוגת תבנית ולא בדיקת שליחה חיה.", "Οι περιορισμοί αριθμού και οι καθυστερήσεις μηνύματος μπορεί να είναι αυστηρότεροι. Αυτή είναι προεπισκόπηση προτύπου, όχι έλεγχος ζωντανής αποστολής.")}</p>
+          </div>
+          <Group title={tr("Typing indicator duration", "משך חיווי ההקלדה", "Διάρκεια ένδειξης πληκτρολόγησης")}>
+            <FormSwitch name="typingApplyToMediaCaptions" label={tr("Calculate typing duration for photo and video captions too", "חישוב משך הקלדה גם לכיתובי תמונות וסרטונים", "Υπολογισμός διάρκειας και για λεζάντες φωτογραφιών ή βίντεο")} />
             <Grid>
-              <Num name="typingMinMs" label="Shortest typing indicator (ms)" helper="The indicator stays visible for at least this long when enabled." />
-              <Num name="typingMaxMs" label="Longest typing indicator (ms)" helper="The indicator never lasts longer than this setting unless an explicit longer delay is supplied." />
-              <Num name="typingCharactersPerSecond" label="Typing speed (characters per second)" helper="Used with message length to calculate typing duration. Lower values mean longer waits." />
-              <Num name="typingJitterPercent" label="Random variation in typing time (%)" helper="For example, 20% varies a calculated 10-second wait between 8 and 12 seconds, before applying the minimum and maximum. This changes duration, not typing speed." />
+              <Num name="typingMinMs" label={tr("Shortest typing indicator (ms)", "משך חיווי הקלדה מזערי (אלפיות שנייה)", "Ελάχιστη διάρκεια ένδειξης πληκτρολόγησης (ms)")} helper={tr("The indicator stays visible for at least this long when enabled.", "כשהחיווי פעיל, הוא מוצג לפחות למשך זמן זה.", "Όταν είναι ενεργή, η ένδειξη διαρκεί τουλάχιστον τόσο.")} />
+              <Num name="typingMaxMs" label={tr("Longest typing indicator (ms)", "משך חיווי הקלדה מרבי (אלפיות שנייה)", "Μέγιστη διάρκεια ένδειξης πληκτρολόγησης (ms)")} helper={tr("The indicator is limited to 40 seconds, including when a longer delay is supplied.", "חיווי ההקלדה מוגבל ל־40 שניות, גם אם הוגדרה השהיה ארוכה יותר.", "Η ένδειξη περιορίζεται σε 40 δευτερόλεπτα, ακόμη και αν έχει οριστεί μεγαλύτερη αναμονή.")} />
+              <Num name="typingCharactersPerSecond" label={tr("Typing speed (characters per second)", "מהירות הקלדה (תווים בשנייה)", "Ταχύτητα πληκτρολόγησης (χαρακτήρες ανά δευτερόλεπτο)")} helper={tr("Used with message length to calculate typing duration. Lower values mean longer waits.", "מחושב יחד עם אורך ההודעה. ערך נמוך יותר מאריך את ההמתנה.", "Συνδυάζεται με το μήκος του μηνύματος. Μικρότερη τιμή σημαίνει μεγαλύτερη αναμονή.")} />
+              <Num name="typingJitterPercent" label={tr("Random variation in typing time (%)", "שינוי אקראי במשך ההקלדה (%)", "Τυχαία διακύμανση διάρκειας πληκτρολόγησης (%)")} helper={tr("For example, 20% varies a calculated 10-second wait between 8 and 12 seconds, before applying the minimum and maximum. This changes duration, not typing speed.", "לדוגמה, שינוי של 20% יוצר המתנה של 8–12 שניות במקום 10 לפני החלת הגבולות. הוא משנה את המשך, לא את מהירות ההקלדה.", "Για παράδειγμα, το 20% μεταβάλλει την αναμονή των 10 δευτερολέπτων σε 8–12 πριν εφαρμοστούν τα όρια. Αλλάζει η διάρκεια, όχι η ταχύτητα πληκτρολόγησης.")} />
               <FormSelect
                 name="typingPresence"
-                label="Status shown to the recipient"
+                label={tr("Status shown to the recipient", "חיווי המוצג לנמען", "Ένδειξη που βλέπει ο παραλήπτης")}
                 options={[
-                  { value: "composing", label: "Typing…" },
-                  { value: "recording", label: "Recording…" },
+                  { value: "composing", label: tr("Typing…", "מקליד…", "Πληκτρολόγηση…") },
+                  { value: "recording", label: tr("Recording…", "מקליט…", "Ηχογράφηση…") },
                 ]}
               />
             </Grid>
           </Group>
-          <Group title="Sending limits">
+          <Group title={tr("Sending limits", "מגבלות שליחה", "Όρια αποστολής")}>
             <Grid>
-              <Num name="instancePerMinute" label="Maximum messages per minute (whole instance)" helper="Counts messages to all recipients together." />
-              <Num name="instancePerDay" label="Maximum messages per 24 hours (whole instance)" helper="Counts messages to all recipients together in a rolling 24-hour window." />
-              <Num name="recipientPerMinute" label="Maximum messages per minute to one recipient" helper="Counts messages to each recipient separately." />
-              <Num name="recipientPerDay" label="Maximum messages per 24 hours to one recipient" helper="Counts messages to each recipient separately in a rolling 24-hour window." />
-              <Num name="minimumIntervalMs" label="Minimum time between messages to the same recipient (ms)" helper="This gap applies only to repeated messages to the same recipient, not different recipients." />
-              <p className="text-sm text-muted-foreground">The server allows one send at a time per instance. The instance-wide gap is configured on the server, not in this template.</p>
+              <Num name="instancePerMinute" label={tr("Maximum messages per minute (whole instance)", "הודעות מרביות בדקה (לכל המספר)", "Μέγιστα μηνύματα ανά λεπτό (όλος ο αριθμός)")} helper={tr("Counts messages to all recipients together.", "סופר את ההודעות לכל הנמענים יחד.", "Μετρά μαζί τα μηνύματα προς όλους τους παραλήπτες.")} />
+              <FormInput name="instancePerHour" label={tr("Maximum messages per hour (whole instance, optional)", "מספר הודעות מרבי בשעה (לכל המספר, רשות)", "Μέγιστα μηνύματα ανά ώρα (όλος ο αριθμός, προαιρετικό)")}><Input type="number" min={1} max={1000000} step={1} placeholder={tr("No additional hourly limit", "ללא מגבלה שעתית נוספת", "Χωρίς πρόσθετο ωριαίο όριο")} /></FormInput>
+              <p className="text-sm text-muted-foreground">{tr("Counts all sent messages, including campaigns, in a rolling hour. Pending and delivery-unknown sends also occupy capacity until resolved or their audit record is removed. Existing per-minute and daily limits continue to apply.", "סופר את כל ההודעות שנשלחו, כולל קמפיינים, בשעה מתגלגלת. גם שליחות ממתינות או שתוצאתן אינה ידועה תופסות מקום עד לבירור או למחיקת רישום המעקב. המגבלות הקיימות לדקה וליום ממשיכות לחול.", "Μετρά όλα τα μηνύματα που στάλθηκαν, και καμπάνιες, σε κυλιόμενη ώρα. Εκκρεμείς ή αβέβαιες αποστολές δεσμεύουν επίσης χωρητικότητα μέχρι να επιλυθούν ή να διαγραφεί η εγγραφή ελέγχου. Τα όρια ανά λεπτό και ημέρα εξακολουθούν να ισχύουν.")}</p>
+              <Num name="instancePerDay" label={tr("Maximum messages per 24 hours (whole instance)", "הודעות מרביות ב־24 שעות (לכל המספר)", "Μέγιστα μηνύματα ανά 24ωρο (όλος ο αριθμός)")} helper={tr("Counts messages to all recipients together in a rolling 24-hour window.", "סופר הודעות לכל הנמענים בחלון מתגלגל של 24 שעות.", "Μετρά μαζί τα μηνύματα προς όλους τους παραλήπτες σε κυλιόμενο 24ωρο.")} />
+              <Num name="recipientPerMinute" label={tr("Maximum messages per minute to one recipient", "הודעות מרביות בדקה לנמען אחד", "Μέγιστα μηνύματα ανά λεπτό προς έναν παραλήπτη")} helper={tr("Counts messages to each recipient separately.", "סופר הודעות לכל נמען בנפרד.", "Μετρά τα μηνύματα χωριστά για κάθε παραλήπτη.")} />
+              <Num name="recipientPerDay" label={tr("Maximum messages per 24 hours to one recipient", "הודעות מרביות ב־24 שעות לנמען אחד", "Μέγιστα μηνύματα ανά 24ωρο προς έναν παραλήπτη")} helper={tr("Counts messages to each recipient separately in a rolling 24-hour window.", "סופר הודעות לכל נמען בנפרד בחלון מתגלגל של 24 שעות.", "Μετρά χωριστά για κάθε παραλήπτη σε κυλιόμενο 24ωρο.")} />
+              <Num name="minimumIntervalMs" label={tr("Minimum time between messages to the same recipient (ms)", "זמן מזערי בין הודעות לאותו נמען (אלפיות שנייה)", "Ελάχιστο διάστημα μεταξύ μηνυμάτων στον ίδιο παραλήπτη (ms)")} helper={tr("This gap applies only to repeated messages to the same recipient, not different recipients.", "חל רק על הודעות חוזרות לאותו נמען, לא על נמענים שונים.", "Ισχύει μόνο για διαδοχικά μηνύματα στον ίδιο παραλήπτη.")} />
+              <p className="text-sm text-muted-foreground">{tr("The server allows one send at a time per instance. The instance-wide gap is configured on the server, not in this template.", "השרת מאפשר שליחה אחת בכל פעם לכל מספר. ההמתנה הכללית למספר מוגדרת בשרת, לא בתבנית זו.", "Ο διακομιστής επιτρέπει μία αποστολή κάθε φορά ανά αριθμό. Το γενικό διάστημα ορίζεται στον διακομιστή, όχι σε αυτό το πρότυπο.")}</p>
             </Grid>
           </Group>
-          <Group title="Limits for new or inactive contacts">
-            <FormSwitch name="outreachEnabled" label="Limit messages to new or inactive contacts" />
+          <Group title={tr("Campaign number protections", "הגנות קמפיין למספר", "Προστασία αριθμού για καμπάνιες")}>
+            <p className="text-sm text-muted-foreground">{tr("Optional limits for campaigns using this number. Daily limits count distinct new or inactive contacts in a rolling 24-hour window. The strictest number, outreach and campaign limit applies.", "מגבלות אופציונליות לקמפיינים המשתמשים במספר זה. המגבלה היומית סופרת אנשי קשר חדשים או לא פעילים בחלון מתגלגל של 24 שעות. המגבלה המחמירה ביותר חלה.", "Προαιρετικά όρια για καμπάνιες που χρησιμοποιούν τον αριθμό. Το ημερήσιο όριο μετρά διαφορετικές νέες ή ανενεργές επαφές σε κυλιόμενο 24ωρο. Ισχύει το αυστηρότερο όριο.")}</p>
+            <FormSwitch name="campaignOverride" label={tr("Configure campaign number policy", "הגדרת מדיניות קמפיין למספר", "Ρύθμιση πολιτικής καμπανιών για τον αριθμό")} />
+            {form.watch("campaignOverride") && <>
+              <FormSwitch name="campaignAllowed" label={tr("Allow campaigns to use this number", "אפשר שימוש במספר בקמפיינים", "Να επιτρέπεται η χρήση του αριθμού σε καμπάνιες")} />
+              <Grid>
+                <FormInput name="campaignDailyCap" label={tr("Number cold-opening cap (optional)", "מכסת פניות חדשות למספר (רשות)", "Όριο νέων επαφών αριθμού (προαιρετικό)")}><Input type="number" min={0} step={1} placeholder={tr("No additional cap", "ללא מכסה נוספת", "Χωρίς πρόσθετο όριο")} /></FormInput>
+                <FormInput name="optOutPausePercent" label={tr("Pause number at opt-out percentage", "השהיית המספר באחוז הסרות", "Παύση αριθμού στο ποσοστό εξαιρέσεων")}><Input type="number" min="0.01" max="100" step="any" /></FormInput>
+                <FormInput name="warmupStart" label={tr("Warm-up start (UTC)", "תחילת חימום (UTC)", "Έναρξη προθέρμανσης (UTC)")}><UtcDateTimeInput /></FormInput>
+                <FormInput name="warmupCaps" label={tr("Warm-up daily caps", "מכסות חימום יומיות", "Ημερήσια όρια προθέρμανσης")}><Input placeholder="10, 20, 30" /></FormInput>
+              </Grid>
+              <p className="text-sm text-muted-foreground">{tr("When unset, an attributed opt-out holds sending until a threshold is set. Campaigns can only lower this threshold. A paused number stays paused until reviewed.", "ללא סף, בקשת הסרה משויכת תשהה שליחה עד להגדרת סף. קמפיין יכול רק להחמיר את הסף. מספר שהושהה נשאר מושהה עד לבדיקה.", "Χωρίς όριο, μια συσχετισμένη εξαίρεση αναστέλλει την αποστολή μέχρι να οριστεί όριο. Η καμπάνια μπορεί μόνο να το μειώσει. Ο αριθμός παραμένει σε παύση μέχρι να ελεγχθεί.")}</p>
+              <p className="text-sm text-muted-foreground">{tr("Campaign-enabled numbers require a warm-up and enabled safety tracking. Enter one cap per consecutive 24-hour period, in nondecreasing order. After the last period, existing hard limits still apply.", "מספר שמורשה לקמפיינים חייב תבנית חימום ומעקב בטיחות פעיל. הזינו מכסה לכל פרק רצוף של 24 שעות בסדר שאינו יורד. לאחר החימום המגבלות הקיימות ממשיכות לחול.", "Οι αριθμοί καμπάνιας απαιτούν προθέρμανση και ενεργή παρακολούθηση ασφάλειας. Εισάγετε ένα όριο ανά διαδοχικό 24ωρο σε μη φθίνουσα σειρά.")}</p>
+            </>}
+          </Group>
+          <Group title={tr("Limits for new or inactive contacts", "מגבלות לאנשי קשר חדשים או לא פעילים", "Όρια για νέες ή ανενεργές επαφές")}>
+            <FormSwitch name="outreachEnabled" label={tr("Limit messages to new or inactive contacts", "הגבלת הודעות לאנשי קשר חדשים או לא פעילים", "Περιορισμός μηνυμάτων προς νέες ή ανενεργές επαφές")} />
             <Grid>
-              <Num name="newOrDormantRecipientsPerDay" label="Maximum new or inactive recipients per 24 hours" helper="Limits distinct new or inactive direct contacts in a rolling 24-hour window." />
-              <Num name="dormantAfterDays" label="Days without an incoming message before a contact is inactive" helper="Measured from the most recent incoming message." />
+              <Num name="newOrDormantRecipientsPerDay" label={tr("Maximum new or inactive recipients per 24 hours", "מספר מרבי של נמענים חדשים או לא פעילים ב־24 שעות", "Μέγιστοι νέοι ή ανενεργοί παραλήπτες ανά 24ωρο")} helper={tr("Limits distinct new or inactive direct contacts in a rolling 24-hour window.", "מגביל נמענים ישירים ייחודיים בחלון מתגלגל של 24 שעות.", "Περιορίζει τις διακριτές άμεσες επαφές σε κυλιόμενο 24ωρο.")} />
+              <Num name="dormantAfterDays" label={tr("Days without an incoming message before a contact is inactive", "ימים ללא הודעה נכנסת עד לסיווג איש קשר כלא פעיל", "Ημέρες χωρίς εισερχόμενο μήνυμα μέχρι μια επαφή να θεωρηθεί ανενεργή")} helper={tr("Measured from the most recent incoming message.", "נספרים מאז ההודעה הנכנסת האחרונה.", "Μετρά από το πιο πρόσφατο εισερχόμενο μήνυμα.")} />
             </Grid>
           </Group>
-          <Group title="Quiet hours and suppression">
-            <FormSwitch name="quietHoursEnabled" label="Enable quiet hours" />
+          <Group title={tr("Quiet hours and suppression", "שעות שקטות וחסימת נמענים", "Ώρες ησυχίας και αποκλεισμός παραληπτών")}>
+            <FormSwitch name="quietHoursEnabled" label={tr("Enable quiet hours", "הפעלת שעות שקטות", "Ενεργοποίηση ωρών ησυχίας")} />
             <Grid>
-              <FormInput name="quietHoursStart" label="Start">
+              <FormInput name="quietHoursStart" label={tr("Start", "התחלה", "Έναρξη")}>
                 <Input type="time" />
               </FormInput>
-              <FormInput name="quietHoursEnd" label="End">
+              <FormInput name="quietHoursEnd" label={tr("End", "סיום", "Λήξη")}>
                 <Input type="time" />
               </FormInput>
-              <FormInput name="quietHoursTimeZone" label="IANA time zone">
-                <Input list={timeZoneList} placeholder="Search city or IANA time zone" />
+              <FormInput name="quietHoursTimeZone" label={tr("IANA time zone", "אזור זמן לפי IANA", "Ζώνη ώρας IANA")}>
+                <Input list={timeZoneList} placeholder={tr("Search city or IANA time zone", "חיפוש עיר או אזור זמן לפי IANA", "Αναζήτηση πόλης ή ζώνης ώρας IANA")} />
               </FormInput>
               <datalist id={timeZoneList}>
                 {templateTimeZones(form.watch("quietHoursTimeZone")).map(zone => <option key={zone} value={zone} />)}
               </datalist>
             </Grid>
-            <RecipientListField key={"blocked:" + (lookup?.instanceId ?? "")} label="Blocked recipients" value={form.watch("suppressedRecipients")} onChange={value => form.setValue("suppressedRecipients", value, { shouldDirty: true })} lookup={lookup} />
-            <details className="text-sm"><summary className="cursor-pointer text-muted-foreground">Advanced: edit blocked recipient IDs</summary><FormInput name="suppressedRecipients" label="Suppressed recipient JIDs"><Textarea rows={3} /></FormInput></details>
-            <FormSwitch name="allowlistEnabled" label="Require an allowed recipient" />
-            <RecipientListField key={"allowed:" + (lookup?.instanceId ?? "")} label="Allowed recipients" value={form.watch("allowedRecipients")} onChange={value => form.setValue("allowedRecipients", value, { shouldDirty: true })} lookup={lookup} />
-            <details className="text-sm"><summary className="cursor-pointer text-muted-foreground">Advanced: edit allowed recipient IDs</summary><FormInput name="allowedRecipients" label="Allowed recipient JIDs"><Textarea rows={3} /></FormInput></details>
+            <RecipientListField key={"blocked:" + (lookup?.instanceId ?? "")} label={tr("Blocked recipients", "נמענים חסומים", "Αποκλεισμένοι παραλήπτες")} value={form.watch("suppressedRecipients")} onChange={value => form.setValue("suppressedRecipients", value, { shouldDirty: true })} lookup={lookup} />
+            <details className="text-sm"><summary className="cursor-pointer text-muted-foreground">{tr("Advanced: edit blocked recipient IDs", "מתקדם: עריכת מזהי נמענים חסומים", "Για προχωρημένους: επεξεργασία αναγνωριστικών αποκλεισμένων παραληπτών")}</summary><FormInput name="suppressedRecipients" label={tr("Suppressed recipient JIDs", "מזהי JID של נמענים חסומים", "Αναγνωριστικά JID αποκλεισμένων παραληπτών")}><Textarea rows={3} /></FormInput></details>
+            <FormSwitch name="allowlistEnabled" label={tr("Require an allowed recipient", "שליחה רק לנמענים מורשים", "Αποστολή μόνο σε επιτρεπόμενους παραλήπτες")} />
+            <RecipientListField key={"allowed:" + (lookup?.instanceId ?? "")} label={tr("Allowed recipients", "נמענים מורשים", "Επιτρεπόμενοι παραλήπτες")} value={form.watch("allowedRecipients")} onChange={value => form.setValue("allowedRecipients", value, { shouldDirty: true })} lookup={lookup} />
+            <details className="text-sm"><summary className="cursor-pointer text-muted-foreground">{tr("Advanced: edit allowed recipient IDs", "מתקדם: עריכת מזהי נמענים מורשים", "Για προχωρημένους: επεξεργασία αναγνωριστικών επιτρεπόμενων παραληπτών")}</summary><FormInput name="allowedRecipients" label={tr("Allowed recipient JIDs", "מזהי JID של נמענים מורשים", "Αναγνωριστικά JID επιτρεπόμενων παραληπτών")}><Textarea rows={3} /></FormInput></details>
           </Group>
-          <Group title="Duplicate and failure protection">
-            <FormSwitch name="duplicateEnabled" label="Block duplicate or similar text" />
-            <FormSwitch name="failurePauseEnabled" label="Pause after consecutive failures" />
+          <Group title={tr("Duplicate and failure protection", "הגנה מכפילויות ומכשלי שליחה", "Προστασία από διπλότυπα και αποτυχίες")}>
+            <FormSwitch name="duplicateEnabled" label={tr("Block duplicate or similar text", "חסימת טקסט זהה או דומה", "Αποκλεισμός ίδιου ή παρόμοιου κειμένου")} />
+            <FormSwitch name="failurePauseEnabled" label={tr("Pause after consecutive failures", "השהיה לאחר כשלים רצופים", "Παύση μετά από συνεχόμενες αποτυχίες")} />
             <Grid>
-              <Num name="duplicateWindowSeconds" label="Check for duplicate messages sent in the last (seconds)" helper="Only recent messages to the same recipient are checked." />
-              <Num name="duplicateSimilarityThresholdPercent" label="Text similarity required to block a repeat (%)" helper="100% blocks exact repeats; lower values can also block similar text." />
-              <Num name="failurePauseThreshold" label="Consecutive failed sends before pausing" helper="A successful send breaks the consecutive-failure sequence." />
-              <Num name="failurePauseSeconds" label="How long to pause after repeated failures (seconds)" helper="The time to wait before resuming after the configured failure limit." />
-              <Num name="auditRetentionDays" label="Keep sending history for (days)" helper="Older sending audit records are removed during cleanup." />
+              <Num name="duplicateWindowSeconds" label={tr("Check for duplicate messages sent in the last (seconds)", "חלון לבדיקת הודעות כפולות (שניות)", "Χρονικό παράθυρο ελέγχου διπλοτύπων (δευτερόλεπτα)")} helper={tr("Only recent messages to the same recipient are checked.", "נבדקות רק הודעות אחרונות לאותו נמען.", "Ελέγχονται μόνο πρόσφατα μηνύματα προς τον ίδιο παραλήπτη.")} />
+              <Num name="duplicateSimilarityThresholdPercent" label={tr("Text similarity required to block a repeat (%)", "סף דמיון לחסימת שליחה חוזרת (%)", "Όριο ομοιότητας για αποκλεισμό επανάληψης (%)")} helper={tr("100% blocks exact repeats; lower values can also block similar text.", "100% חוסם חזרות זהות. ערך נמוך יותר עשוי לחסום גם טקסט דומה.", "Το 100% αποκλείει ακριβείς επαναλήψεις. Χαμηλότερες τιμές μπορεί να αποκλείσουν παρόμοιο κείμενο.")} />
+              <Num name="failurePauseThreshold" label={tr("Consecutive failed sends before pausing", "כשלים רצופים לפני השהיה", "Συνεχόμενες αποτυχημένες αποστολές πριν από παύση")} helper={tr("A successful send breaks the consecutive-failure sequence.", "שליחה שהצליחה מאפסת את רצף הכשלים.", "Μια επιτυχής αποστολή διακόπτει τη σειρά αποτυχιών.")} />
+              <Num name="failurePauseSeconds" label={tr("How long to pause after repeated failures (seconds)", "משך השהיה לאחר כשלים חוזרים (שניות)", "Διάρκεια παύσης μετά από επανειλημμένες αποτυχίες (δευτερόλεπτα)")} helper={tr("The time to wait before resuming after the configured failure limit.", "זמן ההמתנה לפני חידוש השליחה לאחר הגעה לסף הכשלים.", "Χρόνος αναμονής πριν από επανέναρξη μετά την υπέρβαση του ορίου αποτυχιών.")} />
+              <Num name="auditRetentionDays" label={tr("Keep sending history for (days)", "שמירת היסטוריית שליחה (ימים)", "Διατήρηση ιστορικού αποστολών (ημέρες)")} helper={tr("Older sending audit records are removed during cleanup.", "רישומי שליחה ישנים נמחקים בניקוי התקופתי.", "Παλαιότερες εγγραφές αποστολών διαγράφονται κατά την εκκαθάριση.")} />
             </Grid>
           </Group>
         </section>
-        <div className="sticky bottom-0 flex justify-end gap-2 border-t bg-background py-4">
-          <Button type="button" variant="outline" onClick={onCancel}>
-            Cancel
+        <div className="flex flex-wrap justify-end gap-2 border-t bg-background py-4">
+          <Button type="button" variant="outline" className="min-h-11" onClick={onCancel}>
+            {tr("Cancel", "ביטול", "Ακύρωση")}
           </Button>
-          <Button type="submit" disabled={busy}>
-            {busy ? "Saving…" : "Save template"}
+          <Button type="submit" className="min-h-11" disabled={busy}>
+            {busy ? tr("Saving…", "שומר…", "Αποθήκευση…") : tr("Save template", "שמירת תבנית", "Αποθήκευση προτύπου")}
           </Button>
         </div>
       </form>

@@ -31,11 +31,14 @@ type MenuGroup = {
 type Menu = MenuLeaf | MenuGroup;
 
 function SidebarShell({ children, footer }: { children: React.ReactNode; footer?: React.ReactNode }) {
+  const {i18n}=useTranslation();
+  const locale=i18n.language.toLowerCase().split("-")[0];
+  const rights=locale==="he"?"כל הזכויות שמורות":locale==="el"?"Με την επιφύλαξη κάθε δικαιώματος":"All rights reserved";
   const currentYear = new Date().getFullYear();
   const logoSrc = "/assets/images/evolution-logo.png";
 
   return (
-    <aside className="hidden md:flex bg-sidebar text-sidebar-foreground flex-col w-56 border-r border-sidebar-border">
+    <aside className="hidden md:flex bg-sidebar text-sidebar-foreground flex-col w-56 border-e border-sidebar-border">
       <div className="h-16 flex items-center px-4 border-b border-sidebar-border">
         <img src={logoSrc} alt="Evolution API" className="h-7" />
       </div>
@@ -46,7 +49,7 @@ function SidebarShell({ children, footer }: { children: React.ReactNode; footer?
 
       <div className="p-4 border-t border-sidebar-border">
         <div className="text-sm font-medium text-primary">Evolution Manager</div>
-        <div className="mt-1 text-xs text-muted-foreground">© {currentYear} All rights reserved</div>
+        <div className="mt-1 text-xs text-muted-foreground">© {currentYear} {rights}</div>
       </div>
     </aside>
   );
@@ -85,12 +88,13 @@ function NavItem({ to, icon: Icon, label, isExternal }: { to: string; icon?: typ
 function ExternalLinks() {
   const { t, i18n } = useTranslation();
   const he = i18n.language.toLowerCase().startsWith("he");
+  const el = i18n.language.toLowerCase().startsWith("el");
   const apiUrl = getToken(TOKEN_ID.API_URL)?.replace(/\/$/, "") ?? "";
   return (
     <>
       <NavItem to="https://github.com/Neup123/evolution-api/tree/main/docs" icon={FileQuestion} label={he ? "תיעוד" : t("sidebar.documentation")} isExternal />
       <NavItem to={`${apiUrl}/docs`} icon={CircleHelp} label="Swagger" isExternal />
-      <NavItem to={`${apiUrl}/webhooks/docs`} icon={RadioTower} label={he ? "אירועי Webhook" : "Webhook Events"} isExternal />
+      <NavItem to={`${apiUrl}/webhooks/docs`} icon={RadioTower} label={he ? "אירועי Webhook" : el ? "Συμβάντα Webhook" : "Webhook Events"} isExternal />
       <NavItem to="https://evolution-api.com/discord" icon={MessageCircle} label={t("sidebar.discord")} isExternal />
     </>
   );
@@ -99,11 +103,12 @@ function ExternalLinks() {
 function MainSidebar() {
   const { t, i18n } = useTranslation();
   const he = i18n.language.toLowerCase().startsWith("he");
+  const el = i18n.language.toLowerCase().startsWith("el");
   return (
     <SidebarShell footer={<ExternalLinks />}>
       <NavItem to="/manager" icon={LayoutDashboard} label={he ? "לוח בקרה" : t("sidebar.dashboard")} />
-      {getProvider() === "api" && <NavItem to="/manager/campaigns" icon={MessageCircle} label={he ? "קמפיינים" : "Campaigns"} />}
-      {shouldShow("settingsTemplates") && <NavItem to="/manager/settings-templates" icon={SlidersHorizontal} label={he ? "תבניות הגדרות" : "Settings templates"} />}
+      {getProvider() === "api" && <NavItem to="/manager/campaigns" icon={MessageCircle} label={he ? "קמפיינים" : el ? "Καμπάνιες" : "Campaigns"} />}
+      {shouldShow("settingsTemplates") && <NavItem to="/manager/settings-templates" icon={SlidersHorizontal} label={he ? "תבניות הגדרות" : el ? "Πρότυπα ρυθμίσεων" : "Settings templates"} />}
     </SidebarShell>
   );
 }
@@ -187,9 +192,9 @@ function InstanceSidebar() {
                 )}>
                 <menu.icon className={cn("h-5 w-5 flex-shrink-0", groupActive && "text-primary")} />
                 <span>{menu.title}</span>
-                <ChevronDown className="ml-auto h-4 w-4 transition-transform data-[state=open]:rotate-180" />
+                <ChevronDown className="ms-auto h-4 w-4 transition-transform data-[state=open]:rotate-180" />
               </CollapsibleTrigger>
-              <CollapsibleContent className="ml-7 mt-1 flex flex-col gap-1 border-l border-sidebar-border pl-3">
+              <CollapsibleContent className="ms-7 mt-1 flex flex-col gap-1 border-s border-sidebar-border ps-3">
                 {menu.children.map((child) => (
                   <NavLink
                     key={child.id}

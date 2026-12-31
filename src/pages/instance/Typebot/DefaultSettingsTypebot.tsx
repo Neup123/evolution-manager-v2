@@ -50,7 +50,7 @@ function DefaultSettingsTypebot() {
     enabled: open,
   });
 
-  const form = useForm<FormSchema>({
+  const form = useForm<z.input<typeof formSchema>, unknown, z.output<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       expire: 0,

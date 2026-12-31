@@ -38,7 +38,7 @@ function Sqs() {
     token: instance?.token,
   });
 
-  const form = useForm<FormSchemaType>({
+  const form = useForm<z.input<typeof FormSchema>, unknown, z.output<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
     defaultValues: {
       enabled: false,

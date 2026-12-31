@@ -15,13 +15,14 @@ test("campaign variable picker keeps unavailable catalog honest and inserts draf
   });
   await page.route("**/instance/fetchInstances",route=>route.fulfill({json:[]}));
   await page.route("**/campaigns/",route=>route.fulfill({json:{campaigns:[]}}));
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   await page.getByRole("button",{name:"Create campaign",exact:true}).click();
   const draft=page.getByRole("region",{name:"Campaign creation draft"});
   const picker=draft.getByRole("region",{name:"Campaign variables"});
   await expect(picker.getByRole("status")).toContainText("Database fields unavailable");
-  await expect(picker.locator("optgroup[label='Database fields'] option")).toHaveCount(1);
-  await expect(picker.locator("optgroup[label='Database fields'] option")).toHaveJSProperty("disabled",true);
+  await expect(picker.locator("optgroup[label='Recipient'] option")).toHaveCount(1);
+  await expect(picker.locator("optgroup[label='Recipient'] option")).toHaveJSProperty("disabled",true);
   await expect(picker.getByLabel("Variable source")).toHaveValue("new");
   const insert=picker.getByRole("button",{name:"Insert variable"});
   const name=picker.getByLabel("Variable name");
@@ -111,4 +112,80 @@ test("campaign variable picker keeps unavailable catalog honest and inserts draf
   await page.screenshot({path:"screenshots/manager-recipient-safety-draft.png",fullPage:true});
   expect(writes).toEqual([]);
   await page.screenshot({path:"screenshots/manager-variable-picker.png",fullPage:true});
+});
+
+test("authoritative catalog values cannot be given fake defaults in draft creation or editing",async({page})=>{
+  const legacyDefaults={"sender.name":"FORGED DEFAULT",old_custom:"Keep this"};
+  const labels=(value:string)=>({en:value,he:value,el:value});
+  const fields=[
+    {name:"sender.name",model:"Sender",field:"name",group:"recipient",defaultAllowed:false,label:labels("Sender name"),example:labels("Example sender")},
+    {name:"recipient.lastWroteToUs",model:"Recipient",field:"lastWroteToUs",group:"advanced",defaultAllowed:false,label:labels("Last wrote to us"),example:labels("1 Jan 2027")},
+    {name:"contact.pushName",model:"Contact",field:"pushName",group:"recipient",defaultAllowed:true,label:labels("WhatsApp name"),example:labels("Example name")}
+  ];
+  const customNamePolicy={pattern:"^[\\w.-]+$",reservedParts:["chat","contact","recipient","sender","campaign","unreadcount","__proto__","prototype","constructor"]};
+  await page.addInitScript(({defaults})=>{
+    localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");
+    localStorage.setItem("campaign.draftCredentialScope","183-synthetic");
+    if(!sessionStorage.getItem("campaign.creationDraft.v1"))sessionStorage.setItem("campaign.creationDraft.v1",JSON.stringify({
+      apiUrl:location.origin,credentialScope:"183-synthetic",data:{templates:{en:"Hello {{sender.name}} {{old_custom}}"},variableDefaults:defaults}
+    }));
+  },{defaults:legacyDefaults});
+  const writes:unknown[]=[];
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/**",r=>r.fulfill({status:404,json:{message:"Unavailable"}}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"draft-183",name:"Draft 183",state:"draft"}]}}));
+  await page.route("**/campaigns/variable-fields",r=>r.fulfill({json:{fields,customNamePolicy}}));
+  await page.route("**/campaigns/opt-out-line-defaults",r=>r.fulfill({json:{en:{text:"Reply STOP to leave.",keyword:"STOP"}}}));
+  await page.route("**/campaigns/draft-183/replies",r=>r.fulfill({json:{conversations:[]}}));
+  await page.route("**/campaigns/*/replies/initialize-outcomes",r=>r.fulfill({status:204}));
+  await page.route("**/campaigns/draft-183",r=>{
+    if(r.request().method()==="PATCH"){
+      writes.push(r.request().postDataJSON().variableDefaults);
+      return r.fulfill({json:{id:"draft-183"}});
+    }
+    return r.fulfill({json:{id:"draft-183",name:"Draft 183",defaultDailyCap:10,cooldownDays:0,fallbackLanguage:"en",audience:{sources:["imported"],combine:"OR"},participatingInstances:"all",routingRules:[],optOutKeywords:{en:["STOP"]},templates:{en:{text:"Hello {{sender.name}}"}},variableDefaults:legacyDefaults}});
+  });
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:"Create campaign",exact:true}).click();
+  const draft=page.getByRole("region",{name:"Campaign creation draft"});
+  const picker=draft.getByRole("region",{name:"Campaign variables"});
+  const preview=draft.getByRole("complementary",{name:"Message preview"});
+  await expect(preview).toContainText("[Sender name]");
+  await expect(preview).toContainText("Keep this");
+  await expect(preview).not.toContainText("FORGED DEFAULT");
+  await picker.getByLabel("Variable source").selectOption("field:sender.name");
+  await expect(picker.getByLabel("Default value")).toBeDisabled();
+  await picker.getByRole("button",{name:"Insert variable"}).click();
+  await expect(draft.getByLabel("Message template")).toHaveValue("Hello {{sender.name}} {{old_custom}}{{sender.name}}");
+  await picker.getByText("Advanced",{exact:true}).click();
+  await picker.getByRole("button",{name:"Last wrote to us · 1 Jan 2027"}).click();
+  await expect(picker.getByLabel("Default value")).toBeDisabled();
+  await picker.getByRole("button",{name:"Insert variable"}).click();
+  await expect(preview).toContainText("[Last wrote to us]");
+  await picker.getByLabel("Variable source").selectOption("new");
+  await picker.getByLabel("Variable name").fill("chat.unreadCount");
+  await expect(picker.getByRole("button",{name:"Insert variable"})).toBeDisabled();
+  await picker.getByLabel("Variable name").fill("novel.custom");
+  await picker.getByLabel("Default value").fill("New fallback");
+  await picker.getByRole("button",{name:"Insert variable"}).click();
+  await expect(preview).toContainText("New fallback");
+  await page.getByRole("button",{name:"Manage campaigns"}).click();
+  const manage=page.getByRole("region",{name:"Manage campaigns"});
+  await manage.getByRole("combobox",{name:"Campaign",exact:true}).selectOption("draft-183");
+  await manage.getByRole("button",{name:"Edit draft"}).click();
+  const savedSenderDefault=manage.getByLabel(/Default: Sender name/);
+  await expect(savedSenderDefault).toBeDisabled();
+  await expect(savedSenderDefault).toHaveValue("FORGED DEFAULT");
+  await expect(manage.getByLabel("Default: old_custom")).toBeEnabled();
+  await manage.getByLabel("Recipient variable").selectOption("sender.name");
+  await expect(manage.getByRole("button",{name:"Add recipient variable"})).toBeDisabled();
+  await expect(manage.getByText(/Use this placeholder in the template/)).toBeVisible();
+  await manage.getByLabel("New variable name").fill("chat.unreadCount");
+  await expect(manage.getByRole("button",{name:"Add custom variable"})).toBeDisabled();
+  await manage.getByLabel("New variable name").fill("allowed.extra");
+  await manage.getByRole("button",{name:"Add custom variable"}).click();
+  await manage.getByLabel("Default: allowed.extra").fill("Allowed fallback");
+  await manage.getByRole("button",{name:"Save changes"}).click();
+  await expect(manage.getByText("Draft saved.")).toBeVisible();
+  expect(writes).toEqual([{...legacyDefaults,"allowed.extra":"Allowed fallback"}]);
 });

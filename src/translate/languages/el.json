@@ -1,0 +1,1719 @@
+{
+  "sidebar": {
+    "dashboard": "Πίνακας ελέγχου",
+    "documentation": "Τεκμηρίωση",
+    "discord": "Discord",
+    "chat": "Συνομιλία",
+    "configurations": "Ρυθμίσεις",
+    "settings": "Ρυθμίσεις",
+    "proxy": "Διακομιστής μεσολάβησης",
+    "events": "Συμβάντα",
+    "webhook": "Webhook",
+    "websocket": "WebSocket",
+    "rabbitmq": "RabbitMQ",
+    "sqs": "SQS",
+    "integrations": "Ενσωματώσεις",
+    "chatwoot": "Chatwoot",
+    "typebot": "Typebot",
+    "openai": "OpenAI",
+    "dify": "Dify",
+    "n8n": "n8n",
+    "evoai": "EvoAI",
+    "evolutionBot": "Evolution Bot",
+    "flowise": "Flowise",
+    "postman": "Swagger"
+  },
+  "header": {
+    "logout": {
+      "action": "Αποσύνδεση",
+      "title": "Αποσύνδεση",
+      "description": "Θέλετε να αποσυνδεθείτε;"
+    },
+    "theme": {
+      "label": "Αλλαγή θέματος",
+      "light": "Ανοιχτό",
+      "dark": "Σκούρο",
+      "system": "Σύστημα"
+    },
+    "language": {
+      "label": "Γλώσσα",
+      "english": "Αγγλικά",
+      "portuguese": "Πορτογαλικά",
+      "spanish": "Ισπανικά",
+      "french": "Γαλλικά"
+    }
+  },
+  "button": {
+    "cancel": "Ακύρωση",
+    "delete": "Διαγραφή",
+    "deleting": "Διαγραφή...",
+    "markAll": "Επιλογή όλων",
+    "unMarkAll": "Αποεπιλογή όλων",
+    "refresh": "Ανανέωση"
+  },
+  "dashboard": {
+    "title": "Λογαριασμοί",
+    "search": "Αναζήτηση",
+    "status": "Κατάσταση",
+    "settings": "Ρυθμίσεις",
+    "instancesNotFound": "Δεν βρέθηκαν λογαριασμοί",
+    "subtitle": "Διαχείριση λογαριασμών WhatsApp",
+    "card": {
+      "phone": "Αριθμός"
+    },
+    "empty": {
+      "title": "Δεν βρέθηκαν λογαριασμοί",
+      "description": "Δημιουργήστε τον πρώτο λογαριασμό για να ξεκινήσετε"
+    }
+  },
+  "modal": {
+    "delete": {
+      "title": "Διαγραφή εγγραφής",
+      "message": "Πρόκειται να διαγραφεί ο λογαριασμός {{instanceName}}. Θέλετε να συνεχίσετε;",
+      "messageSingle": "Αυτή η ενέργεια δεν αναιρείται",
+      "confirm": "Πληκτρολογήστε το όνομα του λογαριασμού για επιβεβαίωση:"
+    }
+  },
+  "status": {
+    "all": "Όλα",
+    "open": "Συνδεδεμένο",
+    "connecting": "Σύνδεση σε εξέλιξη",
+    "closed": "Αποσυνδεδεμένο"
+  },
+  "footer": {
+    "clientName": "Όνομα πελάτη",
+    "version": "Έκδοση"
+  },
+  "chat": {
+    "media": {
+      "attach": "Επισύναψη αρχείου",
+      "document": "Έγγραφο",
+      "photosAndVideos": "Φωτογραφίες και βίντεο",
+      "errors": {
+        "audioSize": "Το αρχείο ήχου πρέπει να είναι μικρότερο από 16 MB",
+        "imageSize": "Η εικόνα πρέπει να είναι μικρότερη από 5 MB",
+        "videoSize": "Το βίντεο πρέπει να είναι μικρότερο από 16 MB",
+        "documentSize": "Το έγγραφο πρέπει να είναι μικρότερο από 100 MB",
+        "unsupportedType": "Ο τύπος αρχείου δεν υποστηρίζεται"
+      },
+      "selectedMedia": {
+        "imageAlt": "Επιλεγμένη εικόνα",
+        "file": "Αρχείο",
+        "selectedFile": "Επιλεγμένο αρχείο"
+      }
+    },
+    "search": "Αναζήτηση συνομιλιών...",
+    "back": "Πίσω",
+    "tabs": {
+      "contacts": "Επαφές",
+      "groups": "Ομάδες"
+    },
+    "count_one": "{{count}} συνομιλία",
+    "count_other": "{{count}} συνομιλίες",
+    "empty": {
+      "default": "Δεν υπάρχουν ακόμη συνομιλίες",
+      "search": "Δεν βρέθηκαν συνομιλίες",
+      "tryAnother": "Δοκιμάστε άλλον όρο",
+      "selectTitle": "Επιλέξτε συνομιλία",
+      "selectDescription": "Επιλέξτε επαφή ή ομάδα από τη λίστα για να ξεκινήσετε"
+    },
+    "input": {
+      "placeholder": "Γράψτε ένα μήνυμα...",
+      "send": "Αποστολή"
+    },
+    "date": {
+      "today": "Σήμερα",
+      "yesterday": "Χθες"
+    }
+  },
+  "toast": {
+    "instance": {
+      "created": "Ο λογαριασμός δημιουργήθηκε",
+      "deleted": "Ο λογαριασμός διαγράφηκε",
+      "error": "Παρουσιάστηκε σφάλμα κατά τη δημιουργία του λογαριασμού"
+    }
+  },
+  "login": {
+    "title": "Evolution Manager",
+    "description": "Εισάγετε τα στοιχεία σύνδεσης για να συνεχίσετε",
+    "form": {
+      "serverUrl": "URL διακομιστή",
+      "apiKey": "Καθολικό κλειδί API"
+    },
+    "message": {
+      "invalidServer": "Μη έγκυρος διακομιστής",
+      "invalidCredentials": "Μη έγκυρα στοιχεία σύνδεσης"
+    },
+    "button": {
+      "login": "Σύνδεση",
+      "connecting": "Σύνδεση..."
+    },
+    "subtitle": "Εισάγετε τα στοιχεία σύνδεσης για πρόσβαση στο σύστημα"
+  },
+  "instance": {
+    "modal": {
+      "title": "Νέος λογαριασμός"
+    },
+    "form": {
+      "name": "Όνομα",
+      "integration": {
+        "label": "Κανάλι",
+        "baileys": "Baileys",
+        "whatsapp": "WhatsApp Cloud API",
+        "facebook": "Facebook",
+        "instagram": "Instagram",
+        "evolution": "Evolution"
+      },
+      "token": "Διακριτικό",
+      "number": "Αριθμός",
+      "businessId": "Αναγνωριστικό επιχείρησης"
+    },
+    "button": {
+      "save": "Αποθήκευση",
+      "saving": "Αποθήκευση...",
+      "create": "Λογαριασμός",
+      "connecting": "Σύνδεση...",
+      "facebook": "Σύνδεση με Facebook",
+      "instagram": "Σύνδεση με Instagram",
+      "whatsapp": "Σύνδεση με WhatsApp"
+    },
+    "dashboard": {
+      "button": {
+        "qrcode": {
+          "label": "Εμφάνιση κωδικού QR",
+          "title": "Σαρώστε τον κωδικό QR με το WhatsApp Web"
+        },
+        "pairingCode": {
+          "label": "Εμφάνιση κωδικού σύζευξης",
+          "title": "Εμφάνιση κωδικού σύζευξης για σύνδεση με WhatsApp"
+        },
+        "restart": "Επανεκκίνηση",
+        "disconnect": "Αποσύνδεση",
+        "sendMessage": "Αποστολή μηνύματος"
+      },
+      "alert": "Για σύνδεση σαρώστε τον κωδικό QR με το WhatsApp Web",
+      "contacts": "Επαφές",
+      "chats": "Συνομιλίες",
+      "messages": "Μηνύματα",
+      "subtitle": "Διαχείριση λογαριασμού"
+    }
+  },
+  "settings": {
+    "title": "Ρυθμίσεις",
+    "toast": {
+      "success": "Οι ρυθμίσεις εφαρμόστηκαν",
+      "error": "Παρουσιάστηκε σφάλμα κατά την εφαρμογή των ρυθμίσεων"
+    },
+    "form": {
+      "rejectCall": {
+        "label": "Απόρριψη κλήσεων",
+        "description": "Απόρριψη όλων των εισερχόμενων κλήσεων"
+      },
+      "msgCall": {
+        "label": "Μήνυμα απόρριψης κλήσης",
+        "description": "Αποστολή μηνύματος κατά την απόρριψη κλήσης"
+      },
+      "groupsIgnore": {
+        "label": "Αγνόηση ομάδων",
+        "description": "Αγνόηση όλων των μηνυμάτων ομάδων"
+      },
+      "alwaysOnline": {
+        "label": "Πάντα συνδεδεμένο",
+        "description": "Διατήρηση του WhatsApp συνδεδεμένου"
+      },
+      "readMessages": {
+        "label": "Ανάγνωση μηνυμάτων",
+        "description": "Σήμανση όλων των μηνυμάτων ως αναγνωσμένων"
+      },
+      "syncFullHistory": {
+        "label": "Συγχρονισμός πλήρους ιστορικού",
+        "description": "Συγχρονισμός πλήρους ιστορικού κατά τη σάρωση QR"
+      },
+      "readStatus": {
+        "label": "Ανάγνωση καταστάσεων",
+        "description": "Σήμανση όλων των καταστάσεων ως αναγνωσμένων"
+      }
+    },
+    "button": {
+      "save": "Αποθήκευση",
+      "saving": "Αποθήκευση..."
+    }
+  },
+  "proxy": {
+    "title": "Διακομιστής μεσολάβησης",
+    "toast": {
+      "success": "Ο διακομιστής μεσολάβησης εφαρμόστηκε",
+      "error": "Παρουσιάστηκε σφάλμα κατά την εφαρμογή του διακομιστή μεσολάβησης"
+    },
+    "form": {
+      "enabled": {
+        "label": "Ενεργό",
+        "description": "Ενεργοποίηση ή απενεργοποίηση του διακομιστή μεσολάβησης"
+      },
+      "protocol": {
+        "label": "Πρωτόκολλο"
+      },
+      "host": {
+        "label": "Κεντρικός υπολογιστής"
+      },
+      "port": {
+        "label": "Θύρα"
+      },
+      "username": {
+        "label": "Όνομα χρήστη"
+      },
+      "password": {
+        "label": "Κωδικός πρόσβασης"
+      }
+    },
+    "button": {
+      "save": "Αποθήκευση",
+      "saving": "Αποθήκευση..."
+    }
+  },
+  "newInstance": {
+    "title": "Νέος λογαριασμός",
+    "description": "Δημιουργία νέου λογαριασμού για σύνδεση με WhatsApp",
+    "validation": {
+      "nameMin": "Το όνομα πρέπει να έχει τουλάχιστον 3 χαρακτήρες",
+      "nameMax": "Το όνομα πρέπει να έχει έως 50 χαρακτήρες",
+      "nameFormat": "Το όνομα μπορεί να περιέχει μόνο γράμματα, αριθμούς, παύλες και κάτω παύλες"
+    },
+    "form": {
+      "name": {
+        "label": "Όνομα λογαριασμού",
+        "placeholder": "my-instance",
+        "hint": "Χρησιμοποιήστε γράμματα, αριθμούς, παύλα (-) ή κάτω παύλα (_)"
+      },
+      "token": {
+        "label": "Διακριτικό (προαιρετικό)",
+        "placeholder": "Αφήστε κενό για αυτόματη δημιουργία",
+        "hint": "Αν δεν δοθεί τιμή θα δημιουργηθεί αυτόματα UUID"
+      }
+    },
+    "proxy": {
+      "title": "Ρύθμιση διακομιστή μεσολάβησης (προαιρετικό)",
+      "host": {
+        "label": "Κεντρικός υπολογιστής",
+        "placeholder": "proxy.example.com"
+      },
+      "port": {
+        "label": "Θύρα"
+      },
+      "username": {
+        "label": "Όνομα χρήστη",
+        "placeholder": "user"
+      },
+      "password": {
+        "label": "Κωδικός πρόσβασης",
+        "placeholder": "••••••••"
+      }
+    },
+    "button": {
+      "create": "Δημιουργία λογαριασμού",
+      "creating": "Δημιουργία..."
+    }
+  },
+  "common": {
+    "search": "Αναζήτηση..."
+  },
+  "sendMessage": {
+    "button": {
+      "send": "Αποστολή",
+      "sending": "Αποστολή..."
+    },
+    "description": "Αποστολή μηνύματος κειμένου από τον λογαριασμό",
+    "form": {
+      "message": {
+        "label": "Μήνυμα",
+        "placeholder": "Γράψτε το μήνυμά σας..."
+      },
+      "number": {
+        "label": "Αριθμός με κωδικό χώρας"
+      }
+    },
+    "title": "Αποστολή μηνύματος",
+    "toast": {
+      "error": "Σφάλμα αποστολής μηνύματος",
+      "noToken": "Το διακριτικό λογαριασμού δεν είναι διαθέσιμο",
+      "success": "Το μήνυμα στάλθηκε επιτυχώς"
+    },
+    "validation": {
+      "messageRequired": "Απαιτείται μήνυμα",
+      "numberRequired": "Απαιτείται αριθμός"
+    }
+  },
+  "qrCode": {
+    "button": {
+      "close": "Κλείσιμο",
+      "refresh": "Ανανέωση κωδικού QR",
+      "refreshing": "Ανανέωση..."
+    },
+    "connected": {
+      "connectedAs": "Συνδεδεμένο ως",
+      "description": "Ο λογαριασμός {{instanceName}} είναι ήδη συνδεδεμένος",
+      "title": "Ο λογαριασμός συνδέθηκε"
+    },
+    "description": "Σαρώστε τον κωδικό QR για σύνδεση του λογαριασμού",
+    "generating": "Δημιουργία κωδικού QR...",
+    "howTo": {
+      "step1": "Ανοίξτε το WhatsApp στο τηλέφωνό σας",
+      "step2": "Πατήστε Μενού ή Ρυθμίσεις",
+      "step3": "Επιλέξτε Συνδεδεμένες συσκευές",
+      "step4": "Πατήστε Σύνδεση συσκευής",
+      "step5": "Στρέψτε την κάμερα στον κωδικό QR",
+      "title": "Πώς να συνδεθείτε:"
+    },
+    "pairingCode": {
+      "generate": "Δημιουργία κωδικού",
+      "generating": "Δημιουργία...",
+      "hint": "Εισάγετε αριθμό με κωδικό χώρας (π.χ. 5511999999999) για κωδικό σύζευξης",
+      "label": "Κωδικός σύζευξης",
+      "title": "Σύνδεση με κωδικό σύζευξης"
+    },
+    "title": "Σύνδεση μέσω κωδικού QR",
+    "toast": {
+      "pairingError": "Σφάλμα δημιουργίας κωδικού σύζευξης",
+      "pairingSuccess": "Ο κωδικός σύζευξης δημιουργήθηκε",
+      "refreshError": "Σφάλμα ανανέωσης κωδικού QR",
+      "refreshSuccess": "Ο κωδικός QR ανανεώθηκε"
+    },
+    "waiting": "Αναμονή κωδικού QR..."
+  },
+  "table": {
+    "loading": "Φόρτωση...",
+    "noResults": "Δεν βρέθηκαν αποτελέσματα"
+  },
+  "sessions": {
+    "actions": {
+      "sendMessage": "Αποστολή μηνύματος"
+    },
+    "empty": "Δεν βρέθηκαν συνεδρίες",
+    "filters": {
+      "apply": "Εφαρμογή φίλτρων",
+      "clear": "Εκκαθάριση",
+      "custom": {
+        "days": "Ημέρες",
+        "hours": "Ώρες",
+        "less": "Λιγότερο από",
+        "minutes": "Λεπτά",
+        "more": "Περισσότερο από",
+        "valuePlaceholder": "Τιμή"
+      },
+      "name": "Φίλτρο βάσει ονόματος",
+      "namePlaceholder": "Φίλτρο βάσει ονόματος",
+      "number": "Φίλτρο βάσει αριθμού",
+      "numberPlaceholder": "Φίλτρο βάσει αριθμού",
+      "status": "Φίλτρο βάσει κατάστασης",
+      "statusOptions": {
+        "all": "Όλες οι καταστάσεις",
+        "closed": "Κλειστή",
+        "opened": "Ανοιχτή",
+        "paused": "Σε παύση"
+      },
+      "time": "Φίλτρο βάσει χρόνου",
+      "timeOptions": {
+        "5": "Τελευταία 5 λεπτά",
+        "10": "Τελευταία 10 λεπτά",
+        "15": "Τελευταία 15 λεπτά",
+        "20": "Τελευταία 20 λεπτά",
+        "30": "Τελευταία 30 λεπτά",
+        "60": "Τελευταία 60 λεπτά",
+        ">120": "Περισσότερες από 2 ώρες",
+        ">1440": "Περισσότερες από 24 ώρες",
+        ">300": "Περισσότερες από 5 שעות",
+        ">60": "Περισσότερα από 60 λεπτά",
+        "all": "Οποιαδήποτε στιγμή",
+        "custom": "Προσαρμοσμένο"
+      },
+      "title": "Προχωρημένα φίλτρα"
+    },
+    "mass": {
+      "apply": "Εφαρμογή στα επιλεγμένα",
+      "error": "Η μαζική ενημέρωση κατάστασης απέτυχε",
+      "newStatus": "Νέα κατάσταση",
+      "noneSelected": "Επιλέξτε τουλάχιστον μία συνεδρία",
+      "selectAll": "Επιλογή όλων",
+      "selected": "{{count}} επιλεγμένα",
+      "success": "Η κατάσταση ενημερώθηκε για τις επιλεγμένες συνεδρίες",
+      "title": "Μαζικές ενέργειες"
+    },
+    "pagination": {
+      "perPage": "Ανά σελίδα",
+      "showAll": "Εμφάνιση όλων",
+      "showLess": "Λιγότερα",
+      "showMore": "Φόρτωση περισσότερων",
+      "showing": "Εμφανίζονται {{shown}} από {{total}}"
+    },
+    "send": {
+      "empty": "Γράψτε μήνυμα πριν από την αποστολή",
+      "error": "Η αποστολή μηνύματος απέτυχε",
+      "messagePlaceholder": "Γράψτε το μήνυμά σας",
+      "send": "Αποστολή",
+      "sending": "Αποστολή...",
+      "success": "Το μήνυμα στάλθηκε επιτυχώς",
+      "title": "Αποστολή μηνύματος",
+      "to": "Προς"
+    }
+  },
+  "webhook": {
+    "button": {
+      "add": "Προσθήκη webhook",
+      "remove": "Αφαίρεση webhook",
+      "save": "Αποθήκευση",
+      "saving": "Αποθήκευση..."
+    },
+    "description": "Αποστολή κάθε συμβάντος WhatsApp σε έναν ή περισσότερους ανεξάρτητους προορισμούς.",
+    "form": {
+      "base64": {
+        "description": "Αποστολή δεδομένων μέσων base64 στο webhook",
+        "label": "Webhook Base64"
+      },
+      "byEvents": {
+        "description": "Αποστολή κάθε συμβάντος σε URL που σχηματίζεται προσθέτοντας το όνομα συμβάντος στο τέλος του βασικού URL",
+        "label": "Webhook ανά συμβάν",
+        "n8nWarning": "Οι κόμβοι webhook του n8n αντιστοιχούν σε ακριβή διαδρομή και δεν λαμβάνουν πρόσθετες υποδιαδρομές. Δημιουργήστε ακριβή διαδρομή webhook για κάθε συμβάν ή απενεργοποιήστε το webhook ανά συμβάν για αποστολή όλων των επιλεγμένων συμβάντων στο παραπάνω URL. Παράδειγμα URL παράδοσης:"
+      },
+      "enabled": {
+        "description": "Ενεργοποίηση ή απενεργοποίηση του webhook",
+        "label": "Ενεργό"
+      },
+      "events": {
+        "label": "Συμβάντα"
+      },
+      "name": {
+        "label": "Όνομα webhook"
+      },
+      "url": {
+        "label": "URL",
+        "n8nTestWarning": "Αυτό είναι URL δοκιμής n8n. Λαμβάνει συμβάντα μόνο όσο είναι ενεργό το Listen for test event. Αντιγράψτε το URL παραγωγής που περιέχει /webhook/ πριν αποθηκεύσετε το webhook."
+      }
+    },
+    "status": {
+      "disabled": "Ανενεργό",
+      "enabled": "Ενεργό",
+      "events": "συμβάντα"
+    },
+    "title": "Προορισμοί webhook",
+    "toast": {
+      "error": "Παρουσιάστηκε σφάλμα κατά την εφαρμογή του webhook",
+      "success": "Το webhook εφαρμόστηκε επιτυχώς"
+    }
+  },
+  "websocket": {
+    "button": {
+      "save": "Αποθήκευση",
+      "saving": "Αποθήκευση..."
+    },
+    "form": {
+      "enabled": {
+        "description": "Ενεργοποίηση ή απενεργοποίηση του WebSocket",
+        "label": "Ενεργό"
+      },
+      "events": {
+        "label": "Συμβάντα"
+      }
+    },
+    "title": "WebSocket",
+    "toast": {
+      "error": "Παρουσιάστηκε σφάλμα κατά την εφαρμογή του WebSocket",
+      "success": "Το WebSocket εφαρμόστηκε επιτυχώς"
+    }
+  },
+  "rabbitmq": {
+    "button": {
+      "save": "Αποθήκευση",
+      "saving": "Αποθήκευση..."
+    },
+    "form": {
+      "enabled": {
+        "description": "Ενεργοποίηση ή απενεργοποίηση του RabbitMQ",
+        "label": "Ενεργό"
+      },
+      "events": {
+        "label": "Συμβάντα"
+      }
+    },
+    "title": "RabbitMQ",
+    "toast": {
+      "error": "Παρουσιάστηκε σφάλμα κατά την εφαρμογή του RabbitMQ",
+      "success": "Το RabbitMQ εφαρμόστηκε επιτυχώς"
+    }
+  },
+  "sqs": {
+    "button": {
+      "save": "Αποθήκευση",
+      "saving": "Αποθήκευση..."
+    },
+    "form": {
+      "enabled": {
+        "description": "Ενεργοποίηση ή απενεργοποίηση του SQS",
+        "label": "Ενεργό"
+      },
+      "events": {
+        "label": "Συμβάντα"
+      }
+    },
+    "title": "SQS",
+    "toast": {
+      "error": "Παρουσιάστηκε σφάλμα κατά την εφαρμογή του SQS",
+      "success": "Το SQS εφαρμόστηκε επιτυχώς"
+    }
+  },
+  "license": {
+    "callback": {
+      "activating": "Περιμένετε όσο ενεργοποιείται η άδειά σας.",
+      "back": "Επιστροφή στη σύνδεση",
+      "errorTitle": "Σφάλμα ενεργοποίησης",
+      "genericError": "Η ενεργοποίηση άδειας απέτυχε",
+      "missingCode": "Ο κωδικός εξουσιοδότησης δεν βρέθηκε στο URL",
+      "missingCredentials": "Τα στοιχεία σύνδεσης δεν βρέθηκαν. Συνδεθείτε ξανά.",
+      "retry": "Δοκιμή ξανά",
+      "successDescription": "Ανακατεύθυνση...",
+      "successTitle": "Η άδεια ενεργοποιήθηκε",
+      "title": "Ενεργοποίηση άδειας"
+    },
+    "checking": "Έλεγχος άδειας...",
+    "redirecting": "Ανακατεύθυνση στην εγγραφή άδειας...",
+    "registerFailed": "Η έναρξη εγγραφής άδειας απέτυχε",
+    "required": "Απαιτείται άδεια"
+  },
+  "testInteractive": {
+    "errors": {
+      "invalidJson": "Μη έγκυρο JSON: {{message}}",
+      "missingNumber": "Εισάγετε τον αριθμό παραλήπτη",
+      "unknown": "Η αποστολή του μηνύματος απέτυχε"
+    },
+    "number": "Αριθμός παραλήπτη",
+    "numberHint": "Με κωδικό χώρας/περιοχής, μόνο ψηφία (π.χ. 5511999999999)",
+    "payload": "Δεδομένα JSON με δυνατότητα επεξεργασίας",
+    "requiresOpen": "Διαθέσιμο μόνο όταν ο λογαριασμός είναι συνδεδεμένος",
+    "send": "Αποστολή",
+    "sending": "Αποστολή...",
+    "subtitle": "Λογαριασμός: {{instance}} ·",
+    "success": "Το μήνυμα στάλθηκε (αναγνωριστικό {{id}})",
+    "tabs": {
+      "carousel": "Καρουζέλ",
+      "cta": "CTA",
+      "list": "Λίστα",
+      "pix": "PIX",
+      "reply": "Απάντηση"
+    },
+    "title": "Δοκιμή διαδραστικών μηνυμάτων"
+  },
+  "chatwoot": {
+    "button": {
+      "save": "Αποθήκευση",
+      "saving": "Αποθήκευση..."
+    },
+    "form": {
+      "accountId": {
+        "label": "Αναγνωριστικό λογαριασμού"
+      },
+      "autoCreate": {
+        "description": "Αυτόματη δημιουργία ενσωμάτωσης Chatwoot κατά την αποθήκευση",
+        "label": "Αυτόματη δημιουργία"
+      },
+      "conversationPending": {
+        "description": "Οι συνομιλίες ξεκινούν σε αναμονή",
+        "label": "Συνομιλία σε αναμονή"
+      },
+      "daysLimitImportMessages": {
+        "label": "Όριο ημερών εισαγωγής μηνυμάτων"
+      },
+      "enabled": {
+        "description": "Ενεργοποίηση ή απενεργοποίηση του Chatwoot",
+        "label": "Ενεργό"
+      },
+      "ignoreJids": {
+        "label": "Αγνόηση JID",
+        "placeholder": "Προσθέστε JID π.χ. 1234567890@s.whatsapp.net και πατήστε Enter"
+      },
+      "importContacts": {
+        "description": "Εισαγωγή επαφών από το βιβλίο διευθύνσεων WhatsApp με σύνδεση μέσω QR",
+        "label": "Εισαγωγή επαφών"
+      },
+      "importMessages": {
+        "description": "Εισαγωγή μηνυμάτων από το WhatsApp με σύνδεση μέσω QR",
+        "label": "Εισαγωγή μηνυμάτων"
+      },
+      "logo": {
+        "label": "Λογότυπο"
+      },
+      "nameInbox": {
+        "label": "Όνομα εισερχομένων"
+      },
+      "organization": {
+        "label": "Οργανισμός"
+      },
+      "reopenConversation": {
+        "description": "Εκ νέου άνοιγμα συνομιλίας κατά τη λήψη μηνύματος",
+        "label": "Εκ νέου άνοιγμα συνομιλίας"
+      },
+      "signDelimiter": {
+        "label": "Διαχωριστικό υπογραφής"
+      },
+      "signMsg": {
+        "description": "Υπογραφή μηνύματος με το όνομα χρήστη Chatwoot",
+        "label": "Υπογραφή μηνυμάτων"
+      },
+      "token": {
+        "label": "Διακριτικό"
+      },
+      "url": {
+        "label": "URL Chatwoot"
+      }
+    },
+    "title": "Chatwoot",
+    "toast": {
+      "error": "Παρουσιάστηκε σφάλμα κατά την εφαρμογή του Chatwoot",
+      "success": "Το Chatwoot εφαρμόστηκε επιτυχώς"
+    }
+  },
+  "dify": {
+    "button": {
+      "create": "Dify",
+      "defaultSettings": "Προεπιλεγμένες ρυθμίσεις",
+      "delete": "Διαγραφή",
+      "save": "Αποθήκευση",
+      "saving": "Αποθήκευση...",
+      "update": "Ενημέρωση"
+    },
+    "defaultSettings": "Προεπιλεγμένες ρυθμίσεις",
+    "form": {
+      "apiKey": {
+        "label": "Κλειδί API"
+      },
+      "apiUrl": {
+        "label": "URL API"
+      },
+      "botType": {
+        "agent": "Πράκτορας",
+        "chatBot": "Chatbot",
+        "label": "Τύπος bot",
+        "textGenerator": "Γεννήτρια κειμένου",
+        "workflow": "Ροή εργασίας"
+      },
+      "debounceTime": {
+        "label": "Χρόνος αναμονής ομαδοποίησης"
+      },
+      "delayMessage": {
+        "label": "Προεπιλεγμένη καθυστέρηση μηνύματος"
+      },
+      "description": {
+        "label": "Περιγραφή"
+      },
+      "difyIdFallback": {
+        "label": "Εναλλακτικό Dify"
+      },
+      "difySettings": {
+        "label": "Ρυθμίσεις Dify"
+      },
+      "enabled": {
+        "label": "Ενεργό"
+      },
+      "examples": {
+        "keywordFinish": "#FINISH",
+        "unknownMessage": "I'm sorry, I didn't understand. Can you try again?"
+      },
+      "expire": {
+        "label": "Λήξη σε λεπτά"
+      },
+      "generalSettings": {
+        "label": "Γενικές ρυθμίσεις"
+      },
+      "ignoreJids": {
+        "label": "Αγνόηση JID",
+        "placeholder": "Προσθέστε JID π.χ. 1234567890@s.whatsapp.net και πατήστε Enter"
+      },
+      "keepOpen": {
+        "description": "Διατήρηση του bot ανοιχτού μετά το τέλος της συνομιλίας",
+        "label": "Διατήρηση ανοιχτού"
+      },
+      "keywordFinish": {
+        "label": "Λέξη-κλειδί τερματισμού"
+      },
+      "listeningFromMe": {
+        "description": "Παρακολούθηση μηνυμάτων που στέλνω στο bot",
+        "label": "Παρακολούθηση δικών μου μηνυμάτων"
+      },
+      "splitMessages": {
+        "description": "Διαίρεση σε πολλαπλά μηνύματα",
+        "label": "Διαίρεση μηνυμάτων"
+      },
+      "stopBotFromMe": {
+        "description": "Παύση του bot όταν στέλνω μήνυμα",
+        "label": "Παύση bot από δικό μου μήνυμα"
+      },
+      "timePerChar": {
+        "label": "Χρόνος ανά χαρακτήρα"
+      },
+      "title": "Νέο Dify",
+      "triggerConditions": {
+        "label": "Συνθήκες"
+      },
+      "triggerOperator": {
+        "contains": "Περιέχει",
+        "endsWith": "Τελειώνει με",
+        "equals": "Ισούται με",
+        "label": "Τελεστής ενεργοποίησης",
+        "regex": "Κανονική έκφραση",
+        "startsWith": "Αρχίζει με"
+      },
+      "triggerSettings": {
+        "label": "Ρυθμίσεις ενεργοποίησης"
+      },
+      "triggerType": {
+        "advanced": "Για προχωρημένους",
+        "all": "Όλα",
+        "keyword": "Λέξη-κλειδί",
+        "label": "Τύπος ενεργοποίησης",
+        "none": "Κανένα"
+      },
+      "triggerValue": {
+        "label": "Ενεργοποίηση"
+      },
+      "unknownMessage": {
+        "label": "Μη αναγνωρισμένο μήνυμα"
+      }
+    },
+    "modal": {
+      "defaultSettings": {
+        "title": "Προεπιλεγμένες ρυθμίσεις"
+      }
+    },
+    "sessions": {
+      "label": "Συνεδρίες",
+      "search": "Αναζήτηση remoteJid...",
+      "table": {
+        "actions": {
+          "close": "Κλείσιμο",
+          "delete": "Διαγραφή",
+          "open": "Άνοιγμα",
+          "pause": "Παύση",
+          "title": "Ενέργειες"
+        },
+        "none": "Δεν υπάρχουν στοιχεία για εμφάνιση",
+        "pushName": "Όνομα WhatsApp",
+        "remoteJid": "RemoteJid",
+        "sessionId": "Αναγνωριστικό συνεδρίας",
+        "status": "Κατάσταση"
+      }
+    },
+    "table": {
+      "none": "Δεν υπάρχουν στοιχεία για εμφάνιση"
+    },
+    "title": "Dify",
+    "toast": {
+      "defaultSettings": {
+        "error": "Παρουσιάστηκε σφάλμα κατά την εφαρμογή των προεπιλεγμένων ρυθμίσεων",
+        "success": "Οι προεπιλεγμένες ρυθμίσεις εφαρμόστηκαν επιτυχώς"
+      },
+      "error": "Παρουσιάστηκε σφάλμα κατά τη δημιουργία του Dify",
+      "success": {
+        "create": "Δημιουργήθηκε επιτυχώς: Dify",
+        "delete": "Διαγράφηκε επιτυχώς: Dify",
+        "status": "Η κατάσταση ενημερώθηκε επιτυχώς: Dify",
+        "update": "Ενημερώθηκε επιτυχώς: Dify"
+      }
+    }
+  },
+  "evoai": {
+    "button": {
+      "create": "EvoAI",
+      "defaultSettings": "Προεπιλεγμένες ρυθμίσεις",
+      "delete": "Διαγραφή",
+      "save": "Αποθήκευση",
+      "saving": "Αποθήκευση...",
+      "update": "Ενημέρωση"
+    },
+    "defaultSettings": "Προεπιλεγμένες ρυθμίσεις",
+    "form": {
+      "agentUrl": {
+        "label": "URL πράκτορα"
+      },
+      "apiKey": {
+        "label": "Κλειδί API (προαιρετικό)"
+      },
+      "debounceTime": {
+        "label": "Χρόνος αναμονής ομαδοποίησης"
+      },
+      "delayMessage": {
+        "label": "Προεπιλεγμένη καθυστέρηση μηνύματος"
+      },
+      "description": {
+        "label": "Περιγραφή"
+      },
+      "enabled": {
+        "label": "Ενεργό"
+      },
+      "evoaiIdFallback": {
+        "label": "Εναλλακτικό EvoAI"
+      },
+      "evoaiSettings": {
+        "label": "Ρυθμίσεις EvoAI"
+      },
+      "examples": {
+        "keywordFinish": "#FINISH",
+        "unknownMessage": "I'm sorry, I didn't understand. Can you try again?"
+      },
+      "expire": {
+        "label": "Λήξη σε λεπτά"
+      },
+      "generalSettings": {
+        "label": "Γενικές ρυθμίσεις"
+      },
+      "ignoreJids": {
+        "label": "Αγνόηση JID",
+        "placeholder": "Προσθέστε JID π.χ. 1234567890@s.whatsapp.net και πατήστε Enter"
+      },
+      "keepOpen": {
+        "description": "Διατήρηση του bot ανοιχτού μετά το τέλος της συνομιλίας",
+        "label": "Διατήρηση ανοιχτού"
+      },
+      "keywordFinish": {
+        "label": "Λέξη-κλειδί τερματισμού"
+      },
+      "listeningFromMe": {
+        "description": "Παρακολούθηση μηνυμάτων που στέλνω στο bot",
+        "label": "Παρακολούθηση δικών μου μηνυμάτων"
+      },
+      "splitMessages": {
+        "description": "Διαίρεση σε πολλαπλά μηνύματα",
+        "label": "Διαίρεση μηνυμάτων"
+      },
+      "stopBotFromMe": {
+        "description": "Παύση του bot όταν στέλνω μήνυμα",
+        "label": "Παύση bot από δικό μου μήνυμα"
+      },
+      "timePerChar": {
+        "label": "Χρόνος ανά χαρακτήρα"
+      },
+      "title": "Νέο chatbot EvoAI",
+      "triggerConditions": {
+        "label": "Συνθήκες"
+      },
+      "triggerOperator": {
+        "contains": "Περιέχει",
+        "endsWith": "Τελειώνει με",
+        "equals": "Ισούται με",
+        "label": "Τελεστής ενεργοποίησης",
+        "regex": "Κανονική έκφραση",
+        "startsWith": "Αρχίζει με"
+      },
+      "triggerSettings": {
+        "label": "Ρυθμίσεις ενεργοποίησης"
+      },
+      "triggerType": {
+        "advanced": "Για προχωρημένους",
+        "all": "Όλα",
+        "keyword": "Λέξη-κλειδί",
+        "label": "Τύπος ενεργοποίησης",
+        "none": "Κανένα"
+      },
+      "triggerValue": {
+        "label": "Ενεργοποίηση"
+      },
+      "unknownMessage": {
+        "label": "Μη αναγνωρισμένο μήνυμα"
+      }
+    },
+    "modal": {
+      "defaultSettings": {
+        "title": "Προεπιλεγμένες ρυθμίσεις"
+      }
+    },
+    "sessions": {
+      "label": "Συνεδρίες",
+      "search": "Αναζήτηση remoteJid...",
+      "table": {
+        "actions": {
+          "close": "Κλείσιμο",
+          "delete": "Διαγραφή",
+          "open": "Άνοιγμα",
+          "pause": "Παύση",
+          "title": "Ενέργειες"
+        },
+        "none": "Δεν υπάρχουν στοιχεία για εμφάνιση",
+        "pushName": "Όνομα WhatsApp",
+        "remoteJid": "RemoteJid",
+        "sessionId": "Αναγνωριστικό συνεδρίας",
+        "status": "Κατάσταση"
+      }
+    },
+    "table": {
+      "none": "Δεν υπάρχουν στοιχεία για εμφάνιση"
+    },
+    "title": "EvoAI",
+    "toast": {
+      "defaultSettings": {
+        "error": "Παρουσιάστηκε σφάλμα κατά την εφαρμογή των προεπιλεγμένων ρυθμίσεων",
+        "success": "Οι προεπιλεγμένες ρυθμίσεις εφαρμόστηκαν επιτυχώς"
+      },
+      "error": "Παρουσιάστηκε σφάλμα κατά τη δημιουργία του chatbot EvoAI",
+      "success": {
+        "create": "Δημιουργήθηκε επιτυχώς: EvoAI",
+        "delete": "Διαγράφηκε επιτυχώς: EvoAI",
+        "status": "Η κατάσταση ενημερώθηκε επιτυχώς: EvoAI",
+        "update": "Ενημερώθηκε επιτυχώς: EvoAI"
+      }
+    }
+  },
+  "evolutionBot": {
+    "button": {
+      "create": "Evolution Bot",
+      "defaultSettings": "Προεπιλεγμένες ρυθμίσεις",
+      "delete": "Διαγραφή",
+      "save": "Αποθήκευση",
+      "saving": "Αποθήκευση...",
+      "update": "Ενημέρωση"
+    },
+    "defaultSettings": "Προεπιλεγμένες ρυθμίσεις",
+    "form": {
+      "apiKey": {
+        "label": "Κλειδί API"
+      },
+      "apiUrl": {
+        "label": "URL API"
+      },
+      "botIdFallback": {
+        "label": "Εναλλακτικό Evolution Bot"
+      },
+      "debounceTime": {
+        "label": "Χρόνος αναμονής ομαδοποίησης"
+      },
+      "delayMessage": {
+        "label": "Προεπιλεγμένη καθυστέρηση μηνύματος"
+      },
+      "description": {
+        "label": "Περιγραφή"
+      },
+      "enabled": {
+        "label": "Ενεργό"
+      },
+      "evolutionBotSettings": {
+        "label": "Ρυθμίσεις Evolution Bot"
+      },
+      "examples": {
+        "keywordFinish": "#FINISH",
+        "unknownMessage": "I'm sorry, I didn't understand. Can you try again?"
+      },
+      "expire": {
+        "label": "Λήξη σε λεπτά"
+      },
+      "generalSettings": {
+        "label": "Γενικές ρυθμίσεις"
+      },
+      "ignoreJids": {
+        "label": "Αγνόηση JID",
+        "placeholder": "Προσθέστε JID π.χ. 1234567890@s.whatsapp.net και πατήστε Enter"
+      },
+      "keepOpen": {
+        "description": "Διατήρηση του bot ανοιχτού μετά το τέλος της συνομιλίας",
+        "label": "Διατήρηση ανοιχτού"
+      },
+      "keywordFinish": {
+        "label": "Λέξη-κλειδί τερματισμού"
+      },
+      "listeningFromMe": {
+        "description": "Παρακολούθηση μηνυμάτων που στέλνω στο bot",
+        "label": "Παρακολούθηση δικών μου μηνυμάτων"
+      },
+      "splitMessages": {
+        "description": "Διαίρεση σε πολλαπλά μηνύματα",
+        "label": "Διαίρεση μηνυμάτων"
+      },
+      "stopBotFromMe": {
+        "description": "Παύση του bot όταν στέλνω μήνυμα",
+        "label": "Παύση bot από δικό μου μήνυμα"
+      },
+      "timePerChar": {
+        "label": "Χρόνος ανά χαρακτήρα"
+      },
+      "title": "Νέο Evolution Bot",
+      "triggerConditions": {
+        "label": "Συνθήκες"
+      },
+      "triggerOperator": {
+        "contains": "Περιέχει",
+        "endsWith": "Τελειώνει με",
+        "equals": "Ισούται με",
+        "label": "Τελεστής ενεργοποίησης",
+        "regex": "Κανονική έκφραση",
+        "startsWith": "Αρχίζει με"
+      },
+      "triggerSettings": {
+        "label": "Ρυθμίσεις ενεργοποίησης"
+      },
+      "triggerType": {
+        "advanced": "Για προχωρημένους",
+        "all": "Όλα",
+        "keyword": "Λέξη-κλειδί",
+        "label": "Τύπος ενεργοποίησης",
+        "none": "Κανένα"
+      },
+      "triggerValue": {
+        "label": "Ενεργοποίηση"
+      },
+      "unknownMessage": {
+        "label": "Μη αναγνωρισμένο μήνυμα"
+      }
+    },
+    "modal": {
+      "defaultSettings": {
+        "title": "Προεπιλεγμένες ρυθμίσεις"
+      }
+    },
+    "sessions": {
+      "label": "Συνεδρίες",
+      "search": "Αναζήτηση remoteJid...",
+      "table": {
+        "actions": {
+          "close": "Κλείσιμο",
+          "delete": "Διαγραφή",
+          "open": "Άνοιγμα",
+          "pause": "Παύση",
+          "title": "Ενέργειες"
+        },
+        "none": "Δεν υπάρχουν στοιχεία για εμφάνιση",
+        "pushName": "Όνομα WhatsApp",
+        "remoteJid": "RemoteJid",
+        "sessionId": "Αναγνωριστικό συνεδρίας",
+        "status": "Κατάσταση"
+      }
+    },
+    "table": {
+      "none": "Δεν υπάρχουν στοιχεία για εμφάνιση"
+    },
+    "title": "Evolution Bot",
+    "toast": {
+      "defaultSettings": {
+        "error": "Παρουσιάστηκε σφάλμα κατά την εφαρμογή των προεπιλεγμένων ρυθμίσεων",
+        "success": "Οι προεπιλεγμένες ρυθμίσεις εφαρμόστηκαν επιτυχώς"
+      },
+      "error": "Παρουσιάστηκε σφάλμα κατά τη δημιουργία του Evolution Bot",
+      "success": {
+        "create": "Δημιουργήθηκε επιτυχώς: Evolution Bot",
+        "delete": "Διαγράφηκε επιτυχώς: Evolution Bot",
+        "status": "Η κατάσταση ενημερώθηκε επιτυχώς: Evolution Bot",
+        "update": "Ενημερώθηκε επιτυχώς: Evolution Bot"
+      }
+    }
+  },
+  "flowise": {
+    "title": "Flowise",
+    "sessions": {
+      "label": "Συνεδρίες",
+      "search": "Αναζήτηση remoteJid...",
+      "table": {
+        "remoteJid": "RemoteJid",
+        "pushName": "Όνομα WhatsApp",
+        "sessionId": "Αναγνωριστικό συνεδρίας",
+        "status": "Κατάσταση",
+        "actions": {
+          "title": "Ενέργειες",
+          "open": "Άνοιγμα",
+          "pause": "Παύση",
+          "close": "Κλείσιμο",
+          "delete": "Διαγραφή"
+        },
+        "none": "Δεν υπάρχουν στοιχεία για εμφάνιση"
+      }
+    },
+    "defaultSettings": "Προεπιλεγμένες ρυθμίσεις",
+    "toast": {
+      "defaultSettings": {
+        "success": "Οι προεπιλεγμένες ρυθμίσεις εφαρμόστηκαν επιτυχώς",
+        "error": "Παρουσιάστηκε σφάλμα κατά την εφαρμογή των προεπιλεγμένων ρυθμίσεων"
+      },
+      "success": {
+        "update": "Ενημερώθηκε επιτυχώς: Flowise",
+        "create": "Δημιουργήθηκε επιτυχώς: Flowise",
+        "delete": "Διαγράφηκε επιτυχώς: Flowise",
+        "status": "Η κατάσταση ενημερώθηκε επιτυχώς: Flowise"
+      },
+      "error": "Παρουσιάστηκε σφάλμα κατά τη δημιουργία του Flowise"
+    },
+    "table": {
+      "none": "Δεν υπάρχουν στοιχεία για εμφάνιση"
+    },
+    "form": {
+      "title": "Νέο Flowise",
+      "examples": {
+        "keywordFinish": "#FINISH",
+        "unknownMessage": "I'm sorry, I didn't understand. Can you try again?"
+      },
+      "enabled": {
+        "label": "Ενεργό"
+      },
+      "description": {
+        "label": "Περιγραφή"
+      },
+      "flowiseSettings": {
+        "label": "Ρυθμίσεις Flowise"
+      },
+      "apiUrl": {
+        "label": "URL API"
+      },
+      "apiKey": {
+        "label": "Κλειδί API"
+      },
+      "triggerSettings": {
+        "label": "Ρυθμίσεις ενεργοποίησης"
+      },
+      "triggerType": {
+        "label": "Τύπος ενεργοποίησης",
+        "keyword": "Λέξη-κλειδί",
+        "all": "Όλα",
+        "advanced": "Για προχωρημένους",
+        "none": "Κανένα"
+      },
+      "triggerOperator": {
+        "label": "Τελεστής ενεργοποίησης",
+        "contains": "Περιέχει",
+        "equals": "Ισούται με",
+        "startsWith": "Αρχίζει με",
+        "endsWith": "Τελειώνει με",
+        "regex": "Κανονική έκφραση"
+      },
+      "triggerValue": {
+        "label": "Ενεργοποίηση"
+      },
+      "triggerConditions": {
+        "label": "Συνθήκες"
+      },
+      "flowiseIdFallback": {
+        "label": "Εναλλακτικό Flowise"
+      },
+      "generalSettings": {
+        "label": "Γενικές ρυθμίσεις"
+      },
+      "expire": {
+        "label": "Λήξη σε λεπτά"
+      },
+      "keywordFinish": {
+        "label": "Λέξη-κλειδί τερματισμού"
+      },
+      "delayMessage": {
+        "label": "Προεπιλεγμένη καθυστέρηση μηνύματος"
+      },
+      "unknownMessage": {
+        "label": "Μη αναγνωρισμένο μήνυμα"
+      },
+      "listeningFromMe": {
+        "label": "Παρακολούθηση δικών μου μηνυμάτων",
+        "description": "Παρακολούθηση μηνυμάτων που στέλνω στο bot"
+      },
+      "stopBotFromMe": {
+        "label": "Παύση bot από δικό μου μήνυμα",
+        "description": "Παύση του bot όταν στέλνω μήνυμα"
+      },
+      "keepOpen": {
+        "label": "Διατήρηση ανοιχτού",
+        "description": "Διατήρηση του bot ανοιχτού μετά το τέλος της συνομιλίας"
+      },
+      "debounceTime": {
+        "label": "Χρόνος αναμονής ομαδοποίησης"
+      },
+      "splitMessages": {
+        "label": "Διαίρεση μηνυμάτων",
+        "description": "Διαίρεση σε πολλαπλά μηνύματα"
+      },
+      "timePerChar": {
+        "label": "Χρόνος ανά χαρακτήρα"
+      },
+      "ignoreJids": {
+        "label": "Αγνόηση JID",
+        "placeholder": "Προσθέστε JID π.χ. 1234567890@s.whatsapp.net και πατήστε Enter"
+      }
+    },
+    "button": {
+      "create": "Flowise",
+      "save": "Αποθήκευση",
+      "saving": "Αποθήκευση...",
+      "update": "Ενημέρωση",
+      "defaultSettings": "Προεπιλεγμένες ρυθμίσεις",
+      "delete": "Διαγραφή"
+    },
+    "modal": {
+      "defaultSettings": {
+        "title": "Προεπιλεγμένες ρυθμίσεις"
+      }
+    }
+  },
+  "n8n": {
+    "title": "n8n",
+    "sessions": {
+      "label": "Συνεδρίες",
+      "search": "Αναζήτηση remoteJid...",
+      "table": {
+        "remoteJid": "RemoteJid",
+        "pushName": "Όνομα WhatsApp",
+        "sessionId": "Αναγνωριστικό συνεδρίας",
+        "status": "Κατάσταση",
+        "actions": {
+          "title": "Ενέργειες",
+          "open": "Άνοιγμα",
+          "pause": "Παύση",
+          "close": "Κλείσιμο",
+          "delete": "Διαγραφή"
+        },
+        "none": "Δεν υπάρχουν στοιχεία για εμφάνιση"
+      }
+    },
+    "defaultSettings": "Προεπιλεγμένες ρυθμίσεις",
+    "toast": {
+      "defaultSettings": {
+        "success": "Οι προεπιλεγμένες ρυθμίσεις εφαρμόστηκαν επιτυχώς",
+        "error": "Παρουσιάστηκε σφάλμα κατά την εφαρμογή των προεπιλεγμένων ρυθμίσεων"
+      },
+      "success": {
+        "update": "Ενημερώθηκε επιτυχώς: n8n",
+        "create": "Δημιουργήθηκε επιτυχώς: n8n",
+        "delete": "Διαγράφηκε επιτυχώς: n8n",
+        "status": "Η κατάσταση ενημερώθηκε επιτυχώς: n8n"
+      },
+      "error": "Παρουσιάστηκε σφάλμα κατά τη δημιουργία του chatbot n8n"
+    },
+    "table": {
+      "none": "Δεν υπάρχουν στοιχεία για εμφάνιση"
+    },
+    "form": {
+      "title": "Νέο chatbot n8n",
+      "examples": {
+        "keywordFinish": "#FINISH",
+        "unknownMessage": "I'm sorry, I didn't understand. Can you try again?"
+      },
+      "enabled": {
+        "label": "Ενεργό"
+      },
+      "description": {
+        "label": "Περιγραφή"
+      },
+      "n8nSettings": {
+        "label": "Ρυθμίσεις n8n"
+      },
+      "webhookUrl": {
+        "label": "URL webhook"
+      },
+      "basicAuth": {
+        "label": "Βασικός έλεγχος ταυτότητας (προαιρετικός)"
+      },
+      "basicAuthUser": {
+        "label": "Όνομα χρήστη βασικού ελέγχου"
+      },
+      "basicAuthPass": {
+        "label": "Κωδικός βασικού ελέγχου"
+      },
+      "triggerSettings": {
+        "label": "Ρυθμίσεις ενεργοποίησης"
+      },
+      "triggerType": {
+        "label": "Τύπος ενεργοποίησης",
+        "keyword": "Λέξη-κλειδί",
+        "all": "Όλα",
+        "advanced": "Για προχωρημένους",
+        "none": "Κανένα"
+      },
+      "triggerOperator": {
+        "label": "Τελεστής ενεργοποίησης",
+        "contains": "Περιέχει",
+        "equals": "Ισούται με",
+        "startsWith": "Αρχίζει με",
+        "endsWith": "Τελειώνει με",
+        "regex": "Κανονική έκφραση"
+      },
+      "triggerValue": {
+        "label": "Ενεργοποίηση"
+      },
+      "triggerConditions": {
+        "label": "Συνθήκες"
+      },
+      "n8nIdFallback": {
+        "label": "Εναλλακτικό n8n"
+      },
+      "generalSettings": {
+        "label": "Γενικές ρυθμίσεις"
+      },
+      "expire": {
+        "label": "Λήξη σε λεπτά"
+      },
+      "keywordFinish": {
+        "label": "Λέξη-κλειδί τερματισμού"
+      },
+      "delayMessage": {
+        "label": "Προεπιλεγμένη καθυστέρηση μηνύματος"
+      },
+      "unknownMessage": {
+        "label": "Μη αναγνωρισμένο μήνυμα"
+      },
+      "listeningFromMe": {
+        "label": "Παρακολούθηση δικών μου μηνυμάτων",
+        "description": "Παρακολούθηση μηνυμάτων που στέλνω στο bot"
+      },
+      "stopBotFromMe": {
+        "label": "Παύση bot από δικό μου μήνυμα",
+        "description": "Παύση του bot όταν στέλνω μήνυμα"
+      },
+      "keepOpen": {
+        "label": "Διατήρηση ανοιχτού",
+        "description": "Διατήρηση του bot ανοιχτού μετά το τέλος της συνομιλίας"
+      },
+      "debounceTime": {
+        "label": "Χρόνος αναμονής ομαδοποίησης"
+      },
+      "splitMessages": {
+        "label": "Διαίρεση μηνυμάτων",
+        "description": "Διαίρεση σε πολλαπλά μηνύματα"
+      },
+      "timePerChar": {
+        "label": "Χρόνος ανά χαρακτήρα"
+      },
+      "ignoreJids": {
+        "label": "Αγνόηση JID",
+        "placeholder": "Προσθέστε JID π.χ. 1234567890@s.whatsapp.net και πατήστε Enter"
+      }
+    },
+    "button": {
+      "create": "n8n",
+      "save": "Αποθήκευση",
+      "saving": "Αποθήκευση...",
+      "update": "Ενημέρωση",
+      "defaultSettings": "Προεπιλεγμένες ρυθμίσεις",
+      "delete": "Διαγραφή"
+    },
+    "modal": {
+      "defaultSettings": {
+        "title": "Προεπιλεγμένες ρυθμίσεις"
+      }
+    }
+  },
+  "openai": {
+    "title": "OpenAI",
+    "sessions": {
+      "label": "Συνεδρίες",
+      "search": "Αναζήτηση remoteJid...",
+      "table": {
+        "remoteJid": "RemoteJid",
+        "pushName": "Όνομα WhatsApp",
+        "sessionId": "Αναγνωριστικό συνεδρίας",
+        "status": "Κατάσταση",
+        "actions": {
+          "title": "Ενέργειες",
+          "open": "Άνοιγμα",
+          "pause": "Παύση",
+          "close": "Κλείσιμο",
+          "delete": "Διαγραφή"
+        },
+        "none": "Δεν υπάρχουν στοιχεία για εμφάνιση"
+      }
+    },
+    "credentials": {
+      "title": "Στοιχεία πρόσβασης",
+      "table": {
+        "name": "Όνομα",
+        "apiKey": "Κλειδί API",
+        "actions": {
+          "title": "Ενέργειες",
+          "delete": "Διαγραφή"
+        },
+        "none": "Δεν υπάρχουν στοιχεία για εμφάνιση"
+      }
+    },
+    "defaultSettings": "Προεπιλεγμένες ρυθμίσεις",
+    "toast": {
+      "defaultSettings": {
+        "success": "Οι προεπιλεγμένες ρυθμίσεις εφαρμόστηκαν επιτυχώς",
+        "error": "Παρουσιάστηκε σφάλμα κατά την εφαρμογή των προεπιλεγμένων ρυθμίσεων"
+      },
+      "success": {
+        "update": "Ενημερώθηκε επιτυχώς: OpenAI",
+        "create": "Δημιουργήθηκε επιτυχώς: OpenAI",
+        "delete": "Διαγράφηκε επιτυχώς: OpenAI",
+        "status": "Η κατάσταση ενημερώθηκε επιτυχώς: OpenAI",
+        "credentialsCreate": "Τα στοιχεία πρόσβασης OpenAI δημιουργήθηκαν επιτυχώς",
+        "credentialsDelete": "Τα στοιχεία πρόσβασης OpenAI διαγράφηκαν επιτυχώς"
+      },
+      "error": "Παρουσιάστηκε σφάλμα κατά τη δημιουργία του OpenAI"
+    },
+    "table": {
+      "none": "Δεν υπάρχουν στοιχεία για εμφάνιση"
+    },
+    "form": {
+      "title": "Νέο OpenAI",
+      "examples": {
+        "keywordFinish": "#FINISH",
+        "unknownMessage": "I'm sorry, I didn't understand. Can you try again?"
+      },
+      "openaiCredsId": {
+        "label": "Στοιχεία πρόσβασης OpenAI"
+      },
+      "enabled": {
+        "label": "Ενεργό"
+      },
+      "description": {
+        "label": "Περιγραφή"
+      },
+      "openaiSettings": {
+        "label": "Ρυθμίσεις OpenAI"
+      },
+      "botType": {
+        "label": "Τύπος bot",
+        "assistant": "Βοηθός",
+        "chatCompletion": "Ολοκλήρωση συνομιλίας"
+      },
+      "assistantId": {
+        "label": "Αναγνωριστικό βοηθού"
+      },
+      "functionUrl": {
+        "label": "URL συνάρτησης"
+      },
+      "model": {
+        "label": "Γλωσσικό μοντέλο"
+      },
+      "systemMessages": {
+        "label": "Μηνύματα συστήματος",
+        "description": "Αποστολή μηνυμάτων συστήματος στο OpenAI"
+      },
+      "assistantMessages": {
+        "label": "Μηνύματα βοηθού",
+        "description": "Αποστολή μηνυμάτων βοηθού στο OpenAI"
+      },
+      "userMessages": {
+        "label": "Μηνύματα χρήστη",
+        "description": "Αποστολή μηνυμάτων χρήστη στο OpenAI"
+      },
+      "maxTokens": {
+        "label": "Μέγιστος αριθμός token"
+      },
+      "triggerSettings": {
+        "label": "Ρυθμίσεις ενεργοποίησης"
+      },
+      "triggerType": {
+        "label": "Τύπος ενεργοποίησης",
+        "keyword": "Λέξη-κλειδί",
+        "all": "Όλα",
+        "advanced": "Για προχωρημένους",
+        "none": "Κανένα"
+      },
+      "triggerOperator": {
+        "label": "Τελεστής ενεργοποίησης",
+        "contains": "Περιέχει",
+        "equals": "Ισούται με",
+        "startsWith": "Αρχίζει με",
+        "endsWith": "Τελειώνει με",
+        "regex": "Κανονική έκφραση"
+      },
+      "triggerValue": {
+        "label": "Ενεργοποίηση"
+      },
+      "triggerConditions": {
+        "label": "Συνθήκες"
+      },
+      "openaiIdFallback": {
+        "label": "Εναλλακτικό OpenAI"
+      },
+      "generalSettings": {
+        "label": "Γενικές ρυθμίσεις"
+      },
+      "expire": {
+        "label": "Λήξη σε λεπτά"
+      },
+      "keywordFinish": {
+        "label": "Λέξη-κλειδί τερματισμού"
+      },
+      "delayMessage": {
+        "label": "Προεπιλεγμένη καθυστέρηση μηνύματος"
+      },
+      "unknownMessage": {
+        "label": "Μη αναγνωρισμένο μήνυμα"
+      },
+      "listeningFromMe": {
+        "label": "Παρακολούθηση δικών μου μηνυμάτων",
+        "description": "Παρακολούθηση μηνυμάτων που στέλνω στο bot"
+      },
+      "stopBotFromMe": {
+        "label": "Παύση bot από δικό μου μήνυμα",
+        "description": "Παύση του bot όταν στέλνω μήνυμα"
+      },
+      "keepOpen": {
+        "label": "Διατήρηση ανοιχτού",
+        "description": "Διατήρηση του bot ανοιχτού μετά το τέλος της συνομιλίας"
+      },
+      "speechToText": {
+        "label": "Μετατροπή ομιλίας σε κείμενο",
+        "description": "Μετατροπή φωνητικών μηνυμάτων σε κείμενο"
+      },
+      "debounceTime": {
+        "label": "Χρόνος αναμονής ομαδοποίησης"
+      },
+      "splitMessages": {
+        "label": "Διαίρεση μηνυμάτων",
+        "description": "Διαίρεση σε πολλαπλά μηνύματα"
+      },
+      "timePerChar": {
+        "label": "Χρόνος ανά χαρακτήρα"
+      },
+      "ignoreJids": {
+        "label": "Αγνόηση JID",
+        "placeholder": "Προσθέστε JID π.χ. 1234567890@s.whatsapp.net και πατήστε Enter"
+      }
+    },
+    "button": {
+      "create": "OpenAI",
+      "save": "Αποθήκευση",
+      "saving": "Αποθήκευση...",
+      "update": "Ενημέρωση",
+      "defaultSettings": "Προεπιλεγμένες ρυθμίσεις",
+      "delete": "Διαγραφή",
+      "loadModels": "Φόρτωση μοντέλων",
+      "loading": "Φόρτωση..."
+    },
+    "modal": {
+      "defaultSettings": {
+        "title": "Προεπιλεγμένες ρυθμίσεις"
+      }
+    }
+  },
+  "typebot": {
+    "title": "Typebots",
+    "sessions": {
+      "label": "Συνεδρίες",
+      "search": "Αναζήτηση remoteJid...",
+      "table": {
+        "remoteJid": "RemoteJid",
+        "pushName": "Όνομα WhatsApp",
+        "sessionId": "Αναγνωριστικό συνεδρίας",
+        "status": "Κατάσταση",
+        "actions": {
+          "title": "Ενέργειες",
+          "open": "Άνοιγμα",
+          "pause": "Παύση",
+          "close": "Κλείσιμο",
+          "delete": "Διαγραφή"
+        },
+        "none": "Δεν υπάρχουν στοιχεία για εμφάνιση"
+      }
+    },
+    "defaultSettings": "Προεπιλεγμένες ρυθμίσεις",
+    "toast": {
+      "defaultSettings": {
+        "success": "Οι προεπιλεγμένες ρυθμίσεις εφαρμόστηκαν επιτυχώς",
+        "error": "Παρουσιάστηκε σφάλμα κατά την εφαρμογή των προεπιλεγμένων ρυθμίσεων"
+      },
+      "success": {
+        "update": "Ενημερώθηκε επιτυχώς: Typebot",
+        "create": "Δημιουργήθηκε επιτυχώς: Typebot",
+        "delete": "Διαγράφηκε επιτυχώς: Typebot",
+        "status": "Η κατάσταση ενημερώθηκε επιτυχώς: Typebot"
+      },
+      "error": "Παρουσιάστηκε σφάλμα κατά τη δημιουργία του Typebot"
+    },
+    "table": {
+      "none": "Δεν υπάρχουν στοιχεία για εμφάνιση"
+    },
+    "form": {
+      "title": "Νέο Typebot",
+      "examples": {
+        "keywordFinish": "#FINISH",
+        "unknownMessage": "I'm sorry, I didn't understand. Can you try again?"
+      },
+      "enabled": {
+        "label": "Ενεργό"
+      },
+      "description": {
+        "label": "Περιγραφή"
+      },
+      "typebotSettings": {
+        "label": "Ρυθμίσεις Typebot"
+      },
+      "url": {
+        "label": "URL API του Typebot"
+      },
+      "typebot": {
+        "label": "Δημόσιο όνομα Typebot"
+      },
+      "triggerSettings": {
+        "label": "Ρυθμίσεις ενεργοποίησης"
+      },
+      "triggerType": {
+        "label": "Τύπος ενεργοποίησης",
+        "keyword": "Λέξη-κλειδί",
+        "all": "Όλα",
+        "advanced": "Για προχωρημένους",
+        "none": "Κανένα"
+      },
+      "triggerOperator": {
+        "label": "Τελεστής ενεργοποίησης",
+        "contains": "Περιέχει",
+        "equals": "Ισούται με",
+        "startsWith": "Αρχίζει με",
+        "endsWith": "Τελειώνει με",
+        "regex": "Κανονική έκφραση"
+      },
+      "triggerValue": {
+        "label": "Ενεργοποίηση"
+      },
+      "triggerConditions": {
+        "label": "Συνθήκες"
+      },
+      "typebotIdFallback": {
+        "label": "Εναλλακτικό Typebot"
+      },
+      "generalSettings": {
+        "label": "Γενικές ρυθμίσεις"
+      },
+      "expire": {
+        "label": "Λήξη σε λεπτά"
+      },
+      "keywordFinish": {
+        "label": "Λέξη-κλειδί τερματισμού"
+      },
+      "delayMessage": {
+        "label": "Προεπιλεγμένη καθυστέρηση μηνύματος"
+      },
+      "unknownMessage": {
+        "label": "Μη αναγνωρισμένο μήνυμα"
+      },
+      "listeningFromMe": {
+        "label": "Παρακολούθηση δικών μου μηνυμάτων",
+        "description": "Παρακολούθηση μηνυμάτων που στέλνω στο bot"
+      },
+      "stopBotFromMe": {
+        "label": "Παύση bot από δικό μου μήνυμα",
+        "description": "Παύση του bot όταν στέλνω μήνυμα"
+      },
+      "keepOpen": {
+        "label": "Διατήρηση ανοιχτού",
+        "description": "Διατήρηση του bot ανοιχτού μετά το τέλος της συνομιλίας"
+      },
+      "debounceTime": {
+        "label": "Χρόνος αναμονής ομαδοποίησης"
+      },
+      "splitMessages": {
+        "label": "Διαίρεση μηνυμάτων",
+        "description": "Διαίρεση σε πολλαπλά μηνύματα"
+      },
+      "timePerChar": {
+        "label": "Χρόνος ανά χαρακτήρα"
+      },
+      "ignoreJids": {
+        "label": "Αγνόηση JID",
+        "placeholder": "Προσθέστε JID π.χ. 1234567890@s.whatsapp.net και πατήστε Enter"
+      }
+    },
+    "button": {
+      "create": "Typebot",
+      "save": "Αποθήκευση",
+      "saving": "Αποθήκευση...",
+      "update": "Ενημέρωση",
+      "defaultSettings": "Προεπιλεγμένες ρυθμίσεις",
+      "delete": "Διαγραφή"
+    },
+    "modal": {
+      "defaultSettings": {
+        "title": "Προεπιλεγμένες ρυθμίσεις"
+      }
+    }
+  }
+}

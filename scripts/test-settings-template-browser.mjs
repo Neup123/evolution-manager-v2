@@ -28,7 +28,10 @@ test("actual settings form preserves saved values and instance fallback", { time
     const read = async () => JSON.parse(await page.getByTestId("saved").textContent());
     const first = await read();
     assert.deepEqual(first.settings.mistakesGenerator, { enabled: false, minLetters: 2, maxLetters: 3, probability: 0 });
-    assert.equal(first.settings.automationSafety.enabled, true);
+    assert.equal(Object.hasOwn(first.settings.automationSafety, "enabled"), false);
+    assert.deepEqual([first.settings.automationSafety.typing.enabled, first.settings.automationSafety.typing.minMs, first.settings.automationSafety.typing.maxMs], [true, 1200, 1800]);
+    assert.equal(first.settings.automationSafety.rateLimit.instancePerHour, 7);
+    assert.equal(first.settings.automationSafety.rateLimit.minimumIntervalMs, 900);
     assert.equal(first.settings.automationSafety.rateLimit.maxConcurrentSends, 1);
     await input("quietHoursTimeZone").fill("not/a-zone");
     await page.getByRole("button", { name: "Save template" }).click();

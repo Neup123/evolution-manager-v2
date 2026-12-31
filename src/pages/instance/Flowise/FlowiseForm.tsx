@@ -46,7 +46,7 @@ type FlowiseFormProps = {
 
 function FlowiseForm({ initialData, onSubmit, handleDelete, flowiseId, isModal = false, isLoading = false, openDeletionDialog = false, setOpenDeletionDialog = () => {} }: FlowiseFormProps) {
   const { t } = useTranslation();
-  const form = useForm<FormSchemaType>({
+  const form = useForm<z.input<typeof FormSchema>, unknown, z.output<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
     defaultValues: initialData || {
       enabled: true,

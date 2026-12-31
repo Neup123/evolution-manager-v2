@@ -2,7 +2,7 @@ import { Avatar, AvatarImage } from "@evoapi/design-system/avatar";
 import { Button } from "@evoapi/design-system/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { LogOut } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
@@ -13,8 +13,9 @@ import { LanguageToggle } from "./language-toggle";
 import { ModeToggle } from "./mode-toggle";
 
 function Header({ instanceId }: { instanceId?: string }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [logoutConfirmation, setLogoutConfirmation] = useState(false);
+  const logoutOpener = useRef<HTMLButtonElement | null>(null);
   const navigate = useNavigate();
 
   const handleClose = () => {
@@ -38,10 +39,10 @@ function Header({ instanceId }: { instanceId?: string }) {
         <LanguageToggle />
         <ModeToggle />
         <Button
-          onClick={() => setLogoutConfirmation(true)}
+          onClick={event => { logoutOpener.current = event.currentTarget; setLogoutConfirmation(true); }}
           variant="ghost"
           size="sm"
-          className="gap-2 text-sidebar-foreground hover:bg-sidebar-accent"
+          className="min-h-11 gap-2 text-sidebar-foreground hover:bg-sidebar-accent"
         >
           <LogOut className="h-4 w-4" />
           {t("header.logout.action")}
@@ -49,17 +50,17 @@ function Header({ instanceId }: { instanceId?: string }) {
       </div>
 
       <Dialog onOpenChange={setLogoutConfirmation} open={logoutConfirmation}>
-        <DialogContent>
-          <DialogHeader>
+        <DialogContent dir={i18n.dir()} lang={i18n.language} onCloseAutoFocus={event => { if (logoutOpener.current?.isConnected) { event.preventDefault(); logoutOpener.current.focus({ preventScroll: true }); } }} closeLabel={i18n.language.toLowerCase().startsWith('he') ? 'סגירה' : i18n.language.toLowerCase().startsWith('el') ? 'Κλείσιμο' : 'Close'} className="[&_[data-slot=dialog-close]]:min-h-12 [&_[data-slot=dialog-close]]:min-w-12">
+          <DialogHeader className="text-start sm:text-start pe-12">
             <DialogTitle>{t("header.logout.title")}</DialogTitle>
             <DialogDescription>{t("header.logout.description")}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <div className="flex items-center gap-4">
-              <Button onClick={() => setLogoutConfirmation(false)} size="sm" variant="outline">
+              <Button onClick={() => setLogoutConfirmation(false)} size="sm" variant="outline" className="min-h-11">
                 {t("button.cancel")}
               </Button>
-              <Button onClick={handleClose} variant="destructive">
+              <Button onClick={handleClose} variant="destructive" className="min-h-11">
                 {t("header.logout.action")}
               </Button>
             </div>

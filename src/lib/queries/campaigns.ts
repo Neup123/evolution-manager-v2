@@ -1,7 +1,7 @@
 import { apiGlobal } from "./api";
 
 export type CampaignMessage = { id: string; messageId?: string; direction: "inbound" | "outbound" | "unknown"; text: string; createdAt: string; campaignStart?: boolean };
-export type CampaignThread = { campaignId: string; phone: string; instanceId: string; language: string; optedOut: boolean; replies: CampaignMessage[]; campaignMessageId?: string; sentAt?: string };
+export type CampaignThread = { campaignId: string; phone: string; instanceId: string; language: string; name?: string | null; searchNames?: string[]; outcomeStatusId?: string | null; outcomeStatusName?: string | null; optedOut: boolean; replied?: boolean; replyEvidence?: "attributed" | "activity" | null; replies: CampaignMessage[]; campaignMessageId?: string; sentAt?: string };
 export type OutcomeStatus = { id: string; name: string; color: string; countsAsSuccess: boolean };
 export type OutcomeRow = { phone: string; statusId: string; note?: string; markedBy?: string; markedAt?: string };
 export type Totals = { recipients: number; sent: number; failed: number; replied: number; optedOut: number; successes: number };
@@ -14,6 +14,11 @@ export async function discoverCampaigns(): Promise<{id:string;name?:string;state
 const base = (id: string) => "/campaigns/" + encodeURIComponent(id);
 export const threadKey = (row: CampaignThread) => JSON.stringify([row.campaignId,row.instanceId,row.phone]);
 export async function listCampaignReplies(id: string): Promise<CampaignThread[]> {
+  // Explicit guarded initialization for legacy/confirmed sends; ordinary readback does not write.
+  await apiGlobal.post(base(id)+"/replies/initialize-outcomes");
+  return readCampaignReplies(id);
+}
+export async function readCampaignReplies(id: string): Promise<CampaignThread[]> {
   const {data} = await apiGlobal.get(base(id)+"/replies");
   if (!Array.isArray(data?.conversations)) throw new Error("Invalid replies response");
   return data.conversations;
@@ -78,16 +83,30 @@ export async function campaignUnreadCounts(instances:{id:string;name:string}[]):
   return Object.fromEntries(results);
 }
 
-export type VariableField = { name:string; model:string; field:string };
+export type VariableField = {
+  name:string; model:string; field:string; group:"recipient"|"advanced";
+  label:Record<"en"|"he"|"el",string>; example:Record<"en"|"he"|"el",string>;
+  contextOnly?:boolean; defaultAllowed?:boolean;
+};
 const safeVariableName=(name:string)=>/^[\w.-]+$/.test(name)&&!name.split(".").some(part=>["__proto__","prototype","constructor"].includes(part));
-export async function discoverVariableFields():Promise<VariableField[]> {
+export type CustomVariableNamePolicy = {pattern:string;reservedParts:string[]};
+export type VariableCatalogResponse = {fields:VariableField[];customNamePolicy?:CustomVariableNamePolicy};
+export async function discoverVariableFields():Promise<VariableCatalogResponse> {
   const {data}=await apiGlobal.get("/campaigns/variable-fields");
   if(!Array.isArray(data?.fields))throw new Error("Invalid variable field catalog");
-  return data.fields.filter((item:unknown):item is VariableField=>{
-    if(!item||typeof item!=="object")return false;
-    const field=item as Record<string,unknown>;
-    return typeof field.name==="string"&&safeVariableName(field.name)&&typeof field.model==="string"&&typeof field.field==="string"&&safeVariableName(field.field);
-  });
+  const locales=["en","he","el"] as const;
+  if(!data.fields.every((item:VariableField)=>item&&typeof item.name==="string"&&safeVariableName(item.name)&&
+    (item.group==="recipient"||item.group==="advanced")&&item.label&&item.example&&
+    (item.defaultAllowed===undefined||typeof item.defaultAllowed==="boolean")&&
+    (item.contextOnly===undefined||typeof item.contextOnly==="boolean")&&
+    locales.every(locale=>typeof item.label[locale]==="string"&&typeof item.example[locale]==="string")))
+    throw new Error("Invalid variable field catalog");
+  const policy=data.customNamePolicy;
+  if(policy!==undefined){
+    if(!policy||typeof policy.pattern!=="string"||!Array.isArray(policy.reservedParts)||!policy.reservedParts.every((part:unknown)=>typeof part==="string"))throw new Error("Invalid custom variable policy");
+    RegExp(policy.pattern);
+  }
+  return {fields:data.fields,customNamePolicy:policy};
 }
 export async function campaignContactFields(instanceName:string,phone:string):Promise<Record<string,unknown>|null> {
   if(!/^\+[1-9]\d+$/.test(phone))throw new Error("Invalid recipient phone");
@@ -98,11 +117,11 @@ export async function campaignContactFields(instanceName:string,phone:string):Pr
 }
 
 export type CampaignDefinitionDraft = {
-  name:string; audience:{sources:("imported"|"contacts")[];combine:"AND"|"OR"};
-  templates:Record<string,{text:string;buttons?:{id:string;label:string}[]}>;
+  name:string; startDate?:string; endDate?:string; sendingWindow?:{startHour:number;endHour:number}; audience:{sources:("imported"|"contacts")[];combine:"AND"|"OR"};
+  templates:Record<string,{text:string;linkPreview?:boolean;buttons?:{id:string;label:string}[]}>;
   variableDefaults:Record<string,string>; fallbackLanguage:string; participatingInstances:"all";
-  defaultDailyCap:number; routingRules:{dimension:"language"|"region";recipientValue:string;senderValue:string;enforcement:"prefer"|"mandatory"}[];
-  cooldownDays:number; optOutKeywords:Record<string,string[]>;
+  defaultDailyCap:number; hourlyCap?:number; warmup?:{startedAt:string;dailyCaps:number[]}; optOutPausePercent?:number; followUpOfCampaignId?:string; routingRules:{dimension:"language"|"region";recipientValue:string;senderValue:string;enforcement:"prefer"|"mandatory"}[];
+  cooldownDays:number; optOutKeywords:Record<string,string[]>; optOutLines?:Record<string,string>;
 };
 export async function createCampaign(draft:CampaignDefinitionDraft):Promise<string> {
   const {data}=await apiGlobal.post("/campaigns/create",draft);
@@ -112,10 +131,16 @@ export async function createCampaign(draft:CampaignDefinitionDraft):Promise<stri
 export async function confirmCampaignTemplates(id:string,draft:CampaignDefinitionDraft):Promise<boolean> {
   const {data}=await apiGlobal.get("/campaigns/"+encodeURIComponent(id));
   if(data?.id!==id||!data.templates||typeof data.templates!=="object")return false;
+  if(draft.hourlyCap!==undefined&&data.hourlyCap!==draft.hourlyCap)return false;
+  if(draft.warmup!==undefined&&(data.warmup?.startedAt!==draft.warmup.startedAt||!Array.isArray(data.warmup?.dailyCaps)||data.warmup.dailyCaps.length!==draft.warmup.dailyCaps.length||draft.warmup.dailyCaps.some((cap,i)=>data.warmup.dailyCaps[i]!==cap)))return false;
+  if(draft.optOutPausePercent!==undefined&&data.optOutPausePercent!==draft.optOutPausePercent)return false;
+  if(draft.followUpOfCampaignId!==undefined&&data.followUpOfCampaignId!==draft.followUpOfCampaignId)return false;
+  if(draft.optOutLines&&Object.entries(draft.optOutLines).some(([lang,line])=>data.optOutLines?.[lang]!==line))return false;
+  if(Object.entries(draft.optOutKeywords).some(([lang,words])=>!Array.isArray(data.optOutKeywords?.[lang])||data.optOutKeywords[lang].length!==words.length||words.some((word,index)=>data.optOutKeywords[lang][index]!==word)))return false;
   return Object.entries(draft.templates).every(([language,template])=>{
     const saved=data.templates[language];
     const buttons=template.buttons??[];
-    if(saved?.text!==template.text||!Array.isArray(saved.buttons??[]))return false;
+    if(saved?.text!==template.text||!Array.isArray(saved.buttons??[])||(template.linkPreview!==undefined&&saved.linkPreview!==template.linkPreview))return false;
     const actual=saved.buttons??[];
     return actual.length===buttons.length&&buttons.every((button,index)=>actual[index]?.id===button.id&&actual[index]?.label===button.label);
   });

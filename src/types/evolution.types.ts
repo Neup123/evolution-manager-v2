@@ -1,5 +1,4 @@
 export type AutomationSafetySettings = {
-  enabled: boolean;
   typing: {
     enabled: boolean;
     minMs: number;
@@ -11,6 +10,7 @@ export type AutomationSafetySettings = {
   };
   rateLimit: {
     instancePerMinute: number;
+    instancePerHour?: number;
     instancePerDay: number;
     recipientPerMinute: number;
     recipientPerDay: number;

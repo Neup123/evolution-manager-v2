@@ -5,7 +5,7 @@ import { templateTargetOptions } from "@/lib/template-targets";
 import { useManageMutation } from "./mutateQuery";
 import type { MistakesGeneratorSettings } from "@/types/evolution.types";
 
-export type TemplateSettings = { localReadTtlSeconds?: number | null; localReadTtlOverrides?: Record<string, number> | null; automationSafety?: Record<string, unknown> | null; mistakesGenerator?: MistakesGeneratorSettings | null };
+export type TemplateSettings = { campaigns?: { allowed: boolean; region: string; languages: string[]; dailyCap?: number; optOutPausePercent?: number; warmup?: { startedAt: string; dailyCaps: number[] } }; localReadTtlSeconds?: number | null; localReadTtlOverrides?: Record<string, number> | null; automationSafety?: Record<string, unknown> | null; mistakesGenerator?: MistakesGeneratorSettings | null };
 export type SettingsTemplate = { id: string; name: string; settings: TemplateSettings; createdAt: string; updatedAt: string; bindings?: Array<{ id: string }> };
 export type TemplateBinding = { id: string; instanceId: string; templateId: string; scope: "instance" | "group" | "contact"; target: string; Template?: SettingsTemplate };
 const key = ["settings-templates"];

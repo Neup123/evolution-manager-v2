@@ -22,7 +22,7 @@ interface NewChatFormProps {
 function NewChatForm({ onSuccess }: NewChatFormProps) {
   const { t } = useTranslation();
   const { primaryColor } = useEmbedColors();
-  const form = useForm<NewChatSchema>({
+  const form = useForm<z.input<typeof newChatSchema>, unknown, z.output<typeof newChatSchema>>({
     resolver: zodResolver(newChatSchema),
     defaultValues: {
       remoteJid: "",

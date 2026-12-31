@@ -71,7 +71,7 @@ function OpenaiForm({ initialData, onSubmit, handleDelete, openaiId, isModal = f
     enabled: open,
   });
 
-  const form = useForm<FormSchemaType>({
+  const form = useForm<z.input<typeof FormSchema>, unknown, z.output<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
     defaultValues: initialData || {
       enabled: true,

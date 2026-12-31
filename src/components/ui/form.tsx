@@ -182,10 +182,10 @@ const FormSwitch = <TFieldValues extends FieldValues = FieldValues, TName extend
       {...props}
       name={name}
       render={({ field }) => (
-        <FormItem className={cn("flex items-center gap-3", reverse && "flex-row-reverse justify-end", className)}>
-          <div className="flex flex-1 flex-col gap-1">
+        <FormItem className={cn("flex min-w-0 items-center gap-3", reverse && "flex-row-reverse justify-end", className)}>
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
             {label && (
-              <FormLabel className="break-all">
+              <FormLabel className="break-words [word-break:normal]">
                 {label}
                 {required && <span className="ml-2 text-rose-600">*</span>}
               </FormLabel>

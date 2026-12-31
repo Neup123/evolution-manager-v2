@@ -16,12 +16,14 @@ export function LanguageToggle() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon">
+        <Button variant="outline" size="icon" className="min-h-11 min-w-11">
           <Languages className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all" />
-          <span className="sr-only">{t("header.theme.label")}</span>
+          <span className="sr-only">{t("header.language.label")}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
+        <DropdownMenuItem className={i18n.language === "he" ? "font-bold" : ""} onClick={() => changeLanguage("he")}>עברית</DropdownMenuItem>
+        <DropdownMenuItem className={i18n.language === "el" ? "font-bold" : ""} onClick={() => changeLanguage("el")}>Ελληνικά</DropdownMenuItem>
         <DropdownMenuItem className={i18n.language === "pt-BR" ? "font-bold" : ""} onClick={() => changeLanguage("pt-BR")}>
           {t("header.language.portuguese")}
         </DropdownMenuItem>
