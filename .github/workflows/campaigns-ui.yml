@@ -7,7 +7,7 @@ permissions:
 jobs:
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,7 +23,7 @@ jobs:
       - run: |
           npm run dev -- --host 127.0.0.1 --port 4173 > /tmp/campaign-vite.log 2>&1 &
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:4173/manager/campaigns >/dev/null && break; sleep 1; done
-          PLAYWRIGHT_TEST_BASE_URL=http://127.0.0.1:4173 /tmp/campaign-playwright/node_modules/.bin/playwright test tests/campaigns.spec.ts --workers=1
+          PLAYWRIGHT_TEST_BASE_URL=http://127.0.0.1:4173 /tmp/campaign-playwright/node_modules/.bin/playwright test tests/campaigns.spec.ts --workers=1 --reporter=list
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -132,7 +132,7 @@ export function ManageCampaigns({campaigns,onChanged,onShowReplies}:{campaigns:I
         // Re-read the authoritative lifecycle/lock state before another edit.
         // Old local values cannot be submitted after a conflicting write.
         setSendUncertain(true);setWebhookSecret("");
-        void query.refetch();
+        query.refetch();
         setError(tr("The campaign changed or a setting is now protected. Reload the saved settings before trying again.",
           "הקמפיין השתנה או שהגדרה ננעלה. יש לטעון את ההגדרות השמורות לפני ניסיון נוסף.",
           "Η καμπάνια άλλαξε ή μια ρύθμιση προστατεύεται πλέον. Φορτώστε ξανά τις αποθηκευμένες ρυθμίσεις πριν δοκιμάσετε."));
@@ -201,7 +201,7 @@ export function ManageCampaigns({campaigns,onChanged,onShowReplies}:{campaigns:I
       {editable&&<><label className="grid min-w-0 gap-1">{tr("Action","פעולה","Ενέργεια")}<select aria-label={tr("Action","פעולה","Ενέργεια")} className={field} value={webhookMode} onChange={e=>setWebhookMode(e.target.value as WebhookMode)}><option value="keep">{tr("Keep current","שמירת הקיים","Διατήρηση υπάρχοντος")}</option><option value="replace">{tr("Set or replace","הגדרה או החלפה","Ορισμός ή αντικατάσταση")}</option><option value="remove">{tr("Remove","הסרה","Αφαίρεση")}</option></select></label>{webhookMode==="replace"&&<><label className="grid gap-1">{tr("Webhook URL","כתובת Webhook","URL webhook")}<input className={field} value={webhookUrl} onChange={e=>setWebhookUrl(e.target.value)}/></label><label className="grid gap-1">{tr("New signing secret","מפתח חתימה חדש","Νέο μυστικό υπογραφής")}<input type="password" autoComplete="new-password" className={field} value={webhookSecret} onChange={e=>setWebhookSecret(e.target.value)}/></label></>}</>}</fieldset>
     {!valid&&editable&&<p role="status">{tr("Complete the required campaign values and check that advanced settings are valid.","השלימו את ערכי החובה של הקמפיין ובדקו שההגדרות המתקדמות תקינות.","Συμπληρώστε τις υποχρεωτικές τιμές της καμπάνιας και ελέγξτε τις προχωρημένες ρυθμίσεις.")}</p>}
     </fieldset>}<div className="flex flex-wrap gap-2">
-      {needReadback&&<Button type="button" variant="outline" className="min-h-11 max-w-full whitespace-normal" disabled={busy} onClick={()=>void reloadSettings()}>{tr("Reload saved settings","טעינת ההגדרות השמורות","Επαναφόρτωση αποθηκευμένων ρυθμίσεων")}</Button>}
+      {needReadback&&<Button type="button" variant="outline" className="min-h-11 max-w-full whitespace-normal" disabled={busy} onClick={reloadSettings}>{tr("Reload saved settings","טעינת ההגדרות השמורות","Επαναφόρτωση αποθηκευμένων ρυθμίσεων")}</Button>}
       {editable&&<Button type="button" className="min-h-11 max-w-full whitespace-normal" disabled={!valid||busy||needReadback} onClick={save}>{tr("Save changes","שמירת שינויים","Αποθήκευση αλλαγών")}</Button>}
       <Button type="button" className="min-h-11 max-w-full whitespace-normal" variant="outline" disabled={busy||needReadback} onClick={()=>{setEditing(false);setWebhookSecret("");}}>{editable?tr("Cancel edit","ביטול עריכה","Ακύρωση επεξεργασίας"):tr("Close settings","סגירת הגדרות","Κλείσιμο ρυθμίσεων")}</Button>
     </div></>}</>}

@@ -150,7 +150,7 @@ function Settings() {
       <TemplateAssignments />
       <div className="my-6 space-y-3 rounded-md border p-4">
         <p role="alert">{tr("Current settings could not be loaded. Nothing can be saved until they are available.", "לא ניתן לטעון את ההגדרות הנוכחיות. לא ניתן לשמור שינויים עד שהן יהיו זמינות.", "Δεν ήταν δυνατή η φόρτωση των τρεχουσών ρυθμίσεων. Δεν μπορούν να αποθηκευτούν αλλαγές μέχρι να είναι διαθέσιμες.")}</p>
-        <Button type="button" className="min-h-11" disabled={fetching} onClick={() => void refetch()}>{tr("Retry loading settings", "ניסיון נוסף לטעינת ההגדרות", "Νέα προσπάθεια φόρτωσης ρυθμίσεων")}</Button>
+        <Button type="button" className="min-h-11" disabled={fetching} onClick={() => refetch()}>{tr("Retry loading settings", "ניסיון נוסף לטעינת ההגדרות", "Νέα προσπάθεια φόρτωσης ρυθμίσεων")}</Button>
       </div>
       {instance.name && <ArchiveSettings instanceName={instance.name} />}
     </>;

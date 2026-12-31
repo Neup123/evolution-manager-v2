@@ -74,12 +74,12 @@ async function setup(page: Page, locale: string) {
     localStorage.setItem("provider", "api");
     localStorage.setItem("i18nextLng", lang);
   }, locale);
-  await page.route("**/instance/fetchInstances*", route => route.fulfill({json: [{
+  await page.route(url => url.pathname === "/instance/fetchInstances", route => route.fulfill({json: [{
     id:"synthetic-settings-number", name:"Synthetic Business Connection", integration:"WHATSAPP-BUSINESS",
     connectionStatus:"open", ownerJid:"12025550144@s.whatsapp.net", number:"12025550144",
     businessId:"synthetic-business-id", token:"synthetic-instance-credential", _count:{Chat:0,Contact:0,Message:0},
   }]}));
-  await page.route("**/campaigns/**", async route => {
+  await page.route(url => url.pathname === "/campaigns/" || url.pathname.startsWith("/campaigns/"), async route => {
     const path = new URL(route.request().url()).pathname;
     const method = route.request().method();
     if (method === "PATCH" && path === "/campaigns/settings-draft") {
@@ -155,14 +155,17 @@ test("structured draft edit preserves legacy config and confirms persisted value
 
   const editor = settings.getByLabel("Template (en)", {exact: true});
   await editor.press("End");
-  await settings.getByText("Insert a variable (en)", {exact: true}).click();
-  const variables = settings.getByRole("region", {name: "Campaign variables"});
+  // This fixture deliberately includes an alternate inbound English
+  // message too. Anchor the picker and preview to the actual list template.
+  const composer = editor.locator("xpath=../..");
+  await composer.getByText("Insert a variable (en)", {exact: true}).click();
+  const variables = composer.getByRole("region", {name: "Campaign variables"});
   await variables.getByLabel("Variable name").fill("community");
   await variables.getByLabel("Default value").fill("Athens");
   await variables.getByRole("button", {name: "Insert variable", exact: true}).click();
   await expect(editor).toHaveValue("Hello {{name}}{{community}}");
-  await settings.getByText("Message preview (en)", {exact:true}).first().click();
-  await expect(settings.getByText("Hello GuestAthens", {exact:true})).toBeVisible();
+  await composer.getByText("Message preview (en)", {exact:true}).click();
+  await expect(composer.getByText("Hello GuestAthens", {exact:true})).toBeVisible();
   await view.getByRole("button", {name: "Save changes", exact:true}).click();
   await expect(view.getByRole("status").filter({hasText: "Draft saved."})).toBeVisible();
   expect(writes).toHaveLength(1);
@@ -220,29 +223,33 @@ for (const locale of ["en", "he", "el"] as const) {
       await view.getByRole("button",{name:t.edit}).click();
       const settings=view.getByRole("group",{name:t.settings});
       await expect(settings.getByLabel(t.name,{exact:true})).toBeEditable();
-      for(const field of [t.audience,t.senders,t.routing,t.outcomes]) await expect(settings.getByRole("group",{name:field})).toBeVisible();
-      await settings.getByText(t.preview,{exact:true}).first().click();
-      await settings.getByText(t.insert,{exact:true}).first().click();
-      await expect(settings.getByText(t.secret,{exact:false})).toBeVisible();
-      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+      for(const field of [t.audience,t.senders,t.routing,t.outcomes]) await expect(settings.getByRole("group",{name:field,exact:true})).toBeVisible();
       const capture=async (step:string,target:Locator)=>{
         await target.scrollIntoViewIfNeeded();
         await expect(target).toBeInViewport();
         await page.screenshot({path:"screenshots/campaign-settings-"+step+"-"+locale+"-"+width+".png"});
       };
+      // Capture each verified pane before moving to the next independent pane.
+      // Route names and duplicated English inbound composers remain explicitly scoped.
+      await capture("edit-schedule",settings.getByRole("group",{name:t.schedule,exact:true}));
+      await capture("edit-audience",settings.getByRole("group",{name:t.audience,exact:true}));
+      await capture("edit-senders",settings.getByRole("group",{name:t.senders,exact:true}));
       const routing=settings.getByRole("group",{name:t.routing,exact:true});
       const regionValue=routing.getByRole("textbox",{name:t.regionValue,exact:true}).nth(1);
       await expect(regionValue).toHaveValue("+30");
       await expect(regionValue).toHaveAttribute("dir","ltr");
-      await capture("edit-schedule",settings.getByRole("group",{name:t.schedule,exact:true}));
-      await capture("edit-audience",settings.getByRole("group",{name:t.audience,exact:true}));
-      await capture("edit-senders",settings.getByRole("group",{name:t.senders,exact:true}));
       await capture("edit-routing",regionValue);
       await capture("edit-outcomes",settings.getByRole("group",{name:t.outcomes,exact:true}));
-      await capture("edit-template-preview",settings.getByRole("complementary",{name:t.previewRegion,exact:true}));
-      await capture("edit-template-variables",settings.getByRole("region",{name:t.variables,exact:true}));
+      const composer=settings.getByLabel(t.message,{exact:true}).locator("xpath=../..");
+      await composer.getByText(t.preview,{exact:true}).click();
+      await capture("edit-template-preview",composer.getByRole("complementary",{name:t.previewRegion,exact:true}));
+      await composer.getByText(t.insert,{exact:true}).click();
+      await capture("edit-template-variables",composer.getByRole("region",{name:t.variables,exact:true}));
       await capture("edit-inbound",settings.getByRole("group",{name:t.inbound,exact:true}));
-      await capture("edit-webhook",settings.getByRole("group",{name:"Webhook",exact:true}));
+      const webhook=settings.getByRole("group",{name:"Webhook",exact:true});
+      await expect(webhook.getByText(t.secret,{exact:false})).toBeVisible();
+      await capture("edit-webhook",webhook);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
       await campaign.selectOption("settings-sealed");
       await expect(view.getByText(t.sealed,{exact:false})).toBeVisible();
       await view.getByRole("button",{name:t.view,exact:true}).click();
@@ -251,12 +258,12 @@ for (const locale of ["en", "he", "el"] as const) {
       await expect(settings.getByLabel(t.message,{exact:true})).toHaveValue("Hello {{name}}");
       await expect(settings.getByLabel(t.message,{exact:true})).toBeDisabled();
       await expect(view.getByRole("button",{name:t.edit,exact:true})).toHaveCount(0);
-      await settings.getByText(t.preview,{exact:true}).first().click();
-      await expect(settings.getByText(t.secret,{exact:false})).toBeVisible();
+      await composer.getByText(t.preview,{exact:true}).click();
+      await expect(webhook.getByText(t.secret,{exact:false})).toBeVisible();
       await expect(page.getByText(writeOnlySecret,{exact:false})).toHaveCount(0);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
       await capture("readonly-reason",view.getByText(t.sealed,{exact:false}));
-      await capture("readonly-template",settings.getByRole("complementary",{name:t.previewRegion,exact:true}));
+      await capture("readonly-template",composer.getByRole("complementary",{name:t.previewRegion,exact:true}));
       await view.getByRole("button",{name:t.close,exact:true}).click();
       await expect(settings).toHaveCount(0);
       await page.goto("/manager/instance/synthetic-settings-number/dashboard");

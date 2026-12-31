@@ -32,8 +32,10 @@ const isRules = (value: unknown): value is Rule[] => Array.isArray(value) && val
 const isStatuses = (value: unknown): value is Outcome[] => Array.isArray(value) && value.every(isOutcome);
 const isScope = (value: unknown): value is "all" | string[] => value === "all" || (Array.isArray(value) && value.every(nonempty));
 export function validAdvancedCampaignFields(values: AdvancedValues) {
-  const audience = read(values.audience), scope = read(values.participatingInstances);
-  const routes = read(values.routingRules), outcomes = read(values.outcomeStatuses);
+  const audience = read(values.audience);
+  const scope = read(values.participatingInstances);
+  const routes = read(values.routingRules);
+  const outcomes = read(values.outcomeStatuses);
   return isAudience(audience) && audience.sources.length > 0 && isScope(scope) &&
     isRules(routes) && routes.every(rule => nonempty(rule.recipientValue) && nonempty(rule.senderValue)) &&
     (outcomes === null || (isStatuses(outcomes) && outcomes.length > 0 &&
@@ -53,8 +55,10 @@ export function CampaignDefinitionFields({id, values, onChange, readOnly, locked
 }) {
   const { i18n } = useTranslation();
   const tr = (en: string, he: string, el: string) => variableText(i18n.language, en, he, el);
-  const audience = read(values.audience), scope = read(values.participatingInstances);
-  const routes = read(values.routingRules), outcomes = read(values.outcomeStatuses);
+  const audience = read(values.audience);
+  const scope = read(values.participatingInstances);
+  const routes = read(values.routingRules);
+  const outcomes = read(values.outcomeStatuses);
   const previousScope = useRef<string[]>([]);
   const outcomesLocked = lockedOutcomeStatusIds === null;
   const hasHistoricalOutcomes = !!lockedOutcomeStatusIds?.length;
