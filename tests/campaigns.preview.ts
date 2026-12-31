@@ -22,7 +22,7 @@ test("planning preview refreshes read-only assignments without locking",async({p
   const view=page.getByRole("region",{name:"Planning preview"});
   await expect(view.locator("time")).toHaveAttribute("datetime","2026-12-25T10:00:00Z");
   await expect(view.locator("time")).not.toContainText("2026-12-25T10:00:00Z");
-  await expect(view.getByText("cooldown",{exact:true})).toBeVisible();
+  await expect(view.getByText("Cooling-off period",{exact:true})).toBeVisible();
   await expect(view.getByText("Outreach tracking is disabled for this number")).toBeVisible();
   await expect(view.getByRole("region",{name:"Variable sources"}).getByRole("row",{name:"contact.pushName 0 1 0 0 0 1"})).toBeVisible();
   const messages=view.getByRole("region",{name:"Message preview by recipient"});
@@ -40,7 +40,7 @@ test("planning preview refreshes read-only assignments without locking",async({p
   await expect(summary.getByRole("row",{name:"sender-b he 1"})).toBeVisible();
   await expect(summary.getByRole("row",{name:"sender-a en 1"})).toBeVisible();
   await expect(summary.getByRole("row")).toHaveCount(3);
-  await expect(view.getByText("cooldown",{exact:true})).toHaveCount(0);
+  await expect(view.getByText("Cooling-off period",{exact:true})).toHaveCount(0);
   await expect(view.locator("dd")).toHaveText(["2","2"]);
   expect(methods).toEqual(["GET","GET"]);
 });
@@ -110,8 +110,8 @@ test("planning view explains server-reported cap constraints per excluded recipi
   await page.getByRole("button",{name:"Planning preview",exact:true}).click();
   const view=page.getByRole("region",{name:"Planning preview"});
   const sticky=view.getByRole("row").filter({hasText:"+12025550101"});
-  await expect(sticky).toContainText("sticky_sender_unavailable");
-  await expect(sticky).toContainText("sender-a: Number cap, Campaign cap (COLD)");
+  await expect(sticky).toContainText("Previous sending number unavailable");
+  await expect(sticky).toContainText("sender-a: Number cap, Campaign cap (New or dormant)");
   await expect(view.getByRole("row").filter({hasText:"+12025550102"})).toContainText("No cap detail reported");
   await expect(view.getByRole("row").filter({hasText:"+12025550103"})).toContainText("Cap details unavailable");
   await expect(view.getByRole("row").filter({hasText:"+12025550104"})).not.toContainText("cap");
@@ -141,7 +141,7 @@ test("planning view shows reported sender stickiness and handles inconsistent da
   const view=page.getByRole("region",{name:"Planning preview"});
   await expect(view.getByRole("row").filter({hasText:"+12025550101"})).toContainText("Previous sender: sender-a · Matched");
   const blocked=view.getByRole("row").filter({hasText:"+12025550102"});
-  await expect(blocked).toContainText("sticky_sender_unavailable");
+  await expect(blocked).toContainText("Previous sending number unavailable");
   await expect(blocked).toContainText("Previous sender: sender-b · Not matched");
   await expect(view.getByRole("row").filter({hasText:"+12025550103"})).toContainText("No previous sender reported");
   await expect(view.getByRole("row").filter({hasText:"+12025550104"})).toContainText("Stickiness details unavailable");
@@ -202,9 +202,9 @@ test("planning view shows server-reported blocker tiers for excluded recipients"
   await page.getByRole("button",{name:"Planning preview",exact:true}).click();
   const view=page.getByRole("region",{name:"Planning preview"});
   const row=view.getByRole("row").filter({hasText:"+12025550101"});
-  await expect(row).toContainText("availability: disconnected · sender-a");
-  await expect(row).toContainText("campaign: mandatory_routing (region) · sender-b");
-  await expect(view.getByRole("row").filter({hasText:"+12025550102"})).toContainText("global: opted_out");
+  await expect(row).toContainText("Availability: Disconnected · sender-a");
+  await expect(row).toContainText("Campaign: Required routing match not met (region) · sender-b");
+  await expect(view.getByRole("row").filter({hasText:"+12025550102"})).toContainText("Global: Recipient opted out");
   await expect(view.getByRole("row").filter({hasText:"+12025550103"})).toContainText("No blocker detail reported");
   await expect(view.getByRole("row").filter({hasText:"+12025550104"})).toContainText("Blocker details unavailable");
   await expect(view.getByRole("row").filter({hasText:"+12025550105"})).not.toContainText("Blocker details unavailable");

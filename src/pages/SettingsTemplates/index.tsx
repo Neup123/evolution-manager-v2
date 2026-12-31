@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { formatCampaignDateTime } from "../Campaigns/campaign-date";
 import { toast } from "react-toastify";
 import { Copy, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@evoapi/design-system/button";
@@ -9,6 +11,9 @@ import { SettingsTemplateForm } from "./SettingsTemplateForm";
 import { useFetchInstances } from "@/lib/queries/instance/fetchInstances";
 
 export default function SettingsTemplates() {
+  const { i18n } = useTranslation();
+  const language = i18n.language.split("-")[0];
+  const tr = (en: string, he: string, el: string) => language === "he" ? he : language === "el" ? el : en;
   const { data = [], isLoading } = useSettingsTemplates();
   const actions = useManageSettingsTemplates();
   const [query, setQuery] = useState("");
@@ -30,49 +35,49 @@ export default function SettingsTemplates() {
       setBusy(true);
       if (editing) await actions.edit({ templateId: editing.id, ...value });
       else await actions.create(value);
-      toast.success(editing ? "Template updated" : "Template created");
+      toast.success(editing ? tr("Template updated", "התבנית עודכנה", "Το πρότυπο ενημερώθηκε") : tr("Template created", "התבנית נוצרה", "Το πρότυπο δημιουργήθηκε"));
       setOpen(false);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not save template");
+    } catch {
+      toast.error(tr("Could not save template", "לא ניתן לשמור את התבנית", "Δεν ήταν δυνατή η αποθήκευση του προτύπου"));
     } finally {
       setBusy(false);
     }
   };
 
   const duplicate = async (item: SettingsTemplate) => {
-    const next = window.prompt("Name for the duplicate", `${item.name} copy`);
+    const next = window.prompt(tr("Name for the duplicate", "שם לתבנית המשוכפלת", "Όνομα αντιγράφου"), item.name + " " + tr("copy", "עותק", "αντίγραφο"));
     if (!next) return;
     try {
       await actions.duplicate({ templateId: item.id, name: next });
-      toast.success("Template duplicated");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not duplicate");
+      toast.success(tr("Template duplicated", "התבנית שוכפלה", "Το πρότυπο αντιγράφηκε"));
+    } catch {
+      toast.error(tr("Could not duplicate", "לא ניתן לשכפל את התבנית", "Δεν ήταν δυνατή η αντιγραφή"));
     }
   };
   const remove = async (item: SettingsTemplate) => {
-    if (!window.confirm(`Delete ${item.name}? Its assignments will be removed.`)) return;
+    if (!window.confirm(tr("Delete this template? Its assignments will be removed.", "למחוק את התבנית? השיוכים שלה יוסרו.", "Να διαγραφεί το πρότυπο; Οι αναθέσεις του θα αφαιρεθούν.") + " " + item.name)) return;
     try {
       await actions.remove(item.id);
-      toast.success("Template deleted");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not delete");
+      toast.success(tr("Template deleted", "התבנית נמחקה", "Το πρότυπο διαγράφηκε"));
+    } catch {
+      toast.error(tr("Could not delete", "לא ניתן למחוק את התבנית", "Δεν ήταν δυνατή η διαγραφή"));
     }
   };
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col" dir={i18n.dir()}>
       <BaseHeader
-        title="Settings templates"
-        subtitle="Live shared cache and Automation Safety policies. Edits apply to every assignment."
+        title={tr("Settings templates", "תבניות הגדרות", "Πρότυπα ρυθμίσεων")}
+        subtitle={tr("Live shared cache and Automation Safety policies. Edits apply to every assignment.", "מדיניות מטמון ובטיחות אוטומציה משותפת. שינויים חלים על כל השיוכים.", "Κοινές πολιτικές cache και ασφάλειας αυτοματισμών. Οι αλλαγές εφαρμόζονται σε κάθε ανάθεση.")}
         searchValue={query}
         onSearchChange={setQuery}
-        searchPlaceholder="Search templates"
-        primaryAction={{ label: "New template", icon: <Plus className="h-4 w-4" />, onClick: () => begin() }}
+        searchPlaceholder={tr("Search templates", "חיפוש תבניות", "Αναζήτηση προτύπων")}
+        primaryAction={{ label: tr("New template", "תבנית חדשה", "Νέο πρότυπο"), icon: <Plus className="h-4 w-4" />, onClick: () => begin() }}
       />
       <div className="mb-5 rounded-md border bg-muted/30 p-4 text-sm">
-        <strong>Precedence:</strong> per-request override → matching group/contact → instance default → existing settings. Assign templates from an instance's Settings page.
+        {tr("Precedence: request override, matching group or contact, number default, then existing settings. Assign templates from the number’s Settings page.", "סדר עדיפות: הגדרת הבקשה, קבוצה או איש קשר תואמים, ברירת המחדל של המספר, ואז ההגדרות הקיימות. את התבניות משייכים בהגדרות המספר.", "Σειρά προτεραιότητας: αίτημα, αντίστοιχη ομάδα ή επαφή, προεπιλογή αριθμού και έπειτα υπάρχουσες ρυθμίσεις. Αναθέστε τα πρότυπα από τις ρυθμίσεις του αριθμού.")}
       </div>
       {isLoading ? (
-        <p>Loading…</p>
+        <p>{tr("Loading…", "טוען…", "Φόρτωση…")}</p>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {shown.map((item) => (
@@ -81,36 +86,36 @@ export default function SettingsTemplates() {
                 <div>
                   <h3 className="font-semibold">{item.name}</h3>
                   <p className="text-xs text-muted-foreground">
-                    {item.bindings?.length ?? 0} assignments · updated {new Date(item.updatedAt).toLocaleString()}
+                    {item.bindings?.length ?? 0} {tr("assignments", "שיוכים", "αναθέσεις")} · {tr("Updated", "עודכן", "Ενημερώθηκε")} <time dateTime={item.updatedAt}><bdi>{formatCampaignDateTime(item.updatedAt, i18n.language)}</bdi></time>
                   </p>
                 </div>
                 <div className="flex gap-1">
-                  <Button size="icon" variant="ghost" onClick={() => begin(item)} aria-label="Edit">
+                  <Button size="icon" className="min-h-11 min-w-11" variant="ghost" onClick={() => begin(item)} aria-label={tr("Edit", "עריכה", "Επεξεργασία")}>
                     <Pencil className="h-4 w-4" />
                   </Button>
-                  <Button size="icon" variant="ghost" onClick={() => duplicate(item)} aria-label="Duplicate">
+                  <Button size="icon" className="min-h-11 min-w-11" variant="ghost" onClick={() => duplicate(item)} aria-label={tr("Duplicate", "שכפול", "Αντιγραφή")}>
                     <Copy className="h-4 w-4" />
                   </Button>
-                  <Button size="icon" variant="ghost" onClick={() => remove(item)} aria-label="Delete">
+                  <Button size="icon" className="min-h-11 min-w-11" variant="ghost" onClick={() => remove(item)} aria-label={tr("Delete", "מחיקה", "Διαγραφή")}>
                     <Trash2 className="h-4 w-4 text-red-500" />
                   </Button>
                 </div>
               </div>
               <dl className="mt-4 space-y-1 text-sm">
-                <div className="flex justify-between gap-2"><dt>Cached data</dt><dd>{item.settings.localReadTtlSeconds ?? "Instance default"}{item.settings.localReadTtlSeconds != null ? " s" : ""}</dd></div>
-                <div className="flex justify-between gap-2"><dt>Sending safety</dt><dd>{item.settings.automationSafety == null ? "Instance default" : "Configured"}</dd></div>
-                <div className="flex justify-between gap-2"><dt>Custom cache rules</dt><dd>{Object.keys(item.settings.localReadTtlOverrides ?? {}).length}</dd></div>
+                <div className="flex justify-between gap-2"><dt>{tr("Cached data", "נתונים במטמון", "Δεδομένα σε cache")}</dt><dd>{item.settings.localReadTtlSeconds ?? tr("Instance default", "ברירת המחדל של המספר", "Προεπιλογή αριθμού")}{item.settings.localReadTtlSeconds != null ? " s" : ""}</dd></div>
+                <div className="flex justify-between gap-2"><dt>{tr("Sending safety", "בטיחות שליחה", "Ασφάλεια αποστολής")}</dt><dd>{item.settings.automationSafety == null ? tr("Instance default", "ברירת המחדל של המספר", "Προεπιλογή αριθμού") : tr("Configured", "הוגדר", "Ρυθμισμένο")}</dd></div>
+                <div className="flex justify-between gap-2"><dt>{tr("Custom cache rules", "כללי מטמון מותאמים", "Προσαρμοσμένοι κανόνες cache")}</dt><dd>{Object.keys(item.settings.localReadTtlOverrides ?? {}).length}</dd></div>
               </dl>
-              <details className="mt-3 text-xs text-muted-foreground"><summary className="cursor-pointer">Advanced configuration</summary><pre className="mt-2 max-h-48 overflow-auto rounded bg-muted p-3">{JSON.stringify(item.settings, null, 2)}</pre></details>
+              <a className="mt-3 inline-flex min-h-11 items-center text-sm underline" href={"data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(item.settings, null, 2))} download="settings-template.json">{tr("Download advanced configuration (JSON)", "הורדת הגדרות מתקדמות (JSON)", "Λήψη σύνθετων ρυθμίσεων (JSON)")}</a>
             </article>
           ))}
         </div>
       )}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="block max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain p-4 sm:max-w-5xl sm:p-6 [&_[data-slot=dialog-close]]:min-h-11 [&_[data-slot=dialog-close]]:min-w-11">
-          <DialogHeader className="mb-4 pr-12">
-            <DialogTitle>{editing ? "Edit template" : "New template"}</DialogTitle>
-            <DialogDescription>Configure shared local cache and Automation Safety settings visually.</DialogDescription>
+        <DialogContent dir={i18n.dir()} lang={i18n.language} closeLabel={tr("Close", "סגירה", "Κλείσιμο")} className="block max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain p-4 sm:max-w-5xl sm:p-6 [&_[data-slot=dialog-close]]:min-h-11 [&_[data-slot=dialog-close]]:min-w-11 [&_[data-slot=dialog-close]]:grid [&_[data-slot=dialog-close]]:place-items-center">
+          <DialogHeader className="mb-4 pe-12 text-start sm:text-start">
+            <DialogTitle>{editing ? tr("Edit template", "עריכת תבנית", "Επεξεργασία προτύπου") : tr("New template", "תבנית חדשה", "Νέο πρότυπο")}</DialogTitle>
+            <DialogDescription>{tr("Configure shared local cache and Automation Safety settings visually.", "הגדירו את המטמון המקומי ואת מדיניות הבטיחות המשותפת.", "Ορίστε την κοινή τοπική cache και την πολιτική ασφάλειας αυτοματισμών.")}</DialogDescription>
           </DialogHeader>
           <SettingsTemplateForm template={editing} busy={busy} onCancel={() => setOpen(false)} onSave={save}
             lookup={{

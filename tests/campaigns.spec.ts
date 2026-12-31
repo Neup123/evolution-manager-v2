@@ -10,6 +10,7 @@ const variableCatalogFixture = [
 ];
 import "./campaigns.variables";
 import "./campaigns.preview";
+import "./campaigns.audit";
 
 test("manager campaigns route loads authenticated replies and historical context",async({page})=>{
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","he");});
@@ -552,7 +553,7 @@ test("saving a campaign persists authored buttons and preserves text-only templa
   await draft.getByLabel("End hour").selectOption("21");
   await draft.getByLabel("Daily cap per number").fill("20");
   await draft.getByLabel("Hourly cap (optional)").fill("4");
-  await draft.getByLabel("Warm-up start (UTC, optional)").fill("2027-01-05T10:00:00Z");
+  await draft.getByLabel("Warm-up start (UTC, optional)").fill("2027-01-05T10:00");
   await draft.getByLabel("Warm-up daily caps, comma-separated").fill("5, 10, 20");
   await draft.getByLabel("Opt-out pause threshold (%)").fill("3.5");
   await draft.getByLabel("Follow-up to campaign (optional)").selectOption("parent-1");

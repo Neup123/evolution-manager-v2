@@ -1,0 +1,160 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+const sizes = [360, 768, 1280];
+const locales = [
+  { code: "en-US", dir: "ltr", navigation: "Campaign views", stats: "Campaign statistics", byNumber: "By sending number", successful: "Successful", optedOut: "Opted out", export: "Results exports", planning: "Planning preview", recipients: "Recipient assignments", reason: "Reason unavailable", create: "Campaign creation draft", template: "Message template", preview: "Message preview", picker: "Campaign variables", advanced: "Advanced", insert: "Insert variable", name: "Template name", newTemplate: "New template", safety: "Automation safety & pacing", protection: "Configure campaign number policy", warmup: "Warm-up start (UTC)", caps: "Warm-up daily caps", cancel: "Cancel", close: "Close", save: "Save template" },
+  { code: "he", dir: "rtl", navigation: "תצוגות קמפיין", stats: "סטטיסטיקת קמפיין", byNumber: "לפי מספר שולח", successful: "הצלחות", optedOut: "הוסרו", export: "ייצוא תוצאות", planning: "תצוגה מקדימה של התכנון", recipients: "שיוכי נמענים", reason: "הסיבה אינה זמינה", create: "טיוטת קמפיין", template: "תבנית הודעה", preview: "תצוגת הודעה", picker: "משתני קמפיין", advanced: "מתקדם", insert: "הוספת משתנה", name: "שם התבנית", newTemplate: "תבנית חדשה", safety: "בטיחות וקצב שליחה", protection: "הגדרת מדיניות קמפיין למספר", warmup: "תחילת חימום (UTC)", caps: "מכסות חימום יומיות", cancel: "ביטול", close: "סגירה", save: "שמירת תבנית" },
+  { code: "el", dir: "ltr", navigation: "Προβολές καμπάνιας", stats: "Στατιστικά καμπάνιας", byNumber: "Ανά αριθμό αποστολής", successful: "Επιτυχίες", optedOut: "Εξαιρέθηκαν", export: "Εξαγωγές αποτελεσμάτων", planning: "Προεπισκόπηση προγραμματισμού", recipients: "Αναθέσεις παραληπτών", reason: "Η αιτία δεν είναι διαθέσιμη", create: "Πρόχειρο καμπάνιας", template: "Πρότυπο μηνύματος", preview: "Προεπισκόπηση μηνύματος", picker: "Μεταβλητές καμπάνιας", advanced: "Για προχωρημένους", insert: "Εισαγωγή μεταβλητής", name: "Όνομα προτύπου", newTemplate: "Νέο πρότυπο", safety: "Ασφάλεια και ρυθμός αποστολής", protection: "Ρύθμιση πολιτικής καμπανιών για τον αριθμό", warmup: "Έναρξη προθέρμανσης (UTC)", caps: "Ημερήσια όρια προθέρμανσης", cancel: "Ακύρωση", close: "Κλείσιμο", save: "Αποθήκευση προτύπου" },
+] as const;
+const iso = "2026-12-24T10:00:00Z";
+const day = "2026-12-24";
+const totals = { recipients: 2, sent: 2, failed: 0, replied: 1, optOuts: 1, successes: 1, replyRate: .5, optOutRate: .5, successRate: .5 };
+const receipt = { name: "recipient.lastWroteToUs", model: "Recipient", field: "lastWroteToUs", group: "advanced", label: { en: "Last wrote to us", he: "כתב לנו לאחרונה", el: "Τελευταίο μήνυμα" }, example: { en: "24 Dec 2026", he: "24 בדצמ׳ 2026", el: "24 Δεκ 2026" } };
+
+async function initialize(page: Page, locale: string) {
+  await page.addInitScript(language=>{
+    for (const [key,value] of Object.entries({apiUrl:location.origin,token:"synthetic-audit",version:"2.4.0",provider:"api",i18nextLng:language})) localStorage.setItem(key,value);
+  }, locale);
+  await page.route("**/instance/fetchInstances", route=>route.fulfill({json:[{id:"sender-a",name:"Number A"}]}));
+  await page.route("**/campaigns/", route=>route.fulfill({json:{campaigns:[{id:"demo",name:"Campaign audit",state:"draft"}]}}));
+  await page.route("**/campaigns/*/replies", route=>route.fulfill({json:{conversations:[]}}));
+  await page.route("**/campaigns/*/replies/initialize-outcomes", route=>route.fulfill({status:204}));
+  await page.route("**/campaigns/demo", route=>route.fulfill({json:{id:"demo",name:"Campaign audit",state:"draft",templates:{en:{text:"Hello"}},variableDefaults:{},defaultDailyCap:25,sendingWindow:{startHour:9,endHour:22}}}));
+  await page.route("**/campaigns/demo/stats", route=>route.fulfill({json:{totals,outcomes:[],byInstance:[{...totals,instanceId:"sender-a"}],byLanguage:[{...totals,language:"he"}],timeSeries:[{date:day,sent:2,replied:1,optOuts:1,successes:1}]}}));
+  await page.route("**/campaigns/demo/preview", route=>route.fulfill({json:{
+    asOf:iso,recipientCount:2,assignedCount:1,
+    assignments:[
+      {phone:"+12025550101",instanceId:"sender-a",language:"en",template:{text:"Synthetic planning message"},outreachCategory:"NEW",sendBlockers:["coordinates_missing"]},
+      {phone:"+12025550102",excluded:"futureApiReason",blockers:[{tier:"number",reason:"futureApiReason",instanceId:"sender-a"}],capBlocks:[{instanceId:"sender-a",category:"NEW",tiers:["number"]}]},
+    ],
+    numbers:[{instanceId:"sender-a",privateDailyCap:50,campaignDailyCap:45,effectiveCap:45,coldOpeningsUsed:6,remaining:39,projectedColdOpenings:0,projectedRemaining:39,plannedRecipients:1,breakdown:[{language:"en",region:"+30",recipients:1}]}],
+    variableSources:{"recipient.lastWroteToUs":{custom:0,database:1,default:0,unknownStored:0,missing:0,unassigned:1}},
+  }}));
+  await page.route("**/campaigns/variable-fields",route=>route.fulfill({json:{fields:[receipt]}}));
+  await page.route("**/campaigns/opt-out-line-defaults",route=>route.fulfill({json:{en:{text:"Reply STOP to leave.",keyword:"STOP"}}}));
+}
+
+async function touch(element: Locator, width: number) {
+  await expect(element).toBeVisible();
+  const bounds = await element.boundingBox();
+  expect(bounds).not.toBeNull();
+  expect(bounds!.width).toBeGreaterThanOrEqual(44);
+  expect(bounds!.height).toBeGreaterThanOrEqual(44);
+  expect(bounds!.x).toBeGreaterThanOrEqual(-1);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width + 1);
+}
+
+for (const locale of locales) test("issue 185 visual audit: " + locale.code, async ({page})=>{
+  test.setTimeout(150000);
+  await initialize(page, locale.code);
+  await page.goto("/manager/campaigns");
+  const shell=page.locator("section[dir]").first();
+  const nav=page.getByRole("navigation",{name:locale.navigation});
+  const tabs=nav.getByRole("button");
+  const preview=page.getByRole("complementary",{name:locale.preview});
+  const picker=page.getByRole("region",{name:locale.picker});
+  const language=locale.code === "en-US" ? "en" : locale.code;
+  for (const width of sizes) {
+    await page.setViewportSize({width,height:900});
+    await expect(shell).toHaveAttribute("dir",locale.dir);
+    await expect(tabs).toHaveCount(6);
+    for(const button of await tabs.all()){
+      await touch(button,width);
+      expect(await button.locator("span").evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+      await button.click();
+      await expect(button).toHaveAttribute("aria-current","page");
+      await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+    }
+    await nav.screenshot({path:"screenshots/185-navigation-"+language+"-"+width+".png"});
+
+    await tabs.nth(2).click();
+    const stats=page.getByRole("region",{name:locale.stats});
+    const breakdown=stats.getByRole("region",{name:locale.byNumber});
+    await expect(breakdown.getByText("Number A",{exact:true}).filter({visible:true})).toBeVisible();
+    await expect(breakdown.getByText(locale.successful,{exact:true}).filter({visible:true})).toBeVisible();
+    await expect(stats.getByRole("progressbar",{name:new RegExp("^"+locale.optedOut+" · ")})).toBeVisible();
+    for(const bar of await stats.getByRole("progressbar").all()){
+      const name=(await bar.getAttribute("aria-label")) ?? "";
+      expect(name).not.toMatch(/optedOut|\d{4}-\d{2}-\d{2}/);
+    }
+    for(const button of await stats.getByRole("group",{name:locale.export}).getByRole("button").all()) await touch(button,width);
+    await breakdown.screenshot({path:"screenshots/185-statistics-"+language+"-"+width+".png"});
+
+    await tabs.nth(4).click();
+    const plan=page.getByRole("region",{name:locale.planning});
+    await touch(plan.getByRole("combobox").first(),width);
+    const assignment=plan.getByRole("region",{name:locale.recipients});
+    await expect(assignment.getByText(locale.reason,{exact:true})).toBeVisible();
+    await expect(assignment).not.toContainText("futureApiReason");
+    await expect(plan.locator("time")).not.toHaveText(iso);
+    await expect(assignment).toHaveAttribute("tabindex","0");
+    await assignment.focus();
+    await expect(assignment).toBeFocused();
+    expect(await assignment.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
+    await assignment.screenshot({path:"screenshots/185-planning-"+language+"-"+width+".png"});
+
+    await tabs.nth(3).click();
+    const draft=page.getByRole("region",{name:locale.create});
+    const sample=language==="he"?"שלום לבדיקה":language==="el"?"Μήνυμα δοκιμής":"Synthetic preview message";
+    await draft.getByLabel(locale.template,{exact:true}).fill(sample);
+    await expect(preview).toContainText(sample);
+    await expect(preview.getByText("Reply STOP to leave.",{exact:true})).toHaveCount(1);
+    await preview.screenshot({path:"screenshots/185-preview-"+language+"-"+width+".png"});
+    const advanced=picker.locator("summary").filter({hasText:locale.advanced});
+    await touch(advanced,width);
+    await advanced.click();
+    const choice=picker.getByRole("button",{name:receipt.label[language as keyof typeof receipt.label]+" · "+receipt.example[language as keyof typeof receipt.example]});
+    await touch(choice,width);
+    await choice.click();
+    const insert=picker.getByRole("button",{name:locale.insert,exact:true});
+    await touch(insert,width);
+    await picker.screenshot({path:"screenshots/185-variable-picker-"+language+"-"+width+".png"});
+    await insert.click();
+    await expect(draft.getByLabel(locale.template,{exact:true})).toHaveValue(new RegExp("recipient\\.lastWroteToUs"));
+  }
+
+  const saves: unknown[]=[];
+  await page.route("**/settings-template/list",route=>route.fulfill({json:[]}));
+  await page.route("**/settings-template/create",async route=>{
+    saves.push(route.request().postDataJSON());
+    await route.fulfill({json:{id:"synthetic-audit-template"}});
+  });
+  await page.goto("/manager/settings-templates");
+  const open=page.getByRole("button",{name:locale.newTemplate,exact:true});
+  for(const width of sizes){
+    await page.setViewportSize({width,height:900});
+    const dialog=page.getByRole("dialog",{name:locale.newTemplate});
+    await open.click();
+    await expect(dialog).toHaveAttribute("dir",locale.dir);
+    const heading=dialog.getByRole("heading",{name:locale.safety,exact:true});
+    await heading.scrollIntoViewIfNeeded();
+    await expect(heading).toBeInViewport();
+    await page.screenshot({path:"screenshots/185-safety-form-"+language+"-"+width+".png"});
+    const close=dialog.getByRole("button",{name:locale.close,exact:true});
+    await touch(close,width);
+    await close.click();
+    await expect(dialog).toBeHidden();
+    await open.click();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await open.click();
+    const cancel=dialog.getByRole("button",{name:locale.cancel,exact:true});
+    const save=dialog.getByRole("button",{name:locale.save,exact:true});
+    await cancel.scrollIntoViewIfNeeded();
+    await touch(cancel,width); await touch(save,width);
+    await page.screenshot({path:"screenshots/185-safety-footer-"+language+"-"+width+".png"});
+    if(width!==1280){
+      await cancel.click(); await expect(dialog).toBeHidden();
+    } else {
+      await dialog.getByLabel(locale.name,{exact:true}).fill("Synthetic safety audit");
+      await dialog.getByRole("switch",{name:locale.protection,exact:true}).click();
+      const date=dialog.getByLabel(locale.warmup,{exact:true});
+      await expect(date).toHaveAttribute("type","datetime-local");
+      await date.fill("2027-01-05T10:00");
+      await dialog.getByLabel(locale.caps,{exact:true}).fill("10, 20, 30");
+      await save.click(); await expect(dialog).toBeHidden();
+    }
+  }
+  expect(saves).toHaveLength(1);
+  expect(saves[0]).toMatchObject({settings:{campaigns:{warmup:{startedAt:"2027-01-05T10:00:00Z",dailyCaps:[10,20,30]}}}});
+});
