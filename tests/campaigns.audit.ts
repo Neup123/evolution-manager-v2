@@ -62,6 +62,20 @@ for (const locale of locales) test("issue 185 visual audit: " + locale.code, asy
   for (const width of sizes) {
     await page.setViewportSize({width,height:900});
     await expect(shell).toHaveAttribute("dir",locale.dir);
+    const languageTrigger=page.locator("button:has(svg.lucide-languages)");
+    const themeTrigger=page.locator("header button:has(svg.lucide-sun)");
+    await touch(languageTrigger,width);await touch(themeTrigger,width);
+    const signOut=page.locator("header").first().getByRole("button",{name:language==="he"?"התנתקות":language==="el"?"Αποσύνδεση":"Sign out",exact:true});
+    const signDialog=page.getByRole("dialog");
+    for(const exit of ["close","escape","outside","cancel"]){
+      await signOut.focus();await page.keyboard.press("Enter");await expect(signDialog).toBeVisible();
+      if(exit==="close")await signDialog.getByRole("button",{name:locale.close,exact:true}).click();
+      else if(exit==="escape")await page.keyboard.press("Escape");
+      else if(exit==="outside")await page.mouse.click(1,1);
+      else await signDialog.getByRole("button",{name:locale.cancel,exact:true}).click();
+      await expect(signDialog).toBeHidden();await expect(signOut).toBeFocused();
+    }
+
     await expect(tabs).toHaveCount(6);
     for(const button of await tabs.all()){
       await touch(button,width);
@@ -99,6 +113,11 @@ for (const locale of locales) test("issue 185 visual audit: " + locale.code, asy
     await tabs.nth(4).click();
     const plan=page.getByRole("region",{name:locale.planning});
     await touch(plan.getByRole("combobox").first(),width);
+    for(const [name,stem] of [[language==="he"?"טבלת מקורות משתנים":language==="el"?"Πίνακας πηγών μεταβλητών":"Variable sources table","variables"],[language==="he"?"טבלת שיוכים למספרים":language==="el"?"Πίνακας αναθέσεων αριθμών":"Sender assignments table","sender-assignment"],[language==="he"?"טבלת שפה ואזור":language==="el"?"Πίνακας γλώσσας και περιοχής":"Language and region table","region"]]){
+      const table=plan.getByRole("region",{name,exact:true});await expect(table).toHaveAttribute("tabindex","0");await table.focus();await expect(table).toBeFocused();
+      await table.screenshot({path:`screenshots/handoff-planning-${stem}-${language}-${width}.png`});
+      if(await table.evaluate(el=>el.scrollWidth>el.clientWidth+1)){await table.evaluate(el=>{el.scrollLeft=getComputedStyle(el).direction==="rtl"?-el.scrollWidth:el.scrollWidth;});expect(await table.evaluate(el=>Math.abs(el.scrollLeft))).toBeGreaterThan(0);await table.screenshot({path:`screenshots/handoff-planning-${stem}-end-${language}-${width}.png`});}
+    }
     const capacity=plan.getByRole("region",{name:locale.capacity,exact:true});
     const capacityTable=capacity.getByRole("region",{name:locale.capacityTable,exact:true});
     await expect(capacityTable.getByRole("row")).toHaveCount(2);
@@ -147,7 +166,7 @@ for (const locale of locales) test("issue 185 visual audit: " + locale.code, asy
   }
 
   const saves: unknown[]=[];
-  await page.route("**/settings-template/list",route=>route.fulfill({json:[]}));
+  await page.route("**/settings-template/list",route=>route.fulfill({json:[{id:"existing-audit-template",name:"Existing synthetic audit",settings:{},createdAt:iso,updatedAt:iso}]}));
   await page.route("**/settings-template/create",async route=>{
     saves.push(route.request().postDataJSON());
     await route.fulfill({json:{id:"synthetic-audit-template"}});
@@ -179,10 +198,11 @@ for (const locale of locales) test("issue 185 visual audit: " + locale.code, asy
     await page.screenshot({path:"screenshots/185-safety-form-"+language+"-"+width+".png"});
     await expectSeparateClose();
     await close.click();
-    await expect(dialog).toBeHidden();
-    await open.click();
+    await expect(dialog).toBeHidden();await expect(open).toBeFocused();
+    await open.focus();await page.keyboard.press("Enter");await expect(dialog).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
+    await expect(dialog).toBeHidden();await expect(open).toBeFocused();
+    await open.click(); await expect(dialog).toBeVisible(); await page.mouse.click(1,1); await expect(dialog).toBeHidden(); await expect(open).toBeFocused();
     await open.click();
     const cancel=dialog.getByRole("button",{name:locale.cancel,exact:true});
     const save=dialog.getByRole("button",{name:locale.save,exact:true});
@@ -196,7 +216,7 @@ for (const locale of locales) test("issue 185 visual audit: " + locale.code, asy
     await expect(close).toBeFocused();
     await expectSeparateClose();
     if(width!==1280){
-      await cancel.click(); await expect(dialog).toBeHidden();
+      await cancel.click(); await expect(dialog).toBeHidden(); await expect(open).toBeFocused();
     } else {
       await dialog.getByLabel(locale.name,{exact:true}).fill("Synthetic safety audit");
       await dialog.getByRole("switch",{name:locale.protection,exact:true}).click();
@@ -204,7 +224,19 @@ for (const locale of locales) test("issue 185 visual audit: " + locale.code, asy
       await expect(date).toHaveAttribute("type","datetime-local");
       await date.fill("2027-01-05T10:00");
       await dialog.getByLabel(locale.caps,{exact:true}).fill("10, 20, 30");
-      await save.click(); await expect(dialog).toBeHidden();
+      await save.click(); await expect(dialog).toBeHidden(); await expect(open).toBeFocused();
+    }
+    const editName=language==="he"?"עריכה":language==="el"?"Επεξεργασία":"Edit";
+    const editTitle=language==="he"?"עריכת תבנית":language==="el"?"Επεξεργασία προτύπου":"Edit template";
+    const edit=page.locator("article").filter({hasText:"Existing synthetic audit"}).getByRole("button",{name:editName,exact:true});
+    const editDialog=page.getByRole("dialog",{name:editTitle});
+    for(const exit of ["close","escape","outside","cancel"]){
+      await edit.focus();await page.keyboard.press("Enter");await expect(editDialog).toBeVisible();
+      if(exit==="close")await editDialog.getByRole("button",{name:locale.close,exact:true}).click();
+      else if(exit==="escape")await page.keyboard.press("Escape");
+      else if(exit==="outside")await page.mouse.click(1,1);
+      else await editDialog.getByRole("button",{name:locale.cancel,exact:true}).click();
+      await expect(editDialog).toBeHidden();await expect(edit).toBeFocused();
     }
   }
   expect(saves).toHaveLength(1);

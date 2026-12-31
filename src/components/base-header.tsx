@@ -1,7 +1,7 @@
 import { Button } from "@evoapi/design-system/button";
 import { Input } from "@/components/ui/input";
 import { Search } from "lucide-react";
-import { ReactNode } from "react";
+import { ReactNode, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 export type HeaderAction = {
   label: string;
   icon?: ReactNode;
-  onClick: () => void;
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
   variant?: "default" | "outline" | "ghost" | "destructive" | "secondary" | "link";
   className?: string;
   disabled?: boolean;

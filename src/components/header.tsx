@@ -2,7 +2,7 @@ import { Avatar, AvatarImage } from "@evoapi/design-system/avatar";
 import { Button } from "@evoapi/design-system/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { LogOut } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
@@ -15,6 +15,7 @@ import { ModeToggle } from "./mode-toggle";
 function Header({ instanceId }: { instanceId?: string }) {
   const { t, i18n } = useTranslation();
   const [logoutConfirmation, setLogoutConfirmation] = useState(false);
+  const logoutOpener = useRef<HTMLButtonElement | null>(null);
   const navigate = useNavigate();
 
   const handleClose = () => {
@@ -38,7 +39,7 @@ function Header({ instanceId }: { instanceId?: string }) {
         <LanguageToggle />
         <ModeToggle />
         <Button
-          onClick={() => setLogoutConfirmation(true)}
+          onClick={event => { logoutOpener.current = event.currentTarget; setLogoutConfirmation(true); }}
           variant="ghost"
           size="sm"
           className="min-h-11 gap-2 text-sidebar-foreground hover:bg-sidebar-accent"
@@ -49,7 +50,7 @@ function Header({ instanceId }: { instanceId?: string }) {
       </div>
 
       <Dialog onOpenChange={setLogoutConfirmation} open={logoutConfirmation}>
-        <DialogContent closeLabel={i18n.language.toLowerCase().startsWith('he') ? 'סגירה' : i18n.language.toLowerCase().startsWith('el') ? 'Κλείσιμο' : 'Close'} className="[&_[data-slot=dialog-close]]:min-h-12 [&_[data-slot=dialog-close]]:min-w-12">
+        <DialogContent onCloseAutoFocus={event => { if (logoutOpener.current?.isConnected) { event.preventDefault(); logoutOpener.current.focus({ preventScroll: true }); } }} closeLabel={i18n.language.toLowerCase().startsWith('he') ? 'סגירה' : i18n.language.toLowerCase().startsWith('el') ? 'Κλείσιμο' : 'Close'} className="[&_[data-slot=dialog-close]]:min-h-12 [&_[data-slot=dialog-close]]:min-w-12">
           <DialogHeader>
             <DialogTitle>{t("header.logout.title")}</DialogTitle>
             <DialogDescription>{t("header.logout.description")}</DialogDescription>
