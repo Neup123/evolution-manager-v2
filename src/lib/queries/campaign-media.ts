@@ -3,7 +3,7 @@ import { apiGlobal } from "./api";
 import {
   type CampaignMediaPolicy, type CampaignMediaReference, type CampaignMediaType, type CampaignMessageTemplate,
   campaignTemplateType, expectedCampaignMediaMime, readCampaignMediaPolicy, readCampaignMediaReference,
-  sameCampaignMediaReference, validateCampaignLocalFile,
+  sameCampaignMediaReference, validateCampaignLocalFile, matchesCampaignMediaFileMetadata,
 } from "@/lib/campaign-media";
 
 // Never put file bytes, provider credentials or the actual authentication key
@@ -28,7 +28,7 @@ export function useCampaignMediaPolicy(enabled:boolean){
     refresh:query.refetch};
 }
 export class CampaignMediaUploadError extends Error {
-  constructor(public readonly kind:"validation"|"unverified") {super("Campaign media upload "+kind);}
+  constructor(public readonly kind:"validation"|"unverified"|"capacity") {super("Campaign media upload "+kind);}
 }
 async function fileDigest(file: File){
   if(!globalThis.crypto?.subtle)throw new CampaignMediaUploadError("validation");
@@ -48,7 +48,12 @@ export async function uploadCampaignMediaFile(file:File,type:CampaignMediaType,p
   if(signal?.aborted||scope()!==currentScope)throw new CampaignMediaUploadError("validation");
   const form=new FormData();
   form.append("type",type);form.append("file",file,file.name);
-  const response=await apiGlobal.post<unknown>("/campaigns/media",form,{timeout:120000,signal});
+  const response=await apiGlobal.post<unknown>("/campaigns/media",form,{timeout:120000,signal}).catch((error:unknown)=>{
+    const failure=error as {response?:{status?:number;data?:{reason?:string}}};
+    if(failure?.response?.status===507&&failure.response.data?.reason==="campaign_media_capacity_reached")
+      throw new CampaignMediaUploadError("capacity");
+    throw error;
+  });
   const media=readCampaignMediaReference(wrapped(response.data),policy);
   if(response.status!==201||!media||media.type!==type||media.fileName!==file.name||
     media.mimeType!==expectedCampaignMediaMime(file.name)||media.sizeBytes!==file.size||media.sha256!==digest||
@@ -65,6 +70,20 @@ export async function verifyCampaignMediaReference(media:CampaignMediaReference,
   const response=await apiGlobal.get<unknown>("/campaigns/media/"+encodeURIComponent(selected.id),{signal});
   const saved=readCampaignMediaReference(wrapped(response.data),policy);
   return response.status===200&&scope()===currentScope&&!signal?.aborted&&!!saved&&sameCampaignMediaReference(selected,saved);
+}
+/** Verify an explicitly selected original entirely in the browser, then read
+ * the server's immutable metadata. No file bytes leave the browser. The
+ * caller owns cancellation and must discard results after its scope/revision ends. */
+export async function verifyLocalCampaignMediaFile(file:File,media:CampaignMediaReference,policy?:CampaignMediaPolicy,signal?:AbortSignal):Promise<"verified"|"mismatch"|"unavailable">{
+  const currentScope=scope();
+  if(!matchesCampaignMediaFileMetadata(file,media,policy))return "mismatch";
+  if(signal?.aborted)return "unavailable";
+  try{
+    if(await fileDigest(file)!==media.sha256)return "mismatch";
+    if(signal?.aborted||scope()!==currentScope)return "unavailable";
+    if(!await verifyCampaignMediaReference(media,policy,signal))return "unavailable";
+    return signal?.aborted||scope()!==currentScope?"unavailable":"verified";
+  }catch{return "unavailable";}
 }
 // Before a campaign draft write, read back each distinct media reference once
 // (never per recipient). The server still validates all references atomically.

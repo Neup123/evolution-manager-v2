@@ -22,10 +22,19 @@ export type CampaignMediaSelection = {
   media?: CampaignMediaReference;
 };
 type MediaTypePolicy = {maxBytes: number; mimeTypes: string[]; extensions: string[]};
+export type CampaignMediaStorageCapacity = {
+  maxBytes: number;
+  maxAssets: number;
+  usedBytes: number;
+  assetCount: number;
+  newAssetsAvailable: boolean;
+};
 export type CampaignMediaPolicy = {
   uploadAvailable: boolean;
   dispatchAvailable: boolean;
   types: Record<CampaignMediaType, MediaTypePolicy>;
+  /** Absent on the initial media-preparation API; null means the server cannot verify capacity. */
+  storageCapacity?: CampaignMediaStorageCapacity | null;
 };
 export const campaignMediaTypes: CampaignMediaType[] = ["image", "video", "document"];
 // Only these inert preview formats are understood by this Manager. The server
@@ -41,13 +50,15 @@ const exact=(value:Record<string,unknown>,keys:string[])=>Object.keys(value).len
 const mediaType=(value:unknown):value is CampaignMediaType=>campaignMediaTypes.includes(value as CampaignMediaType);
 const uuid=(value:unknown):value is string=>typeof value==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);
 const positiveSize=(value:unknown):value is number=>typeof value==="number"&&Number.isSafeInteger(value)&&value>0;
+const nonnegativeSize=(value:unknown):value is number=>typeof value==="number"&&Number.isSafeInteger(value)&&value>=0;
 const supportedList=(value:unknown,allowed:string[]):value is string[]=>Array.isArray(value)&&value.length>0&&
   value.length===new Set(value).size&&value.every(item=>typeof item==="string"&&allowed.includes(item));
 
 // A malformed policy or an older server must never silently admit media as
 // plain text. The exact server capability read is required before saving media.
 export function readCampaignMediaPolicy(value: unknown): CampaignMediaPolicy | undefined {
-  if(!record(value)||!exact(value,["uploadAvailable","dispatchAvailable","types"])||
+  if(!record(value)||(!exact(value,["uploadAvailable","dispatchAvailable","types"])&&
+    !exact(value,["uploadAvailable","dispatchAvailable","types","storageCapacity"]))||
     typeof value.uploadAvailable!=="boolean"||typeof value.dispatchAvailable!=="boolean"||
     !record(value.types)||!exact(value.types,campaignMediaTypes))return undefined;
   const types={} as CampaignMediaPolicy["types"];
@@ -58,7 +69,23 @@ export function readCampaignMediaPolicy(value: unknown): CampaignMediaPolicy | u
       row.maxBytes>allow.ceiling||!supportedList(row.mimeTypes,allow.mimeTypes)||!supportedList(row.extensions,allow.extensions))return undefined;
     types[kind]={maxBytes:row.maxBytes,mimeTypes:[...row.mimeTypes],extensions:[...row.extensions]};
   }
-  return {uploadAvailable:value.uploadAvailable,dispatchAvailable:value.dispatchAvailable,types};
+  let storageCapacity:CampaignMediaStorageCapacity|null|undefined;
+  if(own(value,"storageCapacity")){
+    const capacity=value.storageCapacity;
+    if(capacity===null){
+      if(value.uploadAvailable)return undefined;
+      storageCapacity=null;
+    }else{
+      if(!record(capacity)||!exact(capacity,["maxBytes","maxAssets","usedBytes","assetCount","newAssetsAvailable"])||
+        !positiveSize(capacity.maxBytes)||!positiveSize(capacity.maxAssets)||!nonnegativeSize(capacity.usedBytes)||
+        !nonnegativeSize(capacity.assetCount)||typeof capacity.newAssetsAvailable!=="boolean"||
+        capacity.newAssetsAvailable!==(capacity.usedBytes<capacity.maxBytes&&capacity.assetCount<capacity.maxAssets))return undefined;
+      storageCapacity={maxBytes:capacity.maxBytes,maxAssets:capacity.maxAssets,usedBytes:capacity.usedBytes,
+        assetCount:capacity.assetCount,newAssetsAvailable:capacity.newAssetsAvailable};
+    }
+  }
+  return {uploadAvailable:value.uploadAvailable,dispatchAvailable:value.dispatchAvailable,types,
+    ...(storageCapacity!==undefined?{storageCapacity}:{})};
 }
 export function campaignTemplateType(template: unknown): CampaignMessageType | null {
   if(!record(template))return null;
@@ -98,6 +125,14 @@ export function readCampaignMediaReference(value:unknown,policy?:CampaignMediaPo
     validateFileMetadata(value.type,value.mimeType,value.fileName,value.sizeBytes,policy)!==null)return undefined;
   return {id:value.id,type:value.type,mimeType:value.mimeType as string,fileName:value.fileName as string,
     sizeBytes:value.sizeBytes as number,sha256:value.sha256};
+}
+/** Local review is not an upload permission. Only the exact immutable descriptor
+ * can authorize showing this selected copy, and its digest is checked separately. */
+export function matchesCampaignMediaFileMetadata(file:File,reference:unknown,policy?:CampaignMediaPolicy):boolean {
+  const media=readCampaignMediaReference(reference,policy);
+  if(!media)return false;
+  const mime=file.type===""||file.type==="application/octet-stream"?expectedCampaignMediaMime(file.name):file.type;
+  return file.name===media.fileName&&file.size===media.sizeBytes&&mime===media.mimeType;
 }
 export function sameCampaignMediaReference(left:unknown,right:unknown):boolean {
   const a=readCampaignMediaReference(left);

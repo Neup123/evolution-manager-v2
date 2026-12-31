@@ -12,10 +12,10 @@ type Props = {
   standardOptOutLine?: string; optOutKeywords?: readonly string[];
   defaults: Record<string, string>; readOnly: boolean; allowDefaultEdit?: boolean;
   onText: (text: string) => void; onDefault: (key: string, value: string) => void;
-  mediaPolicy?:CampaignMediaPolicy; mediaPolicyLoading?:boolean; onMediaSelection?:(selection:CampaignMediaSelection)=>void; onMediaPending?:(pending:boolean)=>void;
+  mediaPolicy?:CampaignMediaPolicy; mediaPolicyLoading?:boolean; onMediaSelection?:(selection:CampaignMediaSelection)=>void; onMediaPending?:(pending:boolean)=>void; mediaReviewScope?:string; mediaReviewDisabled?:boolean;
 };
 
-export function CampaignTemplateEditor({language, name, template, optOutLine, standardOptOutLine, optOutKeywords, defaults, readOnly, allowDefaultEdit=true, onText, onDefault, mediaPolicy, mediaPolicyLoading, onMediaSelection, onMediaPending}: Props) {
+export function CampaignTemplateEditor({language, name, template, optOutLine, standardOptOutLine, optOutKeywords, defaults, readOnly, allowDefaultEdit=true, onText, onDefault, mediaPolicy, mediaPolicyLoading, onMediaSelection, onMediaPending, mediaReviewScope, mediaReviewDisabled}: Props) {
   const { i18n } = useTranslation();
   const tr = (en: string, he: string, el: string) => variableText(i18n.language, en, he, el);
   const { query, recipientVariables, advancedVariables, variableLabel, variableExample, previewVariable } = useVariableCatalog();
@@ -48,7 +48,7 @@ export function CampaignTemplateEditor({language, name, template, optOutLine, st
     });
   }
   return <div className="min-w-0 space-y-3">
-    <CampaignMediaFields key={"media:"+language} language={language} template={template} policy={mediaPolicy} policyLoading={mediaPolicyLoading} readOnly={readOnly||!onMediaSelection} onSelection={onMediaSelection} onPending={onMediaPending}/>
+    <CampaignMediaFields key={"media:"+language} language={language} template={template} policy={mediaPolicy} policyLoading={mediaPolicyLoading} readOnly={readOnly||!onMediaSelection} onSelection={onMediaSelection} onPending={onMediaPending} reviewScope={mediaReviewScope} reviewDisabled={mediaReviewDisabled}/>
     <label className="grid min-w-0 gap-1">{textLabel} ({language})
       <textarea aria-label={textLabel+" ("+language+")"} maxLength={mediaCaption?campaignMediaCaptionLimit:undefined} className="min-h-11 w-full min-w-0 rounded border bg-background p-2" dir="auto" lang={language} rows={4}
         ref={textarea} value={template.text} readOnly={readOnly} onChange={event => onText(event.target.value)} onSelect={event => {

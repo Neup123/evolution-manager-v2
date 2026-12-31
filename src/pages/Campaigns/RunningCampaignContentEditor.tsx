@@ -5,7 +5,7 @@ import { apiGlobal } from "@/lib/queries/api";
 import { CampaignTemplateEditor, type EditableCampaignTemplate } from "./CampaignTemplateEditor";
 import { displayedOptOutKeywords, displayedOptOutLine, optOutDefault, type OptOutDefaults } from "./CampaignOptOutFields";
 import { containsLiteralOptOutPhrase, likelyManualOptOutFooter } from "./campaign-opt-out-preview";
-import { campaignMediaCaptionLimit, campaignTemplateType, sameCampaignTemplateMedia, validCampaignTemplateContent, type CampaignMediaPolicy } from "@/lib/campaign-media";
+import { campaignMediaCaptionLimit, campaignTemplateType, hasCampaignMediaTemplate, sameCampaignTemplateMedia, validCampaignTemplateContent, type CampaignMediaPolicy } from "@/lib/campaign-media";
 
 type Templates = Record<string, EditableCampaignTemplate>;
 type Texts = Record<string, string>;
@@ -223,6 +223,7 @@ export function RunningCampaignContentEditor({initial, available, currentRevisio
       </select></label>}
       <CampaignTemplateEditor key={chosen} language={chosen} name={title} template={{...originals[chosen],text:values[chosen]}}
         optOutLine={line} standardOptOutLine={standard?.text} optOutKeywords={words} defaults={base.variableDefaults} readOnly={locked} allowDefaultEdit={false} mediaPolicy={mediaPolicy}
+        mediaReviewScope={JSON.stringify([base.id,base.revision,currentRevision,kind])} mediaReviewDisabled={locked}
         onText={text => update(chosen, text)} onDefault={() => undefined}/>
       {manualFooter && <div className="space-y-2 rounded border p-2 text-sm">
         <p role="status">{tr(
@@ -266,6 +267,10 @@ export function RunningCampaignContentEditor({initial, available, currentRevisio
       "Only message text and opt-out wording can change here. For media templates, only the caption text can change; message types, media files, response words, opt-out protection, languages, buttons, default variable values, schedule, numbers and safety limits stay locked.",
       "כאן ניתן לשנות רק את נוסח ההודעות ואת נוסח שורת ההסרה. בתבניות מדיה ניתן לשנות רק את הכיתוב; סוגי ההודעות, קובצי המדיה, מילות התגובה, הגנות ההסרה, השפות, הכפתורים, ערכי ברירת המחדל, שעות השליחה, המספרים ומגבלות הבטיחות נשארים נעולים.",
       "Εδώ αλλάζει μόνο το κείμενο του μηνύματος και της γραμμής εξαίρεσης. Για πρότυπα πολυμέσων αλλάζει μόνο η λεζάντα· οι τύποι μηνυμάτων, τα αρχεία πολυμέσων, οι λέξεις απάντησης, οι προστασίες εξαίρεσης, οι γλώσσες, τα κουμπιά, οι προεπιλογές, το πρόγραμμα, οι αριθμοί και τα όρια ασφαλείας παραμένουν κλειδωμένα.")}</p>
+    {(hasCampaignMediaTemplate(base.templates)||hasCampaignMediaTemplate(base.inbound??{}))&&<p className="text-sm">{tr(
+      "The media file is immutable after start. Already reserved messages are bound to their original file; replacement is not supported in this editor.",
+      "קובץ המדיה אינו ניתן לשינוי לאחר ההפעלה. הודעות שכבר שוריינו קשורות לקובץ המקורי שלהן; החלפה אינה נתמכת בעורך זה.",
+      "Το αρχείο πολυμέσων είναι αμετάβλητο μετά την έναρξη. Τα ήδη δεσμευμένα μηνύματα συνδέονται με το αρχικό τους αρχείο· δεν υποστηρίζεται αντικατάσταση σε αυτόν τον επεξεργαστή.")}</p>}
     {renderGroup("primary", base.templates, primary, primaryLanguage, setPrimaryLanguage,
       (language, text) => setPrimary(current => ({...current, [language]: text})))}
     {base.inbound && renderGroup("inbound", base.inbound, inbound, inboundLanguage, setInboundLanguage,

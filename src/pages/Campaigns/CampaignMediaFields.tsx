@@ -6,7 +6,7 @@ import {
   type CampaignMediaPolicy, type CampaignMediaReference, type CampaignMediaSelection, type CampaignMediaType, type CampaignMessageTemplate,
   type CampaignMessageType, validateCampaignLocalFile,
 } from "@/lib/campaign-media";
-import { CampaignMediaUploadError, campaignMediaScopeKey, uploadCampaignMediaFile, verifyCampaignMediaReference } from "@/lib/queries/campaign-media";
+import { CampaignMediaUploadError, campaignMediaScopeKey, uploadCampaignMediaFile, verifyCampaignMediaReference, verifyLocalCampaignMediaFile } from "@/lib/queries/campaign-media";
 
 type Translate = (en:string,he:string,el:string)=>string;
 const typeLabel=(type:CampaignMessageType,tr:Translate)=>type==="text"?tr("Text","טקסט","Κείμενο"):
@@ -27,6 +27,24 @@ function MediaAvailability({policy,tr}:{policy?:CampaignMediaPolicy;tr:Translate
     tr("A stored file reference is required. Actual delivery remains subject to all server safety checks.",
       "נדרשת הפניה לקובץ שמור. השליחה בפועל כפופה לכל בדיקות הבטיחות של השרת.",
       "Απαιτείται αναφορά αποθηκευμένου αρχείου. Η πραγματική παράδοση υπόκειται σε όλους τους ελέγχους ασφαλείας του διακομιστή.")}</p>;
+}
+
+function MediaStorageCapacity({policy,tr,locale}:{policy?:CampaignMediaPolicy;tr:Translate;locale:string}){
+  const capacity=policy?.storageCapacity;
+  if(capacity===undefined)return null;
+  if(!capacity)return <p className="text-sm" role="status" data-campaign-media-storage-capacity>{tr(
+    "Media storage capacity is not verified. Existing file references may still be checked.",
+    "קיבולת אחסון המדיה לא אומתה. עדיין ניתן לבדוק הפניות לקבצים קיימים.",
+    "Η χωρητικότητα αποθήκευσης πολυμέσων δεν έχει επαληθευτεί. Οι υπάρχουσες αναφορές αρχείων μπορούν ακόμη να ελεγχθούν.")}</p>;
+  const number=new Intl.NumberFormat(locale);
+  return <div className="min-w-0 space-y-1 rounded border p-2 text-sm" data-campaign-media-storage-capacity>
+    <p>{tr("Last reported media storage use","שימוש באחסון המדיה לפי הדיווח האחרון","Τελευταία αναφερόμενη χρήση αποθήκευσης πολυμέσων")}: <bdi dir="ltr">{safeFileSize(capacity.usedBytes,locale)} / {safeFileSize(capacity.maxBytes,locale)}</bdi></p>
+    <p>{tr("Stored files","קבצים שמורים","Αποθηκευμένα αρχεία")}: <bdi dir="ltr">{number.format(capacity.assetCount)} / {number.format(capacity.maxAssets)}</bdi></p>
+    {!capacity.newAssetsAvailable&&<p role="status">{tr(
+      "New files cannot be added at the reported capacity. An exact previously stored file may still be reused; the server checks this.",
+      "לא ניתן להוסיף קבצים חדשים בקיבולת שדווחה. ייתכן שניתן להשתמש שוב בקובץ זהה שכבר נשמר; השרת בודק זאת.",
+      "Δεν μπορούν να προστεθούν νέα αρχεία στην αναφερόμενη χωρητικότητα. Ένα ακριβώς ίδιο ήδη αποθηκευμένο αρχείο μπορεί να επαναχρησιμοποιηθεί· το ελέγχει ο διακομιστής.")}</p>}
+  </div>;
 }
 
 /** Metadata-only presentation; never uses a server-supplied URL or downloads
@@ -51,27 +69,34 @@ export function CampaignMediaPreview({template,policy,showAvailability=false}:{t
   </div>;
 }
 
-function LocalFilePreview({file,type,tr,locale}:{file:File;type:CampaignMediaType;tr:Translate;locale:string}){
+function LocalFilePreview({file,type,tr,locale,verifiedMime}:{file:File;type:CampaignMediaType;tr:Translate;locale:string;verifiedMime?:string}){
   const [url,setUrl]=useState<string|null>(null);
   const [failed,setFailed]=useState(false);
   useEffect(()=>{
     setFailed(false);
     // Only the already bounded locally selected inert image/video formats may
     // be decoded by a browser object URL. Documents are never embedded.
-    if(type==="document"||file.type!==expectedCampaignMediaMime(file.name)){
+    if(type==="document"||(verifiedMime??file.type)!==expectedCampaignMediaMime(file.name)){
       setUrl(null);return;
     }
-    const local=URL.createObjectURL(file);
+    const local=URL.createObjectURL(verifiedMime&&file.type!==verifiedMime?new Blob([file],{type:verifiedMime}):file);
     setUrl(local);
     return ()=>{URL.revokeObjectURL(local);};
-  },[file,type]);
+  },[file,type,verifiedMime]);
   return <div className="min-w-0 max-w-full space-y-2 rounded border bg-muted/40 p-3" data-campaign-local-file-preview>
     <p className="text-sm font-medium">{tr("Local file preview","תצוגה מקומית של הקובץ","Τοπική προεπισκόπηση αρχείου")}</p>
     <p className="break-all text-sm"><bdi dir="auto">{file.name}</bdi> · <bdi dir="ltr">{safeFileSize(file.size,locale)}</bdi></p>
     {url&&!failed&&(type==="image"?<img src={url} alt={tr("Selected image","התמונה שנבחרה","Επιλεγμένη εικόνα")} onError={()=>setFailed(true)}
       className="max-h-48 w-auto max-w-full rounded object-contain"/>:
       type==="video"?<video src={url} controls preload="metadata" onError={()=>setFailed(true)} className="max-h-48 w-full max-w-full rounded"/>:null)}
-    {failed&&<p role="status" className="text-sm">{tr("The browser could not display this file. Server verification is still required.",
+    {type==="document"&&<p className="text-sm">{tr("PDF content is not embedded here; only file metadata is shown.",
+      "תוכן ה־PDF אינו מוצג כאן; מוצגים רק פרטי הקובץ.",
+      "Το περιεχόμενο PDF δεν ενσωματώνεται εδώ· εμφανίζονται μόνο τα μεταδεδομένα του αρχείου.")}</p>}
+    {failed&&<p role="status" className="text-sm">{verifiedMime?tr(
+      "The original file matches, but this browser could not display it.",
+      "קובץ המקור תואם, אך הדפדפן לא הצליח להציג אותו.",
+      "Το αρχικό αρχείο ταιριάζει, αλλά το πρόγραμμα περιήγησης δεν μπόρεσε να το εμφανίσει."):
+      tr("The browser could not display this file. Server verification is still required.",
       "הדפדפן לא הצליח להציג את הקובץ. עדיין נדרש אימות בשרת.",
       "Το πρόγραμμα περιήγησης δεν μπόρεσε να εμφανίσει το αρχείο. Απαιτείται ακόμη επαλήθευση διακομιστή.")}</p>}
     <p className="text-xs">{tr("This preview uses only the local file; it does not send anything.",
@@ -80,17 +105,89 @@ function LocalFilePreview({file,type,tr,locale}:{file:File;type:CampaignMediaTyp
   </div>;
 }
 
+/** A saved media descriptor is not a server image/video URL. The operator may
+ * explicitly review a local original; a matching hash and fresh metadata GET
+ * are required before decoding. It never replaces/uploads the stored reference. */
+function StoredCampaignMediaReview({reference,policy,tr,locale,language}:{reference:CampaignMediaReference;policy?:CampaignMediaPolicy;tr:Translate;locale:string;language:string}){
+  const initialScope=useRef(campaignMediaScopeKey());
+  const current=useRef<AbortController|null>(null);
+  const inputRef=useRef<HTMLInputElement>(null);
+  const [verifiedFile,setVerifiedFile]=useState<File|null>(null);
+  const [status,setStatus]=useState<"idle"|"checking"|"verified"|"mismatch"|"unavailable">("idle");
+  function clear(){
+    current.current?.abort();current.current=null;setVerifiedFile(null);setStatus("idle");
+    if(inputRef.current)inputRef.current.value="";
+  }
+  useEffect(()=>{
+    // Cross-tab sign-in/settings changes also invalidate an open local review.
+    const invalidate=()=>{
+      if(campaignMediaScopeKey()===initialScope.current)return;
+      current.current?.abort();current.current=null;setVerifiedFile(null);setStatus("idle");
+      if(inputRef.current)inputRef.current.value="";
+    };
+    window.addEventListener("storage",invalidate);
+    window.addEventListener("focus",invalidate);
+    return ()=>{
+      current.current?.abort();current.current=null;
+      window.removeEventListener("storage",invalidate);
+      window.removeEventListener("focus",invalidate);
+    };
+  },[]);
+  async function review(file:File|undefined){
+    if(!file||current.current||campaignMediaScopeKey()!==initialScope.current)return;
+    const controller=new AbortController();
+    current.current=controller;setVerifiedFile(null);setStatus("checking");
+    try{
+      const result=await verifyLocalCampaignMediaFile(file,reference,policy,controller.signal);
+      if(controller.signal.aborted||current.current!==controller||campaignMediaScopeKey()!==initialScope.current)return;
+      setStatus(result);if(result==="verified")setVerifiedFile(file);
+    }finally{
+      if(current.current===controller){
+        current.current=null;if(inputRef.current)inputRef.current.value="";
+      }
+    }
+  }
+  return <div className="min-w-0 space-y-2 rounded border p-3 text-sm" data-campaign-original-file-review>
+    <label className="grid min-w-0 gap-1">{tr("Review original file (local only)","בדיקת קובץ המקור (במכשיר בלבד)","Έλεγχος αρχικού αρχείου (μόνο τοπικά)")} ({language})
+      <input ref={inputRef} type="file" aria-label={tr("Review original file (local only)","בדיקת קובץ המקור (במכשיר בלבד)","Έλεγχος αρχικού αρχείου (μόνο τοπικά)")+" ("+language+")"}
+        accept={reference.mimeType} disabled={status==="checking"} className="min-h-11 w-full min-w-0 rounded border bg-background p-2 text-sm file:me-2 file:max-w-full"
+        onChange={async event=>{await review(event.currentTarget.files?.[0]);}}/>
+    </label>
+    <p>{tr("Select the original file to check it against the immutable stored reference. No file is uploaded or changed. If you no longer have it, only the saved metadata is available here.",
+      "בחרו את קובץ המקור כדי להשוות אותו להפניה השמורה שאינה ניתנת לשינוי. שום קובץ אינו מועלה או משתנה. אם אין לכם עוד את הקובץ, זמינים כאן רק פרטי הקובץ השמורים.",
+      "Επιλέξτε το αρχικό αρχείο για σύγκριση με την αμετάβλητη αποθηκευμένη αναφορά. Κανένα αρχείο δεν μεταφορτώνεται ή αλλάζει. Αν δεν το έχετε πλέον, εδώ είναι διαθέσιμα μόνο τα αποθηκευμένα μεταδεδομένα.")}</p>
+    {status==="checking"&&<p role="status">{tr("Checking the local file and stored metadata…","בודק את הקובץ המקומי ואת פרטי הקובץ השמורים…","Έλεγχος τοπικού αρχείου και αποθηκευμένων μεταδεδομένων…")}</p>}
+    {status==="mismatch"&&<p role="alert" className="rounded border border-destructive bg-background p-2 text-foreground">{tr(
+      "This local file does not exactly match the stored reference. No preview or replacement was made.",
+      "הקובץ המקומי אינו תואם בדיוק להפניה השמורה. לא הוצגה תצוגה ולא הוחלף קובץ.",
+      "Το τοπικό αρχείο δεν ταιριάζει ακριβώς με την αποθηκευμένη αναφορά. Δεν έγινε προεπισκόπηση ή αντικατάσταση.")}</p>}
+    {status==="unavailable"&&<p role="alert" className="rounded border border-destructive bg-background p-2 text-foreground">{tr(
+      "The original file could not be verified against fresh stored metadata. No file preview is shown.",
+      "לא ניתן לאמת את קובץ המקור מול פרטי הקובץ העדכניים בשרת. לא מוצגת תצוגת קובץ.",
+      "Το αρχικό αρχείο δεν επαληθεύτηκε με τα πρόσφατα αποθηκευμένα μεταδεδομένα. Δεν εμφανίζεται προεπισκόπηση αρχείου.")}</p>}
+    {status==="verified"&&verifiedFile&&<><p role="status">{tr(
+      "The original file matches the stored reference. Only this local copy is reviewed.",
+      "קובץ המקור תואם להפניה השמורה. נבדק רק העותק המקומי הזה.",
+      "Το αρχικό αρχείο ταιριάζει με την αποθηκευμένη αναφορά. Ελέγχεται μόνο αυτό το τοπικό αντίγραφο.")}</p>
+      <LocalFilePreview file={verifiedFile} type={reference.type} verifiedMime={reference.mimeType} tr={tr} locale={locale}/>
+    </>}
+    {status!=="idle"&&<Button type="button" variant="outline" className="min-h-11 max-w-full whitespace-normal" onClick={clear}>{tr(
+      "Clear local review","ניקוי הבדיקה המקומית","Εκκαθάριση τοπικού ελέγχου")}</Button>}
+  </div>;
+}
+
 type Props={
   language:string; template:CampaignMessageTemplate; policy?:CampaignMediaPolicy; policyLoading?:boolean; readOnly?:boolean;
-  onSelection?: (selection:CampaignMediaSelection)=>void; onPending?: (pending:boolean)=>void;
+  onSelection?: (selection:CampaignMediaSelection)=>void; onPending?: (pending:boolean)=>void; reviewScope?:string; reviewDisabled?:boolean;
 };
 type Phase="idle"|"selected"|"uploading"|"verify"|"failed"|"attached";
-export function CampaignMediaFields({language,template,policy,policyLoading=false,readOnly=false,onSelection,onPending}:Props){
+export function CampaignMediaFields({language,template,policy,policyLoading=false,readOnly=false,onSelection,onPending,reviewScope,reviewDisabled=false}:Props){
   const {i18n}=useTranslation();
   const locale=i18n.language.toLowerCase().split("-")[0];
   const tr:Translate=(en,he,el)=>locale==="he"?he:locale==="el"?el:en;
   const type=campaignTemplateType(template);
   const kind=type&&type!=="text"?type:null;
+  const storedReference=kind?readCampaignMediaReference(template.media,policy):undefined;
   const locked=readOnly||!onSelection;
   const hasButtons=(template.buttons?.length??0)>0;
   const [file,setFile]=useState<File|null>(null);
@@ -165,7 +262,11 @@ export function CampaignMediaFields({language,template,policy,policyLoading=fals
           "Η μεταφόρτωση έγινε αποδεκτή, αλλά η αναφορά αρχείου δεν επαληθεύτηκε. Επαληθεύστε ξανά χωρίς νέα μεταφόρτωση."));
       }else{
         setPhase("failed");
-        setError(error instanceof CampaignMediaUploadError&&error.kind==="validation"?
+        setError(error instanceof CampaignMediaUploadError&&error.kind==="capacity"?
+          tr("The server's media storage capacity has been reached. This file was not attached; existing references are unchanged. Cancel this selection before another explicit attempt.",
+            "הגעתם למגבלת אחסון המדיה בשרת. הקובץ לא צורף; הפניות קיימות לא השתנו. בטלו את הבחירה לפני ניסיון מפורש נוסף.",
+            "Έχει εξαντληθεί η χωρητικότητα αποθήκευσης πολυμέσων στον διακομιστή. Το αρχείο δεν επισυνάφθηκε· οι υπάρχουσες αναφορές δεν άλλαξαν. Ακυρώστε την επιλογή πριν από άλλη ρητή προσπάθεια."):
+          error instanceof CampaignMediaUploadError&&error.kind==="validation"?
           tr("The file could not be validated. Use a secure browser connection and choose a supported file.",
             "לא ניתן לאמת את הקובץ. השתמשו בחיבור דפדפן מאובטח ובחרו קובץ נתמך.",
             "Το αρχείο δεν επαληθεύτηκε. Χρησιμοποιήστε ασφαλή σύνδεση και επιλέξτε υποστηριζόμενο αρχείο."):
@@ -197,6 +298,10 @@ export function CampaignMediaFields({language,template,policy,policyLoading=fals
     {kind&&<>
       <CampaignMediaPreview template={template} policy={policy}/>
       <MediaAvailability policy={policy} tr={tr}/>
+      <MediaStorageCapacity policy={policy} tr={tr} locale={locale==="he"?"he":locale==="el"?"el":"en"}/>
+      {!file&&!reviewDisabled&&storedReference&&storedReference.type===kind&&<StoredCampaignMediaReview
+        key={JSON.stringify([campaignMediaScopeKey(),reviewScope??null,storedReference])} reference={storedReference} policy={policy}
+        tr={tr} locale={locale==="he"?"he":locale==="el"?"el":"en"} language={language}/>}
       {!locked&&<>
         {policy?.uploadAvailable&&<label className="grid min-w-0 gap-1 text-sm">{tr("Choose media file","בחירת קובץ מדיה","Επιλογή αρχείου πολυμέσων")} ({language})
           <input ref={inputRef} type="file" aria-label={tr("Choose media file","בחירת קובץ מדיה","Επιλογή αρχείου πολυμέσων")+" ("+language+")"}

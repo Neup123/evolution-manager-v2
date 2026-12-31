@@ -78,9 +78,9 @@ test("campaign media preparation: bounded upload, localized draft and held deliv
   const creation=page.getByRole("region",{name:"Campaign creation draft"});
   const kind=creation.getByRole("combobox",{name:"Message type (en)"});
   await expect(kind).toHaveValue("text");
-  await expect(kind.locator("option[value=image]")).toBeEnabled();
-  await expect(kind.locator("option[value=video]")).toBeEnabled();
-  await expect(kind.locator("option[value=document]")).toBeEnabled();
+  expect(await kind.locator("option[value=image]").evaluate(option=>(option as HTMLOptionElement).disabled)).toBe(false);
+  expect(await kind.locator("option[value=video]").evaluate(option=>(option as HTMLOptionElement).disabled)).toBe(false);
+  expect(await kind.locator("option[value=document]").evaluate(option=>(option as HTMLOptionElement).disabled)).toBe(false);
   await expect(creation.getByLabel("Request link preview (en)",{exact:true})).toBeEnabled();
   await kind.selectOption("image");
   await expect(creation.getByLabel("Request link preview (en)",{exact:true})).toBeDisabled();
@@ -136,11 +136,139 @@ test("campaign media preparation: bounded upload, localized draft and held deliv
     await page.getByRole("button",{name:nav,exact:true}).click();
     const view=page.getByRole("region",{name:region,exact:true}),selector=view.getByRole("combobox",{name:label,exact:true});
     await expect(selector).toHaveValue("text");
-    await expect(selector.locator("option[value=image]")).toBeDisabled();
+    expect(await selector.locator("option[value=image]").evaluate(option=>(option as HTMLOptionElement).disabled)).toBe(true);
     await expect(page.locator("section[dir]").first()).toHaveAttribute("dir",dir);
     await selector.scrollIntoViewIfNeeded();
     expect((await selector.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await page.screenshot({path:"screenshots/campaign-media-192-"+locale+".png",fullPage:false});
   }
   expect(unexpected).toEqual([]);expect(uploads).toBe(1);expect(writes).toBe(1);
+});
+
+
+// A separate tiny next-slice smoke. The only POST is a synthetic capacity
+// rejection; reviewing a saved original uses local hashing and metadata GET.
+test("campaign media original review: immutable stored file and capacity",async({page})=>{
+  test.setTimeout(45_000);
+  const bytes=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==","base64");
+  const reference={id:"10000000-0000-4000-8000-000000000193",type:"image",mimeType:"image/png",
+    fileName:"synthetic-original.png",sizeBytes:bytes.length,sha256:createHash("sha256").update(bytes).digest("hex")};
+  const capacity={maxBytes:1048576,maxAssets:1,usedBytes:1048576,assetCount:1,newAssetsAvailable:false};
+  const policy={uploadAvailable:true,dispatchAvailable:false,storageCapacity:capacity,types:{
+    image:{maxBytes:8388608,mimeTypes:["image/jpeg","image/png"],extensions:[".jpg",".jpeg",".png"]},
+    video:{maxBytes:16777216,mimeTypes:["video/mp4"],extensions:[".mp4"]},
+    document:{maxBytes:16777216,mimeTypes:["application/pdf"],extensions:[".pdf"]},
+  }};
+  expect(readCampaignMediaPolicy(policy)?.storageCapacity).toEqual(capacity);
+  expect(readCampaignMediaPolicy({...policy,storageCapacity:{...capacity,newAssetsAvailable:true}})).toBeUndefined();
+  expect(readCampaignMediaPolicy({...policy,storageCapacity:{...capacity,usedBytes:capacity.maxBytes+1}})?.storageCapacity?.newAssetsAvailable).toBe(false);
+  expect(readCampaignMediaPolicy({...policy,uploadAvailable:false,storageCapacity:null})?.storageCapacity).toBeNull();
+  expect(readCampaignMediaPolicy({...policy,storageCapacity:null})).toBeUndefined();
+
+  const id="synthetic-media-review";
+  const definition={id,name:"Synthetic existing media",contentRevision:"synthetic-media-revision-one",
+    editability:{editable:false,contentEditable:true,reason:"sealed-after-start",lockedOutcomeStatusIds:[]},
+    sendingWindow:{startHour:9,endHour:22},defaultDailyCap:12,cooldownDays:7,
+    audience:{sources:["imported"],combine:"OR"},participatingInstances:"all",
+    fallbackLanguage:"en",routingRules:[],optOutKeywords:{},optOutLines:{},variableDefaults:{},
+    templates:{en:{text:"Existing synthetic caption",type:"image",media:reference}}};
+  const defaults={en:{text:"To opt out, reply STOP.",keyword:"STOP"}};
+  const unexpected:string[]=[];
+  let metadataReads=0;
+  let rejectedUploads=0;
+  let metadataAvailable=true;
+  const origin=new URL(process.env.PLAYWRIGHT_TEST_BASE_URL??"http://127.0.0.1:4173").origin;
+  await page.setViewportSize({width:1280,height:900});
+  await page.addInitScript(()=>{
+    localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");
+    localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");
+  });
+  await page.route("**/*",async route=>{
+    const url=new URL(route.request().url());
+    const method=route.request().method();
+    const path=url.pathname;
+    if(url.origin!==origin){unexpected.push("external "+method);return route.abort();}
+    if(path==="/instance/fetchInstances"&&method==="GET")return route.fulfill({json:[]});
+    if(path==="/campaigns/media/policy"&&method==="GET")return route.fulfill({json:policy});
+    if(path==="/campaigns/media/"+reference.id&&method==="GET"){
+      metadataReads++;
+      return metadataAvailable?route.fulfill({json:{media:reference}}):route.fulfill({status:404,json:{message:"Synthetic unavailable"}});
+    }
+    if(path==="/campaigns/media"&&method==="POST"){
+      rejectedUploads++;
+      expect(route.request().headers()["content-type"]).toContain("multipart/form-data");
+      return route.fulfill({status:507,json:{reason:"campaign_media_capacity_reached",message:"Campaign media storage capacity reached"}});
+    }
+    if(path==="/campaigns/"&&method==="GET")return route.fulfill({json:{campaigns:[{id,name:definition.name,state:"running"}]}});
+    if(path==="/campaigns/"+id&&method==="GET")return route.fulfill({json:definition});
+    if(path.endsWith("/replies")&&method==="GET")return route.fulfill({json:{conversations:[]}});
+    if(path.endsWith("/senders")&&method==="GET")return route.fulfill({json:{senders:[]}});
+    if(path==="/campaigns/variable-fields"&&method==="GET")return route.fulfill({json:{fields:[]}});
+    if(path==="/campaigns/opt-out-line-defaults"&&method==="GET")return route.fulfill({json:defaults});
+    if(!["GET","HEAD"].includes(method)||path.startsWith("/campaigns/media/")){
+      unexpected.push(method+" "+path);return route.fulfill({status:405,json:{message:"No synthetic effect"}});
+    }
+    if(path.startsWith("/campaigns/"))return route.fulfill({json:[]});
+    return route.fallback();
+  });
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:"Manage campaigns",exact:true}).click();
+  const management=page.getByRole("region",{name:"Manage campaigns",exact:true});
+  await management.getByRole("combobox",{name:"Campaign",exact:true}).selectOption(id);
+  const edit=management.getByRole("button",{name:"Edit text for future sends",exact:true});
+  await edit.click();
+  const editor=management.getByRole("region",{name:"Edit text for future sends",exact:true});
+  await expect(editor.getByRole("textbox",{name:"Caption (en)",exact:true})).toBeEditable();
+  await expect(editor.getByText("The media file is immutable after start.",{exact:false})).toBeVisible();
+  await expect(editor.getByLabel("Choose media file (en)",{exact:true})).toHaveCount(0);
+  await expect(editor.locator("[data-campaign-media-fields]").getByText("Stored file reference. File content is not reloaded here",{exact:false})).toBeVisible();
+  await expect(editor.locator("[data-campaign-media-storage-capacity]")).toContainText("New files cannot be added");
+  const review=editor.locator("[data-campaign-original-file-review]");
+  const input=review.getByLabel("Review original file (local only) (en)",{exact:true});
+  const wrong=Buffer.from(bytes);
+  wrong[wrong.length-1]^=1;
+  await input.setInputFiles({name:reference.fileName,mimeType:reference.mimeType,buffer:wrong});
+  await expect(review.getByRole("alert")).toContainText("does not exactly match");
+  await expect(review.locator("[data-campaign-local-file-preview]")).toHaveCount(0);
+  expect(metadataReads).toBe(0);
+  const original={name:reference.fileName,mimeType:reference.mimeType,buffer:bytes};
+  await input.setInputFiles(original);
+  await expect(review.getByText("The original file matches the stored reference.",{exact:false})).toBeVisible();
+  await expect(review.locator("[data-campaign-local-file-preview]")).toBeVisible();
+  expect(metadataReads).toBe(1);expect(rejectedUploads).toBe(0);
+  await review.scrollIntoViewIfNeeded();
+  await page.screenshot({path:"screenshots/campaign-media-192-original-review.png"});
+  await review.getByRole("button",{name:"Clear local review",exact:true}).click();
+  await expect(review.locator("[data-campaign-local-file-preview]")).toHaveCount(0);
+  metadataAvailable=false;
+  await input.setInputFiles(original);
+  await expect(review.getByRole("alert")).toContainText("could not be verified against fresh stored metadata");
+  await expect(review.locator("[data-campaign-local-file-preview]")).toHaveCount(0);
+  expect(metadataReads).toBe(2);
+  metadataAvailable=true;
+  await input.setInputFiles(original);
+  await expect(review.getByText("The original file matches the stored reference.",{exact:false})).toBeVisible();
+  await editor.getByRole("button",{name:"Close text editor",exact:true}).click();
+  await edit.click();
+  await expect(review.locator("[data-campaign-local-file-preview]")).toHaveCount(0);
+  expect(metadataReads).toBe(3);expect(rejectedUploads).toBe(0);
+  await editor.getByRole("button",{name:"Close text editor",exact:true}).click();
+
+  // Full capacity is advisory for file selection because exact dedup can still
+  // succeed. A known 507 rejection never attaches a new reference.
+  await page.getByRole("button",{name:"Create campaign",exact:true}).click();
+  const draft=page.getByRole("region",{name:"Campaign creation draft",exact:true});
+  const type=draft.getByRole("combobox",{name:"Message type (en)",exact:true});
+  await expect(type).toHaveValue("text");
+  await expect.poll(()=>type.locator("option[value=image]").evaluate(option=>(option as HTMLOptionElement).disabled)).toBe(false);
+  await type.selectOption("image");
+  await expect(draft.locator("[data-campaign-media-storage-capacity]")).toContainText("An exact previously stored file may still be reused");
+  await draft.getByLabel("Choose media file (en)",{exact:true}).setInputFiles({...original,name:"synthetic-new.png"});
+  await draft.getByRole("button",{name:"Upload and verify file",exact:true}).click();
+  await expect(draft.locator("[data-campaign-media-fields]").getByRole("alert")).toContainText("media storage capacity has been reached");
+  await expect(draft.locator("[data-campaign-media-fields]").getByText("No verified file is attached yet.",{exact:true})).toBeVisible();
+  expect(rejectedUploads).toBe(1);expect(metadataReads).toBe(3);
+  await draft.getByRole("button",{name:"Cancel selected file",exact:true}).click();
+  await expect(draft.locator("[data-campaign-local-file-preview]")).toHaveCount(0);
+  expect(unexpected).toEqual([]);
 });
