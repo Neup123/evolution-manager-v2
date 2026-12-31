@@ -300,6 +300,9 @@ test("planning selector and localized retry work at mobile, tablet and desktop w
     const draft=page.getByRole("region",{name:lang==="he"?"טיוטת קמפיין":lang==="el"?"Πρόχειρο καμπάνιας":"Campaign creation draft"});
     await expect(draft.getByText(lang==="he"?"רשימת נמענים מיובאת":lang==="el"?"Εισαγόμενη λίστα παραληπτών":"Imported recipient list",{exact:true})).toBeVisible();
     await expect(draft.getByLabel(lang==="he"?"שפת הנמען":lang==="el"?"Γλώσσα παραλήπτη":"Recipient language",{exact:true})).toBeVisible();
+    const buttons=draft.getByRole("group",{name:lang==="he"?"כפתורים אופציונליים (en)":lang==="el"?"Προαιρετικά κουμπιά (en)":"Optional buttons (en)"});
+    await expect(buttons.getByText(lang==="he"?"ללא כפתורים: הודעת טקסט בלבד.":lang==="el"?"Χωρίς κουμπιά: μόνο κείμενο.":"No buttons: text-only message.",{exact:true})).toBeVisible();
+
     for(const width of [360,768,1280]){await page.setViewportSize({width,height:900});await page.screenshot({path:`screenshots/manager-creation-localized-${lang}-${width}.png`,fullPage:true});}
     if(lang==="el"){
       await page.getByRole("navigation",{name:lang==="he"?"תצוגות קמפיין":lang==="el"?"Προβολές καμπάνιας":"Campaign views"}).getByRole("button").nth(0).click();
