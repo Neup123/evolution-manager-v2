@@ -59,7 +59,8 @@ export async function uploadCampaignMediaFile(file:File,type:CampaignMediaType,p
  * are requested by the Manager, even in a planning preview.
  */
 export async function verifyCampaignMediaReference(media:CampaignMediaReference,policy?:CampaignMediaPolicy,signal?:AbortSignal){
-  const currentScope=scope(),selected=readCampaignMediaReference(media,policy);
+  const currentScope=scope();
+  const selected=readCampaignMediaReference(media,policy);
   if(!selected)return false;
   const response=await apiGlobal.get<unknown>("/campaigns/media/"+encodeURIComponent(selected.id),{signal});
   const saved=readCampaignMediaReference(wrapped(response.data),policy);
@@ -68,7 +69,8 @@ export async function verifyCampaignMediaReference(media:CampaignMediaReference,
 // Before a campaign draft write, read back each distinct media reference once
 // (never per recipient). The server still validates all references atomically.
 export async function confirmCampaignMediaReferences(templates:Iterable<CampaignMessageTemplate>,policy?:CampaignMediaPolicy){
-  const currentScope=scope(),references=new Map<string,CampaignMediaReference>();
+  const currentScope=scope();
+  const references=new Map<string,CampaignMediaReference>();
   for(const template of templates){
     const type=campaignTemplateType(template);
     if(type==="text")continue;

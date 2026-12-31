@@ -63,7 +63,8 @@ const sameTexts = (left: Texts, right: Texts) =>
   Object.keys(left).length === Object.keys(right).length &&
   Object.entries(left).every(([language, text]) => Object.prototype.hasOwnProperty.call(right, language) && right[language] === text);
 const sameSealedMedia = (left:Templates|undefined,right:Templates|undefined) => {
-  const a=left??{},b=right??{};
+  const a=left??{};
+  const b=right??{};
   return Object.keys(a).length===Object.keys(b).length&&Object.entries(a).every(([language,template])=>
     Object.prototype.hasOwnProperty.call(b,language)&&sameCampaignTemplateMedia(template,b[language]));
 };

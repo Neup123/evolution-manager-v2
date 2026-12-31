@@ -113,7 +113,7 @@ test("campaign media preparation: bounded upload, localized draft and held deliv
   await creation.getByRole("button",{name:"Add language",exact:true}).click();
   await expect(creation.getByRole("combobox",{name:"Message type (he)"})).toHaveValue("text");
   await creation.getByLabel("Message template",{exact:true}).fill("הודעת טקסט לדוגמה");
-  await creation.getByLabel("Template language",{exact:true}).selectOption("en");
+  await creation.locator("label").filter({hasText:/^Template language/}).locator("select").selectOption("en");
   await expect(kind).toHaveValue("image");
   await expect(creation.locator("[data-campaign-media-fields]").getByText(reference.fileName,{exact:true})).toBeVisible();
   await creation.getByLabel("Campaign name",{exact:true}).fill("Synthetic media draft");

@@ -52,7 +52,8 @@ export function readCampaignMediaPolicy(value: unknown): CampaignMediaPolicy | u
     !record(value.types)||!exact(value.types,campaignMediaTypes))return undefined;
   const types={} as CampaignMediaPolicy["types"];
   for(const kind of campaignMediaTypes){
-    const row=value.types[kind],allow=supported[kind];
+    const row=value.types[kind];
+    const allow=supported[kind];
     if(!record(row)||!exact(row,["maxBytes","mimeTypes","extensions"])||!positiveSize(row.maxBytes)||
       row.maxBytes>allow.ceiling||!supportedList(row.mimeTypes,allow.mimeTypes)||!supportedList(row.extensions,allow.extensions))return undefined;
     types[kind]={maxBytes:row.maxBytes,mimeTypes:[...row.mimeTypes],extensions:[...row.extensions]};
@@ -65,8 +66,13 @@ export function campaignTemplateType(template: unknown): CampaignMessageType | n
   return mediaType(template.type)?template.type:null;
 }
 export function campaignMediaFileName(value: unknown): value is string {
-  return typeof value==="string"&&value.length>0&&value.length<=120&&value===value.trim()&&
-    value!=="."&&value!==".."&&!/[\/\\:\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(value);
+  if(typeof value!=="string"||value.length===0||value.length>120||value!==value.trim()||value==="."||value==="..")return false;
+  for(let i=0;i<value.length;i++){
+    const code=value.charCodeAt(i);
+    if(code===47||code===92||code===58||code<=31||code===127||
+      (code>=0x202a&&code<=0x202e)||(code>=0x2066&&code<=0x2069))return false;
+  }
+  return true;
 }
 const extension=(name:string)=>name.slice(name.lastIndexOf(".")).toLowerCase();
 export const expectedCampaignMediaMime=(name:string):string|undefined=>({".jpg":"image/jpeg",".jpeg":"image/jpeg",".png":"image/png",".mp4":"video/mp4",".pdf":"application/pdf"} as Record<string,string>)[extension(name)];
@@ -94,7 +100,8 @@ export function readCampaignMediaReference(value:unknown,policy?:CampaignMediaPo
     sizeBytes:value.sizeBytes as number,sha256:value.sha256};
 }
 export function sameCampaignMediaReference(left:unknown,right:unknown):boolean {
-  const a=readCampaignMediaReference(left),b=readCampaignMediaReference(right);
+  const a=readCampaignMediaReference(left);
+  const b=readCampaignMediaReference(right);
   return !!a&&!!b&&a.id===b.id&&a.type===b.type&&a.mimeType===b.mimeType&&
     a.fileName===b.fileName&&a.sizeBytes===b.sizeBytes&&a.sha256===b.sha256;
 }
@@ -130,7 +137,8 @@ export function applyCampaignMediaSelection<T extends CampaignMessageTemplate>(t
   return next;
 }
 export function sameCampaignTemplateMedia(left:unknown,right:unknown):boolean {
-  const a=campaignTemplateType(left),b=campaignTemplateType(right);
+  const a=campaignTemplateType(left);
+  const b=campaignTemplateType(right);
   if(!a||a!==b)return false;
   if(a==="text")return true;
   return sameCampaignMediaReference((left as CampaignMessageTemplate).media,(right as CampaignMessageTemplate).media);

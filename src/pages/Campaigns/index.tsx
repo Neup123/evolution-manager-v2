@@ -242,7 +242,8 @@ export default function Campaigns() {
       ...(Object.keys(optOutLines).length?{optOutLines}:{}),
       cooldownDays:Number(cooldownDays),optOutKeywords:parseOptOutKeywords(optOutKeywords),
     };
-    setSaveBusy(true);setSaveError("");let created="",writeStarted=false;
+    setSaveBusy(true);setSaveError("");let created="";
+    let writeStarted=false;
     try{
       if(!await confirmCampaignMediaReferences(Object.values(creationTemplates),mediaPolicy))throw new Error("Campaign media readback failed");
       writeStarted=true;created=await createCampaign(payload);

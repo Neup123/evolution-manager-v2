@@ -33,7 +33,8 @@ function MediaAvailability({policy,tr}:{policy?:CampaignMediaPolicy;tr:Translate
  * a file per recipient. Actual local image/video preview is separate below.
  */
 export function CampaignMediaPreview({template,policy,showAvailability=false}:{template:CampaignMessageTemplate;policy?:CampaignMediaPolicy;showAvailability?:boolean}){
-  const {i18n}=useTranslation(),locale=i18n.language.toLowerCase().split("-")[0];
+  const {i18n}=useTranslation();
+  const locale=i18n.language.toLowerCase().split("-")[0];
   const tr:Translate=(en,he,el)=>locale==="he"?he:locale==="el"?el:en;
   const type=campaignTemplateType(template);
   if(type==="text")return null;
@@ -51,7 +52,8 @@ export function CampaignMediaPreview({template,policy,showAvailability=false}:{t
 }
 
 function LocalFilePreview({file,type,tr,locale}:{file:File;type:CampaignMediaType;tr:Translate;locale:string}){
-  const [url,setUrl]=useState<string|null>(null),[failed,setFailed]=useState(false);
+  const [url,setUrl]=useState<string|null>(null);
+  const [failed,setFailed]=useState(false);
   useEffect(()=>{
     setFailed(false);
     // Only the already bounded locally selected inert image/video formats may
@@ -84,13 +86,21 @@ type Props={
 };
 type Phase="idle"|"selected"|"uploading"|"verify"|"failed"|"attached";
 export function CampaignMediaFields({language,template,policy,policyLoading=false,readOnly=false,onSelection,onPending}:Props){
-  const {i18n}=useTranslation(),locale=i18n.language.toLowerCase().split("-")[0];
+  const {i18n}=useTranslation();
+  const locale=i18n.language.toLowerCase().split("-")[0];
   const tr:Translate=(en,he,el)=>locale==="he"?he:locale==="el"?el:en;
-  const type=campaignTemplateType(template),kind=type&&type!=="text"?type:null;
-  const locked=readOnly||!onSelection,hasButtons=(template.buttons?.length??0)>0;
-  const [file,setFile]=useState<File|null>(null),[phase,setPhase]=useState<Phase>("idle"),[error,setError]=useState("");
-  const [candidate,setCandidate]=useState<CampaignMediaReference|null>(null),[attachedId,setAttachedId]=useState<string|null>(null);
-  const inputRef=useRef<HTMLInputElement>(null),work=useRef<AbortController|null>(null),mounted=useRef(true);
+  const type=campaignTemplateType(template);
+  const kind=type&&type!=="text"?type:null;
+  const locked=readOnly||!onSelection;
+  const hasButtons=(template.buttons?.length??0)>0;
+  const [file,setFile]=useState<File|null>(null);
+  const [phase,setPhase]=useState<Phase>("idle");
+  const [error,setError]=useState("");
+  const [candidate,setCandidate]=useState<CampaignMediaReference|null>(null);
+  const [attachedId,setAttachedId]=useState<string|null>(null);
+  const inputRef=useRef<HTMLInputElement>(null);
+  const work=useRef<AbortController|null>(null);
+  const mounted=useRef(true);
   const latest=useRef({type,locked,onSelection,onPending});latest.current={type,locked,onSelection,onPending};
   const notify=(pending:boolean)=>latest.current.onPending?.(pending);
   useEffect(()=>{
@@ -133,7 +143,8 @@ export function CampaignMediaFields({language,template,policy,policyLoading=fals
   async function attach(verifyOnly=false){
     if(!kind||!policy||locked||work.current||!file||
       (verifyOnly?phase!=="verify"||!candidate:phase!=="selected"||!policy.uploadAvailable))return;
-    const controller=new AbortController(),selectedScope=campaignMediaScopeKey();work.current=controller;setPhase("uploading");setError("");notify(true);
+    const controller=new AbortController();
+    const selectedScope=campaignMediaScopeKey();work.current=controller;setPhase("uploading");setError("");notify(true);
     let uploaded:CampaignMediaReference|null=verifyOnly?candidate:null;
     try{
       if(!uploaded)uploaded=await uploadCampaignMediaFile(file,kind,policy,controller.signal);
@@ -196,10 +207,10 @@ export function CampaignMediaFields({language,template,policy,policyLoading=fals
         {policy&&<p className="text-xs">{tr("Allowed files","קבצים מותרים","Επιτρεπόμενα αρχεία")}: <bdi dir="ltr">{policy.types[kind].extensions.join(", ")}</bdi> · {tr("Maximum","מקסימום","Μέγιστο")} <bdi dir="ltr">{safeFileSize(policy.types[kind].maxBytes,locale==="he"?"he":locale==="el"?"el":"en")}</bdi></p>}
         {file&&<LocalFilePreview key={file.name+":"+file.lastModified+":"+file.size} file={file} type={kind} tr={tr} locale={locale==="he"?"he":locale==="el"?"el":"en"}/>}
         <div className="flex flex-wrap gap-2">
-          {phase==="selected"&&<Button type="button" className="min-h-11 max-w-full whitespace-normal" disabled={!policy?.uploadAvailable} onClick={()=>void attach()}>
+          {phase==="selected"&&<Button type="button" className="min-h-11 max-w-full whitespace-normal" disabled={!policy?.uploadAvailable} onClick={async()=>{await attach();}}>
             {tr("Upload and verify file","העלאת הקובץ ואימותו","Μεταφόρτωση και επαλήθευση αρχείου")}
           </Button>}
-          {phase==="verify"&&<Button type="button" className="min-h-11 max-w-full whitespace-normal" disabled={!policy} onClick={()=>void attach(true)}>
+          {phase==="verify"&&<Button type="button" className="min-h-11 max-w-full whitespace-normal" disabled={!policy} onClick={async()=>{await attach(true);}}>
             {tr("Verify upload again","אימות ההעלאה מחדש","Επαλήθευση μεταφόρτωσης ξανά")}
           </Button>}
           {(file&&phase!=="attached"||phase==="failed")&&<Button type="button" variant="outline" className="min-h-11 max-w-full whitespace-normal" onClick={clear}>

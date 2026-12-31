@@ -70,7 +70,8 @@ export function ManageCampaigns({campaigns,onChanged,onShowReplies}:{campaigns:I
   const [trigger,setTrigger]=useState<Trigger|null>(null);const [advanced,setAdvanced]=useState<Record<string,string>>({});const [webhookMode,setWebhookMode]=useState<WebhookMode>("keep");const [webhookUrl,setWebhookUrl]=useState("");const [webhookSecret,setWebhookSecret]=useState("");
   const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");const [confirm,setConfirm]=useState(false);
   const selected=campaigns.find(c=>c.id===id);
-  const mediaPolicyQuery=useCampaignMediaPolicy(!!id),mediaPolicy=mediaPolicyQuery.policy;
+  const mediaPolicyQuery=useCampaignMediaPolicy(!!id);
+  const mediaPolicy=mediaPolicyQuery.policy;
   const [mediaPending,setMediaPending]=useState<Record<string,boolean>>({});
   const anyMediaPending=Object.values(mediaPending).some(Boolean);
   function updateMediaPending(key:string,pending:boolean){setMediaPending(old=>old[key]===pending?old:{...old,[key]:pending});}

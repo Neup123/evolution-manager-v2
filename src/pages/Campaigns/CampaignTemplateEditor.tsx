@@ -19,7 +19,8 @@ export function CampaignTemplateEditor({language, name, template, optOutLine, st
   const { i18n } = useTranslation();
   const tr = (en: string, he: string, el: string) => variableText(i18n.language, en, he, el);
   const { query, recipientVariables, advancedVariables, variableLabel, variableExample, previewVariable } = useVariableCatalog();
-  const messageType=campaignTemplateType(template),mediaCaption=messageType!==null&&messageType!=="text";
+  const messageType=campaignTemplateType(template);
+  const mediaCaption=messageType!==null&&messageType!=="text";
   const textLabel=mediaCaption?tr("Caption","כיתוב","Λεζάντα"):name;
   const textarea = useRef<HTMLTextAreaElement>(null);
   const selection = useRef<{start: number; end: number} | null>(null);
