@@ -235,6 +235,7 @@ export default function Campaigns() {
   const statuses=useQuery({queryKey:["campaign-statuses",active?.campaignId],enabled:!!active,retry:false,queryFn:()=>campaignResults.statuses(active!.campaignId)});
   const outcomes=useQuery({queryKey:["campaign-outcomes",active?.campaignId,active?.phone],enabled:!!active,retry:false,queryFn:()=>campaignResults.outcome(active!.campaignId,active!.phone)});
   const stats=useQuery({queryKey:["campaign-stats",statsId],enabled:view==="statistics"&&!!statsId,retry:false,queryFn:()=>campaignResults.stats(statsId)});
+  const timelineMax=(stats.data?.timeline??[]).reduce((max,day)=>Math.max(max,day.sent,day.replied,day.optedOut,day.successes),1);
   const current=outcomes.data?.current;
   const [actor,setActor]=useState("");
   const [edits,setEdits]=useState<Record<string,{statusId:string;note:string}>>({});
@@ -335,7 +336,7 @@ export default function Campaigns() {
           ["successes",tr("Successful","הצלחות","Επιτυχίες")],
         ] as const;
         return <div key={day.day}><time dateTime={day.day}><bdi>{date}</bdi></time>
-          {metrics.map(([key,label])=><div key={key}>{label} <progress aria-label={label+" · "+date} max={Math.max(1,...stats.data!.timeline.map(item=>item[key]))} value={day[key]}/> {day[key]}</div>)}
+          {metrics.map(([key,label])=><div key={key}>{label} <progress aria-label={label+" · "+date} max={timelineMax} value={day[key]} aria-valuetext={day[key].toLocaleString(i18n.language)}/> {day[key]}</div>)}
         </div>;
       })}
       <div aria-label={tr("Results exports","ייצוא תוצאות","Εξαγωγές αποτελεσμάτων")} role="group" className="flex flex-wrap gap-2"><Button className="min-h-11" onClick={()=>download("csv")}>{tr("Export CSV","ייצוא CSV","Εξαγωγή CSV")}</Button><Button className="min-h-11" onClick={()=>download("json")}>{tr("Export JSON","ייצוא JSON","Εξαγωγή JSON")}</Button></div></>:<p>{statsId?unavailable:tr("No campaign selected.","לא נבחר קמפיין.","Δεν επιλέχθηκε καμπάνια.")}</p>}

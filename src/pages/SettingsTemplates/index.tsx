@@ -112,20 +112,20 @@ export default function SettingsTemplates() {
         </div>
       )}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent dir={i18n.dir()} lang={i18n.language} closeLabel={tr("Close", "סגירה", "Κλείσιμο")} className="block max-h-[calc(100dvh-2rem)] overflow-hidden p-0 sm:max-w-5xl [&_[data-slot=dialog-close]]:min-h-12 [&_[data-slot=dialog-close]]:min-w-12 [&_[data-slot=dialog-close]]:grid [&_[data-slot=dialog-close]]:place-items-center">
-          <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain p-4 sm:p-6">
-          <DialogHeader className="mb-4 pe-12 text-start sm:text-start">
+        <DialogContent dir={i18n.dir()} lang={i18n.language} closeLabel={tr("Close", "סגירה", "Κλείσιμο")} className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl [&_[data-slot=dialog-close]]:min-h-12 [&_[data-slot=dialog-close]]:min-w-12 [&_[data-slot=dialog-close]]:grid [&_[data-slot=dialog-close]]:place-items-center">
+          <DialogHeader className="min-h-20 shrink-0 border-b px-4 py-4 pe-20 text-start sm:px-6 sm:pe-20 sm:text-start">
             <DialogTitle>{editing ? tr("Edit template", "עריכת תבנית", "Επεξεργασία προτύπου") : tr("New template", "תבנית חדשה", "Νέο πρότυπο")}</DialogTitle>
             <DialogDescription>{tr("Configure shared local cache and Automation Safety settings visually.", "הגדירו את המטמון המקומי ואת מדיניות הבטיחות המשותפת.", "Ορίστε την κοινή τοπική cache και την πολιτική ασφάλειας αυτοματισμών.")}</DialogDescription>
           </DialogHeader>
-          <SettingsTemplateForm template={editing} busy={busy} onCancel={() => setOpen(false)} onSave={save}
-            lookup={{
-              instances: instances.map(instance => ({ id: instance.id, name: instance.profileName ? instance.profileName + " (" + instance.name + ")" : instance.name })),
-              instanceId: source?.id ?? "", onInstanceChange: setSourceId,
-              targets: targets.data ?? [], loading: targets.isLoading, failed: targets.isError,
-              methods: cacheMethods.data ?? [],
-            }}
-          />
+          <div data-slot="settings-template-scroll" className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
+            <SettingsTemplateForm template={editing} busy={busy} onCancel={() => setOpen(false)} onSave={save}
+              lookup={{
+                instances: instances.map(instance => ({ id: instance.id, name: instance.profileName ? instance.profileName + " (" + instance.name + ")" : instance.name })),
+                instanceId: source?.id ?? "", onInstanceChange: setSourceId,
+                targets: targets.data ?? [], loading: targets.isLoading, failed: targets.isError,
+                methods: cacheMethods.data ?? [],
+              }}
+            />
           </div>
         </DialogContent>
       </Dialog>

@@ -78,10 +78,13 @@ for (const locale of locales) test("issue 185 visual audit: " + locale.code, asy
     const breakdown=stats.getByRole("region",{name:locale.byNumber});
     await expect(breakdown.getByText("Number A",{exact:true}).filter({visible:true})).toBeVisible();
     await expect(breakdown.getByText(locale.successful,{exact:true}).filter({visible:true})).toBeVisible();
-    await expect(stats.getByRole("progressbar",{name:new RegExp("^"+locale.optedOut+" · ")})).toBeVisible();
+    const optOutBar=stats.getByRole("progressbar",{name:new RegExp("^"+locale.optedOut+" · ")});
+    await expect(optOutBar).toBeVisible();
+    await expect(optOutBar).toHaveAttribute("value","1");
     for(const bar of await stats.getByRole("progressbar").all()){
       const name=(await bar.getAttribute("aria-label")) ?? "";
       expect(name).not.toMatch(/optedOut|\d{4}-\d{2}-\d{2}/);
+      await expect(bar).toHaveAttribute("max","2");
     }
     const exports=stats.getByRole("group",{name:locale.export});
     for(const button of await exports.getByRole("button").all()) await touch(button,width);
@@ -154,13 +157,22 @@ for (const locale of locales) test("issue 185 visual audit: " + locale.code, asy
     await touch(open,width);
     await open.click();
     await expect(dialog).toHaveAttribute("dir",locale.dir);
+    const close=dialog.getByRole("button",{name:locale.close,exact:true});
+    const formScroller=dialog.locator('[data-slot="settings-template-scroll"]');
+    const expectSeparateClose=async()=>{
+      await touch(close,width);
+      await expect.poll(async()=>{
+        const [button,scroller]=await Promise.all([close.boundingBox(),formScroller.boundingBox()]);
+        return !!button && !!scroller && button.y+button.height<=scroller.y;
+      }).toBe(true);
+    };
+    await expectSeparateClose();
     const heading=dialog.getByRole("heading",{name:locale.safety,exact:true});
     await heading.evaluate(el=>el.scrollIntoView({block:"start"}));
     await expect(heading).toBeInViewport();
     await expect(dialog.getByRole("button",{name:locale.manualLookup,exact:true})).toHaveCount(2);
     await page.screenshot({path:"screenshots/185-safety-form-"+language+"-"+width+".png"});
-    const close=dialog.getByRole("button",{name:locale.close,exact:true});
-    await touch(close,width);
+    await expectSeparateClose();
     await close.click();
     await expect(dialog).toBeHidden();
     await open.click();
@@ -170,6 +182,8 @@ for (const locale of locales) test("issue 185 visual audit: " + locale.code, asy
     const cancel=dialog.getByRole("button",{name:locale.cancel,exact:true});
     const save=dialog.getByRole("button",{name:locale.save,exact:true});
     await cancel.scrollIntoViewIfNeeded();
+    await expect.poll(()=>formScroller.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+    await expectSeparateClose();
     await touch(cancel,width); await touch(save,width);
     await page.screenshot({path:"screenshots/185-safety-footer-"+language+"-"+width+".png"});
     if(width!==1280){
