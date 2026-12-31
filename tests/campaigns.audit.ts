@@ -20,7 +20,7 @@ async function initialize(page: Page, locale: string) {
   await page.route("**/campaigns/*/replies", route=>route.fulfill({json:{conversations:[]}}));
   await page.route("**/campaigns/*/replies/initialize-outcomes", route=>route.fulfill({status:204}));
   await page.route("**/campaigns/demo", route=>route.fulfill({json:{id:"demo",name:"Campaign audit",state:"draft",templates:{en:{text:"Hello"}},variableDefaults:{},defaultDailyCap:25,sendingWindow:{startHour:9,endHour:22}}}));
-  await page.route("**/campaigns/demo/stats", route=>route.fulfill({json:{totals,outcomes:[],byInstance:[{...totals,instanceId:"sender-a"}],byLanguage:[{...totals,language:"he"}],timeSeries:[{date:day,sent:2,replied:1,optOuts:1,successes:1}]}}));
+  await page.route("**/campaigns/demo/stats", route=>route.fulfill({json:{totals,outcomes:[{statusId:null,name:"Unmarked",color:null,count:1,rate:.5},{statusId:"custom",name:"Custom appointment",color:"#16804b",count:1,rate:.5}],byInstance:[{...totals,instanceId:"sender-a"}],byLanguage:[{...totals,language:"he"}],timeSeries:[{date:day,sent:2,replied:1,optOuts:1,successes:1}]}}));
   await page.route("**/campaigns/demo/preview", route=>route.fulfill({json:{
     asOf:iso,recipientCount:2,assignedCount:1,
     assignments:[
@@ -76,6 +76,9 @@ for (const locale of locales) test("issue 185 visual audit: " + locale.code, asy
     await tabs.nth(2).click();
     const stats=page.getByRole("region",{name:locale.stats});
     const breakdown=stats.getByRole("region",{name:locale.byNumber});
+    const unmarked=language==="he"?"טרם סומן":language==="el"?"Χωρίς σήμανση":"Unmarked";
+    await expect(stats.getByText(unmarked+": 1 · 50%",{exact:true})).toBeVisible();
+    await expect(stats.getByText("Custom appointment: 1 · 50%",{exact:true})).toBeVisible();
     await expect(breakdown.getByText("Number A",{exact:true}).filter({visible:true})).toBeVisible();
     await expect(breakdown.getByText(locale.successful,{exact:true}).filter({visible:true})).toBeVisible();
     const optOutBar=stats.getByRole("progressbar",{name:new RegExp("^"+locale.optedOut+" · ")});

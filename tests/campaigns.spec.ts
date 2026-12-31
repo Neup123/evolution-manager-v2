@@ -137,7 +137,7 @@ test("configured outcome and results controls render and download in the manager
   await page.setViewportSize({width:390,height:844});
   const save=await page.getByRole("button",{name:"Save outcome"}).boundingBox();
   const actor=await page.getByLabel("Marked by").boundingBox();
-  expect(Math.abs(save!.y-actor!.y)).toBeLessThan(12);
+  expect(actor!.width).toBeGreaterThanOrEqual(140); expect(actor!.height).toBeGreaterThanOrEqual(44); expect(save!.height).toBeGreaterThanOrEqual(44); expect(save!.x+save!.width).toBeLessThanOrEqual(391);
   await page.screenshot({path:"screenshots/manager-mobile-outcome.png",fullPage:true});
   await page.setViewportSize({width:1440,height:1000});
   await page.screenshot({path:"screenshots/manager-outcome-picker.png",fullPage:true});
@@ -428,6 +428,11 @@ test("unread filter uses each sending number's chat count and handles unknown da
   await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(1);
   await page.getByRole("button",{name:"Clear filters",exact:true}).click();
   await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(2);
+  await page.locator("button:has(svg.lucide-languages)").click();await page.getByRole("menuitem",{name:"Ελληνικά"}).click();
+  await page.getByLabel("Μη αναγνωσμένα",{exact:true}).check();
+  await expect(page.getByText("Η κατάσταση μη αναγνωσμένων δεν είναι διαθέσιμη για ορισμένες συνομιλίες· εξαιρούνται από αυτό το φίλτρο.")).toBeVisible();
+  await expect(page.getByRole("button",{name:"Ανανέωση μετρήσεων μη αναγνωσμένων"})).toBeVisible();
+  await expect(page.getByText("Unread counts are for the whole chat. Opening a conversation here does not mark it read.")).toHaveCount(0);
 });
 
 test("variable picker uses field catalog and saved contact values without sending",async({page})=>{
@@ -1100,6 +1105,12 @@ test("operator reviews pauses and reconciles held follow-ups safely",async({page
   const section=page.getByRole("region",{name:"Safety review"});await section.getByRole("button",{name:"Review number holds and follow-ups"}).click();
   await section.getByRole("button",{name:"Review release pause"}).click();
   await section.getByLabel("Operator").fill("Reviewer");await section.getByLabel("Evidence and reason").fill("Reviewed recorded evidence");
+  const toggle=section.getByRole("button",{name:"Review number holds and follow-ups"});
+  await toggle.click();await toggle.click();
+  await expect(section.getByRole("group",{name:"Confirm safety review"})).toHaveCount(0);expect(writes).toEqual([]);
+  await section.getByRole("button",{name:"Review release pause"}).click();
+  await expect(section.getByLabel("Operator")).toHaveValue("");await expect(section.getByLabel("Evidence and reason")).toHaveValue("");
+  await section.getByLabel("Operator").fill("Reviewer");await section.getByLabel("Evidence and reason").fill("Reviewed recorded evidence");
   await section.getByRole("button",{name:"Confirm action"}).click();await expect(section.getByRole("status")).toContainText("Opt-out threshold crossed");
   await section.getByRole("button",{name:"Review release",exact:true}).click();
   await section.getByLabel("Operator").fill("Reviewer");await section.getByLabel("Evidence and reason").fill("Verified all observations independently");
@@ -1109,6 +1120,7 @@ test("operator reviews pauses and reconciles held follow-ups safely",async({page
   await section.getByRole("button",{name:"Review skip"}).click();await section.getByLabel("Operator").fill("Reviewer");await section.getByLabel("Evidence and reason").fill("No reliable identity available");
   await section.getByRole("button",{name:"Confirm action"}).click();await expect(section.getByText("No held follow-ups.")).toBeVisible();
   expect(writes[2]).toMatchObject({campaignId:"c",phone:"+12025550101",action:"skip"});
+  await expect(section.getByRole("status")).toContainText("Recorded: Skipped");
 });
 
 test("operator verifies an unattributed observation against recorded archive evidence",async({page})=>{

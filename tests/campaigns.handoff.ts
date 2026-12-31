@@ -37,6 +37,7 @@ const names = {
   "Add quick reply": ["הוספת תשובה מהירה", "Προσθήκη γρήγορης απάντησης"],
   "Remove quick reply: ": ["הסרת תשובה מהירה: ", "Αφαίρεση γρήγορης απάντησης: "],
   "Retro-match messages": ["התאמת הודעות קודמות", "Αντιστοίχιση προηγούμενων μηνυμάτων"],
+  "Sent message matches table": ["טבלת התאמות הודעות שנשלחו", "Πίνακας αντιστοίχισης απεσταλμένων"],
   "Preview matches": ["תצוגת התאמות", "Προεπισκόπηση αντιστοιχιών"],
   "Add selected as already sent": ["הוספת הנבחרים כהודעות שנשלחו", "Προσθήκη επιλεγμένων ως ήδη σταλμένων"],
   "Send from": ["שליחה מ־", "Αποστολή από"],
@@ -180,11 +181,17 @@ for(const locale of ["en","he","el"] as const)test("campaign handoff populated s
       expect(box).not.toBeNull();expect(box!.width).toBeGreaterThanOrEqual(44);expect(box!.height).toBeGreaterThanOrEqual(44);expect(box!.x).toBeGreaterThanOrEqual(-1);expect(box!.x+box!.width).toBeLessThanOrEqual(width+1);
     }
     expect((await composer.boundingBox())!.width).toBeGreaterThanOrEqual(140);
+    expect((await label("Marked by").boundingBox())!.width).toBeGreaterThanOrEqual(140);
+    await expect(page.getByRole("log")).toContainText("Demo campaign");
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
     await button("Back").click();await expect(search).toHaveValue("Miriam");await row.click();await expect(composer).toHaveValue("Synthetic unsent draft");
 
     await nav(5).click();const retro=region("Retro-match messages");await capture("retro-match-initial",button("Preview matches",retro));
     await button("Preview matches",retro).click();const checkbox=retro.getByRole("checkbox").first();await capture("retro-match-preview",checkbox);
+    const matches=retro.getByRole("region",{name:t("Sent message matches table")});await expect(matches).toHaveAttribute("tabindex","0");
+    const selectionBox=await checkbox.locator("xpath=..").boundingBox();expect(selectionBox!.width).toBeGreaterThanOrEqual(44);expect(selectionBox!.height).toBeGreaterThanOrEqual(44);
+    if(await matches.evaluate(el=>el.scrollWidth>el.clientWidth+1)){await matches.focus();await expect(matches).toBeFocused();await matches.evaluate(el=>{el.scrollLeft=getComputedStyle(el).direction==="rtl"?-el.scrollWidth:el.scrollWidth;});expect(await matches.evaluate(el=>Math.abs(el.scrollLeft))).toBeGreaterThan(0);await page.screenshot({path:`screenshots/handoff-retro-match-end-${locale}-${width}.png`});await matches.evaluate(el=>{el.scrollLeft=0;});}
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
     await checkbox.check();await capture("retro-match-selected",retro.getByRole("button",{name:t("Add selected as already sent")+" (1)",exact:true}));
     expect(captured.size).toBe(25);expect(writes).toEqual([]);
   }
