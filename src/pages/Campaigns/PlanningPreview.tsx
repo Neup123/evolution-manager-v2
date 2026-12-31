@@ -18,7 +18,7 @@ export function PlanningPreview({campaigns}:{campaigns:{id:string;name:string}[]
     return data;
   }});
   const definition=useQuery({queryKey:["campaign-schedule",id],enabled:!!id,retry:false,queryFn:async()=>{const {data}=await apiGlobal.get("/campaigns/"+encodeURIComponent(id));return data as {startDate?:string;endDate?:string;sendingWindow?:{startHour:number;endHour:number}};}});
-  return <section aria-label="Planning preview" className="space-y-4">
+  return <section aria-label="Planning preview" className="min-w-0 max-w-full space-y-4">
     <h2 className="font-semibold">{tr("Planning preview", "תצוגה מקדימה של התכנון", "Προεπισκόπηση προγραμματισμού")}</h2>
     <p className="text-sm text-muted-foreground">{tr("Read-only snapshot. Assignments are not locked and may change before sending.", "תמונת מצב לקריאה בלבד. השיוכים אינם נעולים ועשויים להשתנות לפני השליחה.", "Στιγμιότυπο μόνο για ανάγνωση. Οι αναθέσεις μπορεί να αλλάξουν πριν από την αποστολή.")}</p>
     <p className="text-sm text-muted-foreground">{safetyNotice}</p>
