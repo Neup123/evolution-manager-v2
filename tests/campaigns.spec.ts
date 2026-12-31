@@ -398,7 +398,7 @@ test("campaign filter isolates conversations and persists",async({page})=>{
 
 test("unread filter uses each sending number's chat count and handles unknown data",async({page})=>{
   await page.addInitScript(()=>{const key="campaign.replyFilters.v1:"+location.origin;if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({repliedOnly:false}));});
-  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");if(!localStorage.getItem("i18nextLng"))localStorage.setItem("i18nextLng","en-US");});
   const threads=[{phone:"+12025550101",instanceId:"a"},{phone:"+12025550102",instanceId:"a"},{phone:"+12025550101",instanceId:"b"},{phone:"+12025550103",instanceId:"a"}].map(row=>({...row,campaignId:"demo",language:"en",optedOut:false,replies:[]}));
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"},{id:"b",name:"Number B"}]}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
@@ -428,7 +428,10 @@ test("unread filter uses each sending number's chat count and handles unknown da
   await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(1);
   await page.getByRole("button",{name:"Clear filters",exact:true}).click();
   await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(2);
-  await page.locator("button:has(svg.lucide-languages)").click();await page.getByRole("menuitem",{name:"Ελληνικά"}).click();
+  await page.locator("button:has(svg.lucide-languages)").click();
+  await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded"}),page.getByRole("menuitem",{name:"Ελληνικά"}).click()]);
+  await page.getByRole("button",{name:"Απαντήσεις",exact:true}).click();
+  await expect(page.getByRole("navigation",{name:"Προβολές καμπάνιας"})).toBeVisible();
   await page.getByLabel("Μη αναγνωσμένα",{exact:true}).check();
   await expect(page.getByText("Η κατάσταση μη αναγνωσμένων δεν είναι διαθέσιμη για ορισμένες συνομιλίες· εξαιρούνται από αυτό το φίλτρο.")).toBeVisible();
   await expect(page.getByRole("button",{name:"Ανανέωση μετρήσεων μη αναγνωσμένων"})).toBeVisible();
