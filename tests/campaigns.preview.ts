@@ -258,10 +258,10 @@ test("planning selector and localized retry work at mobile, tablet and desktop w
   await page.goto("/manager/campaigns");
   for(const [lang,title,selector,retry,capacity,creation] of [["en-US","Planning preview","Preview campaign","Retry","Sending number capacity","Campaign template draft"],["he","תצוגה מקדימה של התכנון","קמפיין לתצוגה","נסה שוב","קיבולת מספרים שולחים","טיוטת תבנית קמפיין"],["el","Προεπισκόπηση προγραμματισμού","Καμπάνια προεπισκόπησης","Δοκιμή ξανά","Χωρητικότητα αριθμών αποστολής","Πρόχειρο προτύπου καμπάνιας"]]){
     await page.evaluate(value=>localStorage.setItem("i18nextLng",value),lang); await page.reload();
-    await page.getByRole("navigation",{name:"Campaign views"}).getByRole("button").nth(4).click();
+    await page.getByRole("navigation",{name:lang==="he"?"תצוגות קמפיין":lang==="el"?"Προβολές καμπάνιας":"Campaign views"}).getByRole("button").nth(4).click();
     await expect(page.getByRole("heading",{name:title,exact:true})).toBeVisible();
     const select=page.getByLabel(selector,{exact:true});
-    await expect(page.getByRole("region",{name:"Planning preview"}).locator('bdi[dir="ltr"]').filter({hasText:"09:00–22:00"})).toBeVisible();
+    await expect(page.getByRole("region",{name:title}).locator('bdi[dir="ltr"]').filter({hasText:"09:00–22:00"})).toBeVisible();
     for(const width of [360,768,1280]){
       await page.setViewportSize({width,height:900});
       if(width>=768)await expect(page.getByText(lang==="he"?"כל הזכויות שמורות":lang==="el"?"Με την επιφύλαξη κάθε δικαιώματος":"All rights reserved",{exact:false})).toBeVisible();
@@ -287,7 +287,7 @@ test("planning selector and localized retry work at mobile, tablet and desktop w
     fail=false; await page.getByRole("button",{name:retry,exact:true}).click();
     await expect(page.locator("time")).toBeVisible();
     await expect(page.getByRole("heading",{name:capacity,exact:true})).toBeVisible();
-    const capTable=page.getByRole("region",{name:"Capacity table"});
+    const capTable=page.getByRole("region",{name:lang==="he"?"טבלת קיבולת":lang==="el"?"Πίνακας χωρητικότητας":"Capacity table"});
     await expect(capTable.getByRole("row")).toHaveCount(2);
     await expect(page.getByRole("row").filter({hasText:"+302101234567"})).toContainText(lang==="he"?"חדש":lang==="el"?"Νέα επαφή":"New");
     const excluded=page.getByRole("row").filter({hasText:"+302101234568"});
@@ -295,14 +295,14 @@ test("planning selector and localized retry work at mobile, tablet and desktop w
     await expect(excluded).toContainText(lang==="he"?"מכסת מספר":lang==="el"?"Όριο αριθμού":"Number cap");
     await expect(excluded).toContainText(lang==="he"?"לא דווח שולח קודם":lang==="el"?"Δεν αναφέρθηκε προηγούμενος αποστολέας":"No previous sender reported");
     for(const width of [360,768,1280]){await page.setViewportSize({width,height:900});await page.screenshot({path:`screenshots/manager-planning-localized-${lang}-${width}.png`,fullPage:true});}
-    await page.getByRole("navigation",{name:"Campaign views"}).getByRole("button").nth(3).click();
+    await page.getByRole("navigation",{name:lang==="he"?"תצוגות קמפיין":lang==="el"?"Προβολές καμπάνιας":"Campaign views"}).getByRole("button").nth(3).click();
     await expect(page.getByRole("heading",{name:creation,exact:true})).toBeVisible();
-    const draft=page.getByRole("region",{name:"Campaign creation draft"});
+    const draft=page.getByRole("region",{name:lang==="he"?"טיוטת קמפיין":lang==="el"?"Πρόχειρο καμπάνιας":"Campaign creation draft"});
     await expect(draft.getByText(lang==="he"?"רשימת נמענים מיובאת":lang==="el"?"Εισαγόμενη λίστα παραληπτών":"Imported recipient list",{exact:true})).toBeVisible();
     await expect(draft.getByLabel(lang==="he"?"שפת הנמען":lang==="el"?"Γλώσσα παραλήπτη":"Recipient language",{exact:true})).toBeVisible();
     for(const width of [360,768,1280]){await page.setViewportSize({width,height:900});await page.screenshot({path:`screenshots/manager-creation-localized-${lang}-${width}.png`,fullPage:true});}
     if(lang==="el"){
-      await page.getByRole("navigation",{name:"Campaign views"}).getByRole("button").nth(0).click();
+      await page.getByRole("navigation",{name:lang==="he"?"תצוגות קמפיין":lang==="el"?"Προβολές καμπάνιας":"Campaign views"}).getByRole("button").nth(0).click();
       const manage=page.getByRole("region",{name:"Διαχείριση καμπανιών"});
       await manage.getByLabel("Καμπάνια",{exact:true}).selectOption("demo");
       for(const width of [360,768,1280]){
