@@ -50,8 +50,8 @@ function Header({ instanceId }: { instanceId?: string }) {
       </div>
 
       <Dialog onOpenChange={setLogoutConfirmation} open={logoutConfirmation}>
-        <DialogContent onCloseAutoFocus={event => { if (logoutOpener.current?.isConnected) { event.preventDefault(); logoutOpener.current.focus({ preventScroll: true }); } }} closeLabel={i18n.language.toLowerCase().startsWith('he') ? 'סגירה' : i18n.language.toLowerCase().startsWith('el') ? 'Κλείσιμο' : 'Close'} className="[&_[data-slot=dialog-close]]:min-h-12 [&_[data-slot=dialog-close]]:min-w-12">
-          <DialogHeader>
+        <DialogContent dir={i18n.dir()} lang={i18n.language} onCloseAutoFocus={event => { if (logoutOpener.current?.isConnected) { event.preventDefault(); logoutOpener.current.focus({ preventScroll: true }); } }} closeLabel={i18n.language.toLowerCase().startsWith('he') ? 'סגירה' : i18n.language.toLowerCase().startsWith('el') ? 'Κλείσιμο' : 'Close'} className="[&_[data-slot=dialog-close]]:min-h-12 [&_[data-slot=dialog-close]]:min-w-12">
+          <DialogHeader className="text-start sm:text-start pe-12">
             <DialogTitle>{t("header.logout.title")}</DialogTitle>
             <DialogDescription>{t("header.logout.description")}</DialogDescription>
           </DialogHeader>

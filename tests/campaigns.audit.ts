@@ -68,7 +68,7 @@ for (const locale of locales) test("issue 185 visual audit: " + locale.code, asy
     const signOut=page.locator("header").first().getByRole("button",{name:language==="he"?"התנתקות":language==="el"?"Αποσύνδεση":"Sign out",exact:true});
     const signDialog=page.getByRole("dialog");
     for(const exit of ["close","escape","outside","cancel"]){
-      await signOut.focus();await page.keyboard.press("Enter");await expect(signDialog).toBeVisible();
+      await signOut.focus();await page.keyboard.press("Enter");await expect(signDialog).toBeVisible();await expect(signDialog).toHaveAttribute("dir",locale.dir);
       if(exit==="close")await signDialog.getByRole("button",{name:locale.close,exact:true}).click();
       else if(exit==="escape")await page.keyboard.press("Escape");
       else if(exit==="outside")await page.mouse.click(1,1);
