@@ -1,11 +1,11 @@
 import { apiGlobal } from "./api";
 
 export type CampaignMessage = { id: string; messageId?: string; direction: "inbound" | "outbound" | "unknown"; text: string; createdAt: string; campaignStart?: boolean };
-export type CampaignThread = { campaignId: string; phone: string; instanceId: string; language: string; name?: string | null; searchNames?: string[]; outcomeStatusId?: string | null; outcomeStatusName?: string | null; optedOut: boolean; replied?: boolean; replyEvidence?: "attributed" | "activity" | null; replies: CampaignMessage[]; campaignMessageId?: string; sentAt?: string };
+export type CampaignThread = { campaignId: string; phone: string; instanceId: string; language: string; name?: string | null; searchNames?: string[]; outcomeStatusId?: string | null; outcomeStatusName?: string | null; outcomeStatusSource?: "operator" | "legacy-automatic" | null; outcomeLabelPending?: boolean; optedOut: boolean; replied?: boolean; replyEvidence?: "attributed" | "activity" | null; replies: CampaignMessage[]; campaignMessageId?: string; sentAt?: string };
 export type OutcomeStatus = { id: string; name: string; color: string; countsAsSuccess: boolean };
-export type OutcomeRow = { phone: string; statusId: string; note?: string; markedBy?: string; markedAt?: string };
+export type OutcomeRow = { phone: string; statusId: string; note?: string; markedBy?: string; markedAt?: string; source?: "operator" };
 export type Totals = { recipients: number; sent: number; failed: number; replied: number; optedOut: number; successes: number };
-export type CampaignStats = { totals: Totals; byStatus: { status: OutcomeStatus; count: number; rate: number }[]; bySender: { label: string; totals: Totals }[]; byLanguage: { label: string; totals: Totals }[]; timeline: { day: string; sent: number; replied: number; optedOut: number; successes: number }[] };
+export type CampaignStats = { totals: Totals; byStatus: { status: Omit<OutcomeStatus,"id">&{id:string|null}; count: number; rate: number }[]; bySender: { label: string; totals: Totals }[]; byLanguage: { label: string; totals: Totals }[]; timeline: { day: string; sent: number; replied: number; optedOut: number; successes: number }[] };
 export async function discoverCampaigns(): Promise<{id:string;name?:string;state?:string}[]> {
   const {data}=await apiGlobal.get("/campaigns/");
   if(!Array.isArray(data?.campaigns))throw new Error("Invalid campaign catalog");
@@ -14,8 +14,7 @@ export async function discoverCampaigns(): Promise<{id:string;name?:string;state
 const base = (id: string) => "/campaigns/" + encodeURIComponent(id);
 export const threadKey = (row: CampaignThread) => JSON.stringify([row.campaignId,row.instanceId,row.phone]);
 export async function listCampaignReplies(id: string): Promise<CampaignThread[]> {
-  // Explicit guarded initialization for legacy/confirmed sends; ordinary readback does not write.
-  await apiGlobal.post(base(id)+"/replies/initialize-outcomes");
+  // Reply/outcome presentation is a pure projection of actual inbound evidence.
   return readCampaignReplies(id);
 }
 export async function readCampaignReplies(id: string): Promise<CampaignThread[]> {
@@ -55,10 +54,10 @@ export const campaignResults = {
     type WireTotals=Omit<Totals,"optedOut">&{optOuts:number};
     const totals=(t:WireTotals):Totals=>({recipients:t.recipients,sent:t.sent,failed:t.failed,replied:t.replied,optedOut:t.optOuts,successes:t.successes});
     const wire=data as {totals:WireTotals;outcomes:{statusId:string|null;name:string;color:string|null;count:number;rate:number}[];byInstance:(WireTotals&{instanceId:string})[];byLanguage:(WireTotals&{language:string})[];timeSeries:{date:string;sent:number;replied:number;optOuts:number;successes:number}[]};
-    return {totals:totals(wire.totals),byStatus:wire.outcomes.map(s=>({status:{id:s.statusId??"unmarked",name:s.name,color:s.color??"#64748b",countsAsSuccess:false},count:s.count,rate:s.rate*100})),bySender:wire.byInstance.map(s=>({label:s.instanceId,totals:totals(s)})),byLanguage:wire.byLanguage.map(s=>({label:s.language,totals:totals(s)})),timeline:wire.timeSeries.map(s=>({day:s.date,sent:s.sent,replied:s.replied,optedOut:s.optOuts,successes:s.successes}))};
+    return {totals:totals(wire.totals),byStatus:wire.outcomes.map(s=>({status:{id:s.statusId,name:s.name,color:s.color??"#64748b",countsAsSuccess:false},count:s.count,rate:s.rate*100})),bySender:wire.byInstance.map(s=>({label:s.instanceId,totals:totals(s)})),byLanguage:wire.byLanguage.map(s=>({label:s.language,totals:totals(s)})),timeline:wire.timeSeries.map(s=>({day:s.date,sent:s.sent,replied:s.replied,optedOut:s.optOuts,successes:s.successes}))};
   },
   async statuses(id:string):Promise<OutcomeStatus[]> { return (await apiGlobal.get(base(id)+"/outcome-statuses")).data; },
-  async outcome(id:string,phone:string):Promise<{current:OutcomeRow|null;history:OutcomeRow[]}> { return (await apiGlobal.get(base(id)+"/recipients/"+encodeURIComponent(phone)+"/outcome")).data; },
+  async outcome(id:string,phone:string):Promise<{current:OutcomeRow|null;effectiveCurrent?:OutcomeRow|null;history:OutcomeRow[];outcomeStatusSource?:"operator"|"legacy-automatic"|null;outcomeLabelPending?:boolean}> { return (await apiGlobal.get(base(id)+"/recipients/"+encodeURIComponent(phone)+"/outcome")).data; },
   async mark(id:string,phone:string,statusId:string,note:string,markedBy:string) { await apiGlobal.post(base(id)+"/recipients/"+encodeURIComponent(phone)+"/outcome",{statusId,note,markedBy}); },
   async download(id:string,format:"csv"|"json") {
     const {data}=await apiGlobal.get(base(id)+"/results?format="+format,{responseType:"blob"});

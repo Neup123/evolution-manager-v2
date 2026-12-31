@@ -26,6 +26,8 @@ export type AutomationSafetySettings = {
 };
 
 export type MistakesGeneratorSettings = {
+  mode?: "probability" | "cumulative";
+  charactersPerMistake?: number;
   enabled: boolean;
   minLetters: number;
   maxLetters: number;

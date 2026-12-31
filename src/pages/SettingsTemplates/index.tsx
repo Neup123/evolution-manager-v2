@@ -32,11 +32,11 @@ export default function SettingsTemplates() {
     setEditing(item ?? null);
     setOpen(true);
   };
-  const save = async (value: { name: string; settings: SettingsTemplate["settings"] }) => {
+  const save = async (value: { name: string; settings: SettingsTemplate["settings"]; settingsChanged: boolean }) => {
     try {
       setBusy(true);
-      if (editing) await actions.edit({ templateId: editing.id, ...value });
-      else await actions.create(value);
+      if (editing) await actions.edit({ templateId: editing.id, name: value.name, ...(value.settingsChanged ? { settings: value.settings } : {}) });
+      else await actions.create({ name: value.name, settings: value.settings });
       toast.success(editing ? tr("Template updated", "התבנית עודכנה", "Το πρότυπο ενημερώθηκε") : tr("Template created", "התבנית נוצרה", "Το πρότυπο δημιουργήθηκε"));
       setOpen(false);
     } catch {

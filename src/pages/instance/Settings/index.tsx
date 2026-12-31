@@ -21,7 +21,7 @@ import { useFetchSettings } from "@/lib/queries/instance/settingsFind";
 import { Settings as SettingsType } from "@/types/evolution.types";
 
 import { MistakesGeneratorFields } from "@/components/settings/MistakesGeneratorFields";
-import { mistakesFields, mistakesBounds, mistakesBoundsError, readMistakesFields, serializeMistakesFields } from "@/lib/mistakes-settings";
+import { mistakesFields, mistakesBounds, mistakesBoundsError, mistakesFieldsChanged, readMistakesFields, serializeMistakesFields } from "@/lib/mistakes-settings";
 
 const FormSchema = z.object({
   rejectCall: z.boolean(),
@@ -35,15 +35,18 @@ const FormSchema = z.object({
 }).refine(mistakesBounds, mistakesBoundsError);
 
 function Settings() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.language.toLowerCase().split("-")[0];
+  const tr = (en: string, he: string, el: string) => language === "he" ? he : language === "el" ? el : en;
   const [updating, setUpdating] = useState(false);
 
   const { instance } = useInstance();
   const { updateSettings } = useManageInstance();
-  const { data: settings, isLoading: loading } = useFetchSettings({
+  const { data: settings, isLoading: loading, isError: settingsError, isFetching: fetching, refetch } = useFetchSettings({
     instanceName: instance?.name,
     token: instance?.token,
   });
+  const hasSettings = settings != null && [settings.rejectCall, settings.groupsIgnore, settings.alwaysOnline, settings.readMessages, settings.readStatus, settings.syncFullHistory].every(value => typeof value === "boolean");
 
   const form = useForm<z.input<typeof FormSchema>, unknown, z.output<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
@@ -60,7 +63,7 @@ function Settings() {
   });
 
   useEffect(() => {
-    if (settings) {
+    if (settings && hasSettings && !settingsError) {
       form.reset({
         rejectCall: settings.rejectCall,
         msgCall: settings.msgCall || "",
@@ -72,12 +75,12 @@ function Settings() {
         ...readMistakesFields(settings.mistakesGenerator),
       });
     }
-  }, [form, settings]);
+  }, [form, settings, hasSettings, settingsError]);
 
   const onSubmit = async (data: z.infer<typeof FormSchema>) => {
     try {
-      if (!instance || !instance.name) {
-        throw new Error("instance not found");
+      if (!instance || !instance.name || !settings || !hasSettings || settingsError) {
+        throw new Error("Current instance settings are unavailable");
       }
 
       setUpdating(true);
@@ -89,10 +92,11 @@ function Settings() {
         readMessages: data.readMessages,
         syncFullHistory: data.syncFullHistory,
         readStatus: data.readStatus,
-        ...(settings?.automationSafety != null ? { automationSafety: settings.automationSafety } : {}),
-        ...(settings?.localReadTtlSeconds !== undefined ? { localReadTtlSeconds: settings.localReadTtlSeconds } : {}),
-        ...(settings?.localReadTtlOverrides !== undefined ? { localReadTtlOverrides: settings.localReadTtlOverrides } : {}),
-        mistakesGenerator: serializeMistakesFields(data),
+        // Unedited cache/safety and mistakes settings are omitted: the API
+        // preserves omitted fields and refreshes the runtime from the persisted row.
+        ...(mistakesFieldsChanged(data, settings?.mistakesGenerator)
+          ? { mistakesGenerator: serializeMistakesFields(data, settings?.mistakesGenerator) }
+          : {}),
       };
       await updateSettings({
         instanceName: instance.name,
@@ -138,8 +142,18 @@ function Settings() {
 
   const isRejectCall = form.watch("rejectCall");
 
-  if (loading) {
+  if (loading || !instance) {
     return <LoadingSpinner />;
+  }
+  if (!hasSettings || settingsError) {
+    return <>
+      <TemplateAssignments />
+      <div className="my-6 space-y-3 rounded-md border p-4">
+        <p role="alert">{tr("Current settings could not be loaded. Nothing can be saved until they are available.", "לא ניתן לטעון את ההגדרות הנוכחיות. לא ניתן לשמור שינויים עד שהן יהיו זמינות.", "Δεν ήταν δυνατή η φόρτωση των τρεχουσών ρυθμίσεων. Δεν μπορούν να αποθηκευτούν αλλαγές μέχρι να είναι διαθέσιμες.")}</p>
+        <Button type="button" className="min-h-11" disabled={fetching} onClick={() => void refetch()}>{tr("Retry loading settings", "ניסיון נוסף לטעינת ההגדרות", "Νέα προσπάθεια φόρτωσης ρυθμίσεων")}</Button>
+      </div>
+      {instance.name && <ArchiveSettings instanceName={instance.name} />}
+    </>;
   }
 
   return (
@@ -168,11 +182,11 @@ function Settings() {
                 </div>
               ))}
               <div className="space-y-4 p-4">
-                <h4 className="font-medium">Mistakes generator</h4>
-                <MistakesGeneratorFields />
+                <h4 className="font-medium">{tr("Mistakes generator", "מחולל שגיאות הקלדה", "Γεννήτρια λαθών πληκτρολόγησης")}</h4>
+                <MistakesGeneratorFields settings={settings?.mistakesGenerator} />
               </div>
               <div className="flex justify-end pt-6">
-                <Button type="submit" disabled={updating}>
+                <Button type="submit" disabled={updating || !hasSettings || settingsError}>
                   {updating ? t("settings.button.saving") : t("settings.button.save")}
                 </Button>
               </div>

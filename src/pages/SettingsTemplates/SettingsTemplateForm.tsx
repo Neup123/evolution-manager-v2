@@ -23,20 +23,23 @@ const validWarmup = (start: string, caps: string) => {
   return values.length > 0 && values.length <= 366 && values.every((v, i) => /^\d+$/.test(v) && Number.isSafeInteger(Number(v)) && Number(v) <= 100000 && (i === 0 || Number(v) >= Number(values[i - 1])));
 };
 
+const validCacheOverrides = (value: string) => {
+  try {
+    const rules = JSON.parse(value || "{}");
+    return rules && typeof rules === "object" && !Array.isArray(rules) && Object.values(rules).every(n => Number.isInteger(n) && Number(n) >= 0 && Number(n) <= 2592000);
+  } catch {
+    return false;
+  }
+};
+
 type Translate = (en: string, he: string, el: string) => string;
 const translation = (language: string): Translate => (en, he, el) => language === "he" ? he : language === "el" ? el : en;
-const makeSchema = (tr: Translate) => z
+const makeSchema = (tr: Translate, existingTimeZone?: string) => z
   .object({
     name: z.string().trim().min(1).max(255),
-    localReadTtlSeconds: z.coerce.number().int().min(0).max(2592000),
-    localReadTtlOverrides: z.string().refine((v) => {
-      try {
-        const x = JSON.parse(v || "{}");
-        return x && typeof x === "object" && !Array.isArray(x) && Object.values(x).every((n) => Number.isInteger(n) && Number(n) >= 0 && Number(n) <= 2592000);
-      } catch {
-        return false;
-      }
-    }, tr("Enter a JSON object with TTL seconds", "יש להזין אובייקט JSON עם זמני שמירה בשניות", "Εισαγάγετε αντικείμενο JSON με χρόνους cache σε δευτερόλεπτα")),
+    localReadTtlSeconds: z.string().refine(v => v === "" || (/^\d+$/.test(v) && Number.isSafeInteger(Number(v)) && Number(v) <= 2592000), tr("Enter a whole number between 0 and 2592000, or leave blank for the instance default", "יש להזין מספר שלם בין 0 ל־2,592,000 או להשאיר ריק לברירת המחדל של המספר", "Εισαγάγετε ακέραιο από 0 έως 2.592.000 ή αφήστε κενό για την προεπιλογή αριθμού")),
+    useInstanceCacheOverrides: z.boolean(),
+    localReadTtlOverrides: z.string(),
     ...mistakesFields,
     mistakesOverride: z.boolean(),
     typingMinMs: z.coerce.number().int().min(0).max(40000),
@@ -53,6 +56,8 @@ const makeSchema = (tr: Translate) => z
     minimumIntervalMs: z.coerce.number().int().min(0).max(600000),
     campaignOverride: z.boolean(),
     campaignAllowed: z.boolean(),
+    campaignRegion: z.string(),
+    campaignLanguages: z.string(),
     campaignDailyCap: z.string().refine(v => v === "" || (/^\d+$/.test(v) && Number.isSafeInteger(Number(v))), tr("Enter a nonnegative whole number", "יש להזין מספר שלם לא שלילי", "Εισαγάγετε μη αρνητικό ακέραιο")),
     optOutPausePercent: z.string().refine(v => v === "" || (Number.isFinite(Number(v)) && Number(v) > 0 && Number(v) <= 100), tr("Enter a percentage greater than 0 and at most 100", "יש להזין אחוז גדול מ־0 ועד 100", "Εισαγάγετε ποσοστό μεγαλύτερο από 0 και έως 100")),
     warmupStart: z.string(),
@@ -63,7 +68,7 @@ const makeSchema = (tr: Translate) => z
     quietHoursEnabled: z.boolean(),
     quietHoursStart: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
     quietHoursEnd: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-    quietHoursTimeZone: z.string().min(1).max(100).refine(isTemplateTimeZone, tr("Choose a valid IANA time zone", "בחרו אזור זמן תקין לפי IANA", "Επιλέξτε έγκυρη ζώνη ώρας IANA")),
+    quietHoursTimeZone: z.string().min(1).max(100).refine(zone => zone === existingTimeZone || isTemplateTimeZone(zone), tr("Choose a valid IANA time zone", "בחרו אזור זמן תקין לפי IANA", "Επιλέξτε έγκυρη ζώνη ώρας IANA")),
     duplicateEnabled: z.boolean(),
     duplicateWindowSeconds: z.coerce.number().int().min(1).max(86400),
     duplicateSimilarityThresholdPercent: z.coerce.number().int().min(1).max(100),
@@ -75,6 +80,7 @@ const makeSchema = (tr: Translate) => z
     failurePauseSeconds: z.coerce.number().int().min(1).max(86400),
     auditRetentionDays: z.coerce.number().int().min(1).max(3650),
   })
+  .refine(v => v.useInstanceCacheOverrides || validCacheOverrides(v.localReadTtlOverrides), { path: ["localReadTtlOverrides"], message: tr("Enter a JSON object with TTL seconds", "יש להזין אובייקט JSON עם זמני שמירה בשניות", "Εισαγάγετε αντικείμενο JSON με χρόνους cache σε δευτερόλεπτα") })
   .refine((v) => v.typingMinMs <= v.typingMaxMs, { path: ["typingMaxMs"], message: tr("Maximum must be at least minimum", "הערך המרבי חייב להיות לפחות הערך המזערי", "Το μέγιστο πρέπει να είναι τουλάχιστον ίσο με το ελάχιστο") })
   .refine((v) => !v.mistakesOverride || mistakesBounds(v), mistakesBoundsError)
   .refine((v) => !v.campaignOverride || (!v.warmupStart && !v.warmupCaps) || validWarmup(v.warmupStart, v.warmupCaps), { path: ["warmupCaps"], message: tr("Enter a valid UTC start and 1–366 nondecreasing whole-number caps (0–100000).", "הזינו מועד התחלה תקין ב־UTC ו־1–366 מכסות שלמות שאינן יורדות (0–100000).", "Εισαγάγετε έγκυρη έναρξη UTC και 1–366 μη φθίνοντα ακέραια όρια (0–100000).") })
@@ -82,7 +88,8 @@ const makeSchema = (tr: Translate) => z
 type Values = z.infer<ReturnType<typeof makeSchema>>;
 const defaults: Values = {
   name: "",
-  localReadTtlSeconds: 300,
+  localReadTtlSeconds: "300",
+  useInstanceCacheOverrides: false,
   localReadTtlOverrides: "{}",
   ...readMistakesFields(),
   mistakesOverride: false,
@@ -100,6 +107,8 @@ const defaults: Values = {
   minimumIntervalMs: 0,
   campaignOverride: false,
   campaignAllowed: true,
+  campaignRegion: "",
+  campaignLanguages: "",
   campaignDailyCap: "",
   optOutPausePercent: "",
   warmupStart: "",
@@ -127,6 +136,56 @@ const lines = (v: string) =>
     .split(/[\n,]/)
     .map((x) => x.trim())
     .filter(Boolean);
+const readValues = (template: SettingsTemplate | null): Values => {
+  const a = (template?.settings.automationSafety ?? {}) as any;
+  return {
+    ...defaults,
+    name: template?.name ?? "",
+    localReadTtlSeconds: template ? template.settings.localReadTtlSeconds?.toString() ?? "" : defaults.localReadTtlSeconds,
+    useInstanceCacheOverrides: template ? template.settings.localReadTtlOverrides == null : defaults.useInstanceCacheOverrides,
+    localReadTtlOverrides: JSON.stringify(template?.settings.localReadTtlOverrides ?? {}, null, 2),
+    ...readMistakesFields(template?.settings.mistakesGenerator),
+    mistakesOverride: template?.settings.mistakesGenerator != null,
+    typingMinMs: a.typing?.minMs ?? 0,
+    typingMaxMs: Math.max(a.typing?.minMs ?? 0, a.typing?.maxMs ?? 0),
+    typingCharactersPerSecond: a.typing?.charactersPerSecond ?? 18,
+    typingJitterPercent: a.typing?.jitterPercent ?? 10,
+    typingPresence: a.typing?.presence ?? "composing",
+    typingApplyToMediaCaptions: a.typing?.applyToMediaCaptions ?? true,
+    instancePerMinute: a.rateLimit?.instancePerMinute ?? 60,
+    instancePerHour: a.rateLimit?.instancePerHour?.toString() ?? "",
+    instancePerDay: a.rateLimit?.instancePerDay ?? 5000,
+    recipientPerMinute: a.rateLimit?.recipientPerMinute ?? 10,
+    recipientPerDay: a.rateLimit?.recipientPerDay ?? 250,
+    minimumIntervalMs: a.rateLimit?.minimumIntervalMs ?? 0,
+    campaignOverride: template?.settings.campaigns != null,
+    campaignAllowed: template?.settings.campaigns?.allowed ?? true,
+    campaignRegion: template?.settings.campaigns?.region ?? "",
+    campaignLanguages: template?.settings.campaigns?.languages?.join("\n") ?? "",
+    campaignDailyCap: template?.settings.campaigns?.dailyCap?.toString() ?? "",
+    optOutPausePercent: template?.settings.campaigns?.optOutPausePercent?.toString() ?? "",
+    warmupStart: template?.settings.campaigns?.warmup?.startedAt ?? "",
+    warmupCaps: template?.settings.campaigns?.warmup?.dailyCaps.join(", ") ?? "",
+    outreachEnabled: a.outreach?.enabled ?? true,
+    newOrDormantRecipientsPerDay: a.outreach?.newOrDormantRecipientsPerDay ?? 50,
+    dormantAfterDays: a.outreach?.dormantAfterDays ?? 180,
+    quietHoursEnabled: a.quietHours?.enabled ?? false,
+    quietHoursStart: a.quietHours?.start ?? "22:00",
+    quietHoursEnd: a.quietHours?.end ?? "08:00",
+    quietHoursTimeZone: a.quietHours?.timeZone ?? "UTC",
+    duplicateEnabled: a.duplicate?.enabled ?? true,
+    duplicateWindowSeconds: a.duplicate?.windowSeconds ?? 30,
+    duplicateSimilarityThresholdPercent: a.duplicate?.similarityThresholdPercent ?? 100,
+    suppressedRecipients: (a.suppression?.recipients ?? []).join("\n"),
+    allowlistEnabled: a.suppression?.allowlistEnabled ?? false,
+    allowedRecipients: (a.suppression?.allowedRecipients ?? []).join("\n"),
+    failurePauseEnabled: a.failurePause?.enabled ?? true,
+    failurePauseThreshold: a.failurePause?.threshold ?? 5,
+    failurePauseSeconds: a.failurePause?.pauseSeconds ?? 300,
+    auditRetentionDays: a.audit?.retentionDays ?? 90,
+  };
+};
+
 export function SettingsTemplateForm({
   template,
   busy,
@@ -138,108 +197,122 @@ export function SettingsTemplateForm({
   busy: boolean;
   lookup?: TemplateLookup;
   onCancel: () => void;
-  onSave: (value: { name: string; settings: TemplateSettings }) => Promise<void>;
+  onSave: (value: { name: string; settings: TemplateSettings; settingsChanged: boolean }) => Promise<void>;
 }) {
   const { i18n } = useTranslation();
   const language = i18n.language.toLowerCase().split("-")[0];
   const tr = translation(language);
-  const schema = useMemo(() => makeSchema(translation(language)), [language]);
+  const initialValues = useMemo(() => readValues(template), [template]);
+  const schema = useMemo(() => makeSchema(translation(language), template ? initialValues.quietHoursTimeZone : undefined), [language, template, initialValues.quietHoursTimeZone]);
   const campaignSafetyNotice = language === "he" ? "שליחת קמפיינים דורשת מגבלת פניות פעילה ותוכנית חימום תקינה למספר." : language === "el" ? "Οι καμπάνιες απαιτούν ενεργό όριο νέων επαφών και έγκυρο πρόγραμμα προθέρμανσης για τον αριθμό." : "Campaigns require the number’s outreach limit and a valid warm-up.";
   const timeZoneList = useId();
   const form = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema), defaultValues: defaults });
   useEffect(() => {
-    const a = (template?.settings.automationSafety ?? {}) as any;
-    form.reset({
-      ...defaults,
-      name: template?.name ?? "",
-      localReadTtlSeconds: template?.settings.localReadTtlSeconds ?? 300,
-      localReadTtlOverrides: JSON.stringify(template?.settings.localReadTtlOverrides ?? {}, null, 2),
-      ...readMistakesFields(template?.settings.mistakesGenerator),
-      mistakesOverride: template?.settings.mistakesGenerator != null,
-      typingMinMs: a.typing?.minMs ?? 0,
-      typingMaxMs: Math.max(a.typing?.minMs ?? 0, a.typing?.maxMs ?? 0),
-      typingCharactersPerSecond: a.typing?.charactersPerSecond ?? 18,
-      typingJitterPercent: a.typing?.jitterPercent ?? 10,
-      typingPresence: a.typing?.presence ?? "composing",
-      typingApplyToMediaCaptions: a.typing?.applyToMediaCaptions ?? true,
-      instancePerMinute: a.rateLimit?.instancePerMinute ?? 60,
-      instancePerHour: a.rateLimit?.instancePerHour?.toString() ?? "",
-      instancePerDay: a.rateLimit?.instancePerDay ?? 5000,
-      recipientPerMinute: a.rateLimit?.recipientPerMinute ?? 10,
-      recipientPerDay: a.rateLimit?.recipientPerDay ?? 250,
-      minimumIntervalMs: a.rateLimit?.minimumIntervalMs ?? 0,
-      campaignOverride: template?.settings.campaigns != null,
-      campaignAllowed: template?.settings.campaigns?.allowed ?? true,
-      campaignDailyCap: template?.settings.campaigns?.dailyCap?.toString() ?? "",
-      optOutPausePercent: template?.settings.campaigns?.optOutPausePercent?.toString() ?? "",
-      warmupStart: template?.settings.campaigns?.warmup?.startedAt ?? "",
-      warmupCaps: template?.settings.campaigns?.warmup?.dailyCaps.join(", ") ?? "",
-      outreachEnabled: a.outreach?.enabled ?? true,
-      newOrDormantRecipientsPerDay: a.outreach?.newOrDormantRecipientsPerDay ?? 50,
-      dormantAfterDays: a.outreach?.dormantAfterDays ?? 180,
-      quietHoursEnabled: a.quietHours?.enabled ?? false,
-      quietHoursStart: a.quietHours?.start ?? "22:00",
-      quietHoursEnd: a.quietHours?.end ?? "08:00",
-      quietHoursTimeZone: a.quietHours?.timeZone ?? "UTC",
-      duplicateEnabled: a.duplicate?.enabled ?? true,
-      duplicateWindowSeconds: a.duplicate?.windowSeconds ?? 30,
-      duplicateSimilarityThresholdPercent: a.duplicate?.similarityThresholdPercent ?? 100,
-      suppressedRecipients: (a.suppression?.recipients ?? []).join("\n"),
-      allowlistEnabled: a.suppression?.allowlistEnabled ?? false,
-      allowedRecipients: (a.suppression?.allowedRecipients ?? []).join("\n"),
-      failurePauseEnabled: a.failurePause?.enabled ?? true,
-      failurePauseThreshold: a.failurePause?.threshold ?? 5,
-      failurePauseSeconds: a.failurePause?.pauseSeconds ?? 300,
-      auditRetentionDays: a.audit?.retentionDays ?? 90,
-    });
-  }, [form, template]);
+    form.reset(initialValues);
+  }, [form, initialValues]);
   const typingMin = Number(form.watch("typingMinMs") ?? 0);
   const typingMax = Number(form.watch("typingMaxMs") ?? 0);
   const sameRecipientGap = Number(form.watch("minimumIntervalMs") ?? 0);
   const validWaitPreview = [typingMin, typingMax].every(value => Number.isInteger(value) && value >= 0 && value <= 40000) && typingMin <= typingMax;
-  const submit = (v: Values) =>
-    onSave({
-      name: v.name,
-      settings: {
-        ...(v.campaignOverride ? { campaigns: {
+  const submit = (v: Values) => {
+    const changed = (...fields: (keyof Values)[]) => fields.some(field => v[field] !== initialValues[field]);
+    const settings: TemplateSettings = { ...template?.settings };
+    const previousCampaign = template?.settings.campaigns;
+    const campaignChanged = !template || changed("campaignOverride") || (v.campaignOverride && changed("campaignAllowed", "campaignRegion", "campaignLanguages", "campaignDailyCap", "optOutPausePercent", "warmupStart", "warmupCaps"));
+    if (campaignChanged) {
+      if (v.campaignOverride) {
+        const campaigns = {
+          ...previousCampaign,
           allowed: v.campaignAllowed,
-          region: template?.settings.campaigns?.region ?? "",
-          languages: template?.settings.campaigns?.languages ?? [],
-          ...(v.campaignDailyCap !== "" ? { dailyCap: Number(v.campaignDailyCap) } : {}),
-          ...(v.optOutPausePercent !== "" ? { optOutPausePercent: Number(v.optOutPausePercent) } : {}),
-          ...(v.warmupStart && v.warmupCaps ? { warmup: { startedAt: v.warmupStart, dailyCaps: v.warmupCaps.split(",").map(x => Number(x.trim())) } } : {}),
-        } } : {}),
-        localReadTtlSeconds: v.localReadTtlSeconds,
-        localReadTtlOverrides: JSON.parse(v.localReadTtlOverrides || "{}"),
-        ...(v.mistakesOverride ? { mistakesGenerator: serializeMistakesFields(v) } : {}),
-        automationSafety: {
-          typing: {
-            enabled: v.typingMinMs > 0 || v.typingMaxMs > 0,
-            minMs: v.typingMinMs,
-            maxMs: v.typingMaxMs,
-            charactersPerSecond: v.typingCharactersPerSecond,
-            jitterPercent: v.typingJitterPercent,
-            presence: v.typingPresence,
-            applyToMediaCaptions: v.typingApplyToMediaCaptions,
-          },
-          rateLimit: {
-            instancePerMinute: v.instancePerMinute,
-            ...(v.instancePerHour !== "" ? { instancePerHour: Number(v.instancePerHour) } : {}),
-            instancePerDay: v.instancePerDay,
-            recipientPerMinute: v.recipientPerMinute,
-            recipientPerDay: v.recipientPerDay,
-            minimumIntervalMs: v.minimumIntervalMs,
-            maxConcurrentSends: 1,
-          },
-          outreach: { enabled: v.outreachEnabled, newOrDormantRecipientsPerDay: v.newOrDormantRecipientsPerDay, dormantAfterDays: v.dormantAfterDays },
-          quietHours: { enabled: v.quietHoursEnabled, start: v.quietHoursStart, end: v.quietHoursEnd, timeZone: v.quietHoursTimeZone },
-          duplicate: { enabled: v.duplicateEnabled, windowSeconds: v.duplicateWindowSeconds, similarityThresholdPercent: v.duplicateSimilarityThresholdPercent },
-          suppression: { recipients: lines(v.suppressedRecipients), allowlistEnabled: v.allowlistEnabled, allowedRecipients: lines(v.allowedRecipients) },
-          failurePause: { enabled: v.failurePauseEnabled, threshold: v.failurePauseThreshold, pauseSeconds: v.failurePauseSeconds },
-          audit: { retentionDays: v.auditRetentionDays },
-        },
+          region: previousCampaign && !changed("campaignRegion") ? previousCampaign.region : v.campaignRegion.trim(),
+          languages: previousCampaign && !changed("campaignLanguages") ? previousCampaign.languages : v.campaignLanguages.split(/\r\n|[\n\r]/).map(code => code.trim()).filter(Boolean),
+        };
+        if (v.campaignDailyCap === "") delete campaigns.dailyCap;
+        else campaigns.dailyCap = Number(v.campaignDailyCap);
+        if (v.optOutPausePercent === "") delete campaigns.optOutPausePercent;
+        else campaigns.optOutPausePercent = Number(v.optOutPausePercent);
+        if (!v.warmupStart || !v.warmupCaps) delete campaigns.warmup;
+        else if (!previousCampaign?.warmup || changed("warmupStart", "warmupCaps")) campaigns.warmup = { startedAt: v.warmupStart, dailyCaps: v.warmupCaps.split(",").map(x => Number(x.trim())) };
+        settings.campaigns = campaigns;
+      } else {
+        delete settings.campaigns;
+      }
+    }
+    const ttlChanged = !template || changed("localReadTtlSeconds");
+    const cacheChanged = !template || changed("useInstanceCacheOverrides") || (!v.useInstanceCacheOverrides && changed("localReadTtlOverrides"));
+    if (ttlChanged) settings.localReadTtlSeconds = v.localReadTtlSeconds === "" ? null : Number(v.localReadTtlSeconds);
+    if (cacheChanged) settings.localReadTtlOverrides = v.useInstanceCacheOverrides ? null : JSON.parse(v.localReadTtlOverrides || "{}");
+    const mistakesChanged = !template || changed("mistakesOverride") || (v.mistakesOverride && changed("mistakesEnabled", "mistakesMinLetters", "mistakesMaxLetters", "mistakesProbability"));
+    if (mistakesChanged) {
+      if (v.mistakesOverride) settings.mistakesGenerator = serializeMistakesFields(v, template?.settings.mistakesGenerator);
+      else delete settings.mistakesGenerator;
+    }
+    // Existing legacy payloads are normalized just as before. Current API reads are
+    // already normalized; for ordinary edits preserve untouched policy sections.
+    const previousSafety = template?.settings.automationSafety;
+    const legacySafety = previousSafety != null && Object.prototype.hasOwnProperty.call(previousSafety, "enabled");
+    const safety = {
+      typing: {
+        enabled: v.typingMinMs > 0 || v.typingMaxMs > 0,
+        minMs: v.typingMinMs,
+        maxMs: v.typingMaxMs,
+        charactersPerSecond: v.typingCharactersPerSecond,
+        jitterPercent: v.typingJitterPercent,
+        presence: v.typingPresence,
+        applyToMediaCaptions: v.typingApplyToMediaCaptions,
       },
-    });
+      rateLimit: {
+        instancePerMinute: v.instancePerMinute,
+        ...(v.instancePerHour !== "" ? { instancePerHour: Number(v.instancePerHour) } : {}),
+        instancePerDay: v.instancePerDay,
+        recipientPerMinute: v.recipientPerMinute,
+        recipientPerDay: v.recipientPerDay,
+        minimumIntervalMs: v.minimumIntervalMs,
+        maxConcurrentSends: 1,
+      },
+      outreach: { enabled: v.outreachEnabled, newOrDormantRecipientsPerDay: v.newOrDormantRecipientsPerDay, dormantAfterDays: v.dormantAfterDays },
+      quietHours: { enabled: v.quietHoursEnabled, start: v.quietHoursStart, end: v.quietHoursEnd, timeZone: v.quietHoursTimeZone },
+      duplicate: { enabled: v.duplicateEnabled, windowSeconds: v.duplicateWindowSeconds, similarityThresholdPercent: v.duplicateSimilarityThresholdPercent },
+      suppression: { recipients: lines(v.suppressedRecipients), allowlistEnabled: v.allowlistEnabled, allowedRecipients: lines(v.allowedRecipients) },
+      failurePause: { enabled: v.failurePauseEnabled, threshold: v.failurePauseThreshold, pauseSeconds: v.failurePauseSeconds },
+      audit: { retentionDays: v.auditRetentionDays },
+    };
+    const safetyFields: Record<keyof typeof safety, (keyof Values)[]> = {
+      typing: ["typingMinMs", "typingMaxMs", "typingCharactersPerSecond", "typingJitterPercent", "typingPresence", "typingApplyToMediaCaptions"],
+      rateLimit: ["instancePerMinute", "instancePerHour", "instancePerDay", "recipientPerMinute", "recipientPerDay", "minimumIntervalMs"],
+      outreach: ["outreachEnabled", "newOrDormantRecipientsPerDay", "dormantAfterDays"],
+      quietHours: ["quietHoursEnabled", "quietHoursStart", "quietHoursEnd", "quietHoursTimeZone"],
+      duplicate: ["duplicateEnabled", "duplicateWindowSeconds", "duplicateSimilarityThresholdPercent"],
+      suppression: ["suppressedRecipients", "allowlistEnabled", "allowedRecipients"],
+      failurePause: ["failurePauseEnabled", "failurePauseThreshold", "failurePauseSeconds"],
+      audit: ["auditRetentionDays"],
+    };
+    const changedSafetyGroups = (Object.keys(safetyFields) as (keyof typeof safety)[]).filter(group => changed(...safetyFields[group]));
+    const normalizeLegacy = legacySafety && (!changed("name") || campaignChanged || ttlChanged || cacheChanged || mistakesChanged || changedSafetyGroups.length > 0);
+    const safetyChanged = !template || normalizeLegacy || changedSafetyGroups.length > 0;
+    if (safetyChanged) {
+      if (previousSafety == null || normalizeLegacy) {
+        settings.automationSafety = safety;
+      } else {
+        // Keep exact inherited/unknown data in untouched groups. Only replace
+        // edited groups; the API still normalizes and enforces hard limits.
+        const nextSafety = { ...previousSafety };
+        for (const group of changedSafetyGroups) nextSafety[group] = safety[group];
+        // An allowlist switch or another list edit must not rewrite unchanged
+        // recipient IDs that were supplied by the API.
+        if (changedSafetyGroups.includes("suppression")) {
+          const previous = previousSafety.suppression as { recipients?: string[]; allowedRecipients?: string[] } | undefined;
+          nextSafety.suppression = {
+            ...safety.suppression,
+            ...(!changed("suppressedRecipients") && previous?.recipients !== undefined ? { recipients: previous.recipients } : {}),
+            ...(!changed("allowedRecipients") && previous?.allowedRecipients !== undefined ? { allowedRecipients: previous.allowedRecipients } : {}),
+          };
+        }
+        settings.automationSafety = nextSafety;
+      }
+    }
+    return onSave({ name: v.name, settings, settingsChanged: campaignChanged || ttlChanged || cacheChanged || mistakesChanged || safetyChanged });
+  };
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(submit)} className="space-y-5 [&_button:not([data-slot=switch])]:min-h-11 [&_input:not([type=checkbox])]:min-h-11 [&_select]:min-h-11 [&_[role=switch]]:relative [&_[role=switch]]:after:absolute [&_[role=switch]]:after:inset-[-13px_-7px]">
@@ -260,26 +333,30 @@ export function SettingsTemplateForm({
             <p className="text-sm text-muted-foreground">{tr("Control how long PostgreSQL snapshots can be reused before checking WhatsApp.", "קבעו למשך כמה זמן אפשר להשתמש בנתונים שמורים לפני בדיקה בוואטסאפ.", "Ορίστε πόσο διατηρούνται τα αποθηκευμένα δεδομένα πριν από νέο έλεγχο στο WhatsApp.")}</p>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
-            <FormInput name="localReadTtlSeconds" label={tr("Default TTL (seconds)", "זמן שמירה כברירת מחדל (שניות)", "Προεπιλεγμένη διάρκεια cache (δευτερόλεπτα)")}>
-              <Input type="number" min={0} max={2592000} />
+            <FormInput name="localReadTtlSeconds" label={tr("Default TTL (seconds)", "זמן שמירה כברירת מחדל (שניות)", "Προεπιλεγμένη διάρκεια cache (δευτερόλεπτα)")} help={tr("Leave blank to use the instance default.", "השאירו ריק לשימוש בברירת המחדל של המספר.", "Αφήστε κενό για την προεπιλογή αριθμού.")}>
+              <Input type="number" min={0} max={2592000} step={1} placeholder={tr("Instance default", "ברירת המחדל של המספר", "Προεπιλογή αριθμού")} />
             </FormInput>
-            <CacheOverridesField value={form.watch("localReadTtlOverrides")} onChange={value => form.setValue("localReadTtlOverrides", value, { shouldDirty: true, shouldValidate: true })} methods={lookup?.methods ?? []} />
-            <details className="md:col-span-2 text-sm"><summary className="cursor-pointer text-muted-foreground">{tr("Advanced: edit cache rules as JSON", "מתקדם: עריכת כללי מטמון ב־JSON", "Για προχωρημένους: κανόνες cache σε JSON")}</summary>
-              <FormInput name="localReadTtlOverrides" label={tr("Method TTL overrides (JSON)", "זמני שמירה לפי פעולה (JSON)", "Διάρκεια cache ανά λειτουργία (JSON)")}>
-                <Textarea rows={3} placeholder={'{"groupMetadata": 3600}'} />
-              </FormInput>
-            </details>
+            <FormSwitch name="useInstanceCacheOverrides" label={tr("Use instance cache overrides", "שימוש בכללי המטמון של המספר", "Χρήση κανόνων cache του αριθμού")} helper={tr("When on, the number’s method rules apply. When off, this template’s rules apply, even if the list is empty.", "כשהאפשרות מופעלת, חלים כללי הפעולות של המספר. כשהיא כבויה, חלים כללי התבנית גם אם הרשימה ריקה.", "Όταν είναι ενεργό, ισχύουν οι κανόνες λειτουργιών του αριθμού. Όταν είναι ανενεργό, ισχύουν οι κανόνες προτύπου, ακόμη και αν η λίστα είναι κενή.")} />
+            {!form.watch("useInstanceCacheOverrides") && <>
+              <CacheOverridesField value={form.watch("localReadTtlOverrides")} onChange={value => form.setValue("localReadTtlOverrides", value, { shouldDirty: true, shouldValidate: true })} methods={lookup?.methods ?? []} />
+              <details className="md:col-span-2 text-sm"><summary className="cursor-pointer text-muted-foreground">{tr("Advanced: edit cache rules as JSON", "מתקדם: עריכת כללי מטמון ב־JSON", "Για προχωρημένους: κανόνες cache σε JSON")}</summary>
+                <FormInput name="localReadTtlOverrides" label={tr("Method TTL overrides (JSON)", "זמני שמירה לפי פעולה (JSON)", "Διάρκεια cache ανά λειτουργία (JSON)")}>
+                  <Textarea rows={3} placeholder={'{"groupMetadata": 3600}'} />
+                </FormInput>
+              </details>
+            </>}
           </div>
         </section>
         <section className="space-y-4 rounded-md border p-4">
           <h4 className="font-medium">{tr("Mistakes generator", "מחולל שגיאות הקלדה", "Γεννήτρια λαθών πληκτρολόγησης")}</h4>
           <FormSwitch name="mistakesOverride" label={tr("Use template-specific settings", "שימוש בהגדרות התבנית", "Χρήση ρυθμίσεων προτύπου")} helper={tr("When off, the instance setting applies.", "כשהאפשרות כבויה, הגדרות המספר חלות.", "Όταν είναι ανενεργό, ισχύουν οι ρυθμίσεις αριθμού.")} />
-          {form.watch("mistakesOverride") && <MistakesGeneratorFields />}
+          {form.watch("mistakesOverride") && <MistakesGeneratorFields settings={template?.settings.mistakesGenerator} />}
         </section>
         <section className="space-y-5 rounded-md border p-4">
           <div>
             <h4 className="font-medium">{tr("Automation safety & pacing", "בטיחות וקצב שליחה", "Ασφάλεια και ρυθμός αποστολής")}</h4>
             <p className="text-sm text-muted-foreground">{tr("Shared controls for automated API, n8n, and chatbot sends.", "הגדרות משותפות לשליחות אוטומטיות מה־API, מ־n8n ומצ׳אטבוטים.", "Κοινές ρυθμίσεις για αυτόματες αποστολές από API, n8n και chatbot.")}</p>
+            {template && template.settings.automationSafety == null && <p className="text-sm text-muted-foreground">{tr("This template uses the number’s current safety settings unless you change a safety field here.", "התבנית משתמשת בהגדרות הבטיחות הנוכחיות של המספר, אלא אם תשנו כאן הגדרת בטיחות.", "Το πρότυπο χρησιμοποιεί τις τρέχουσες ρυθμίσεις ασφάλειας του αριθμού, εκτός αν αλλάξετε εδώ κάποια ρύθμιση ασφάλειας.")}</p>}
           </div>
           <p className="text-sm text-muted-foreground" role="note">{campaignSafetyNotice}</p>
           <div className="rounded-md border bg-muted/30 p-3 text-sm" aria-label={tr("Current template waits", "ההמתנות הנוכחיות בתבנית", "Τρέχουσες αναμονές προτύπου")}>
@@ -322,7 +399,10 @@ export function SettingsTemplateForm({
             <FormSwitch name="campaignOverride" label={tr("Configure campaign number policy", "הגדרת מדיניות קמפיין למספר", "Ρύθμιση πολιτικής καμπανιών για τον αριθμό")} />
             {form.watch("campaignOverride") && <>
               <FormSwitch name="campaignAllowed" label={tr("Allow campaigns to use this number", "אפשר שימוש במספר בקמפיינים", "Να επιτρέπεται η χρήση του αριθμού σε καμπάνιες")} />
+              <p className="text-sm text-muted-foreground">{tr("Routing uses exact region and language codes. Enter one language code per line. Leave empty when not configured. Sending limits still apply.", "הניתוב משתמש בקודי אזור ושפה מדויקים. הזינו קוד שפה אחד בכל שורה. השאירו ריק ללא הגדרה. מגבלות השליחה עדיין חלות.", "Η δρομολόγηση χρησιμοποιεί ακριβείς κωδικούς περιοχής και γλώσσας. Εισαγάγετε έναν κωδικό γλώσσας ανά γραμμή. Αφήστε κενό όταν δεν έχει οριστεί. Τα όρια αποστολής εξακολουθούν να ισχύουν.")}</p>
               <Grid>
+                <FormInput name="campaignRegion" label={tr("Campaign routing region", "אזור ניתוב קמפיינים", "Περιοχή δρομολόγησης καμπάνιας")}><Input dir="ltr" placeholder="+30" /></FormInput>
+                <FormInput name="campaignLanguages" label={tr("Campaign routing languages", "שפות ניתוב קמפיינים", "Γλώσσες δρομολόγησης καμπάνιας")}><Textarea dir="ltr" rows={3} placeholder={"he\nen\nel"} /></FormInput>
                 <FormInput name="campaignDailyCap" label={tr("Number cold-opening cap (optional)", "מכסת פניות חדשות למספר (רשות)", "Όριο νέων επαφών αριθμού (προαιρετικό)")}><Input type="number" min={0} step={1} placeholder={tr("No additional cap", "ללא מכסה נוספת", "Χωρίς πρόσθετο όριο")} /></FormInput>
                 <FormInput name="optOutPausePercent" label={tr("Pause number at opt-out percentage", "השהיית המספר באחוז הסרות", "Παύση αριθμού στο ποσοστό εξαιρέσεων")}><Input type="number" min="0.01" max="100" step="any" /></FormInput>
                 <FormInput name="warmupStart" label={tr("Warm-up start (UTC)", "תחילת חימום (UTC)", "Έναρξη προθέρμανσης (UTC)")}><UtcDateTimeInput /></FormInput>

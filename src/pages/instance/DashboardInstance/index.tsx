@@ -23,6 +23,7 @@ import { getProvider, getToken, TOKEN_ID } from "@/lib/queries/token";
 
 import { GoQrCodeModal } from "./GoQrCodeModal";
 import { GoSendMessageModal } from "./GoSendMessageModal";
+import { InstanceProvisioning } from "./InstanceProvisioning";
 
 function DashboardInstance() {
   const { t, i18n } = useTranslation();
@@ -191,6 +192,7 @@ function DashboardInstance() {
             <div className="w-full">
               <InstanceToken token={instance.token} />
             </div>
+            <InstanceProvisioning instance={instance} hasToken={!!instance.token} isGo={isGo} />
 
             {!connected && (
               <Alert variant="warning" className="flex flex-wrap items-center justify-between gap-3">

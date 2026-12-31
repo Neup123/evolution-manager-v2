@@ -116,6 +116,7 @@ test("campaign variable picker keeps unavailable catalog honest and inserts draf
 
 test("authoritative catalog values cannot be given fake defaults in draft creation or editing",async({page})=>{
   const legacyDefaults={"sender.name":"FORGED DEFAULT",old_custom:"Keep this"};
+  let savedDefaults:Record<string,string>={...legacyDefaults};
   const labels=(value:string)=>({en:value,he:value,el:value});
   const fields=[
     {name:"sender.name",model:"Sender",field:"name",group:"recipient",defaultAllowed:false,label:labels("Sender name"),example:labels("Example sender")},
@@ -140,10 +141,11 @@ test("authoritative catalog values cannot be given fake defaults in draft creati
   await page.route("**/campaigns/*/replies/initialize-outcomes",r=>r.fulfill({status:204}));
   await page.route("**/campaigns/draft-183",r=>{
     if(r.request().method()==="PATCH"){
-      writes.push(r.request().postDataJSON().variableDefaults);
+      savedDefaults=r.request().postDataJSON().variableDefaults;
+      writes.push(savedDefaults);
       return r.fulfill({json:{id:"draft-183"}});
     }
-    return r.fulfill({json:{id:"draft-183",name:"Draft 183",defaultDailyCap:10,cooldownDays:0,fallbackLanguage:"en",audience:{sources:["imported"],combine:"OR"},participatingInstances:"all",routingRules:[],optOutKeywords:{en:["STOP"]},templates:{en:{text:"Hello {{sender.name}}"}},variableDefaults:legacyDefaults}});
+    return r.fulfill({json:{id:"draft-183",name:"Draft 183",editability:{editable:true,reason:null,lockedOutcomeStatusIds:[]},defaultDailyCap:10,cooldownDays:0,fallbackLanguage:"en",audience:{sources:["imported"],combine:"OR"},participatingInstances:"all",routingRules:[],optOutKeywords:{en:["STOP"]},templates:{en:{text:"Hello {{sender.name}}"}},variableDefaults:savedDefaults}});
   });
   await page.goto("/manager/campaigns");
   await page.getByRole("button",{name:"Create campaign",exact:true}).click();

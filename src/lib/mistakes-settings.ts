@@ -23,8 +23,13 @@ export function readMistakesFields(value?: MistakesGeneratorSettings | null): Va
     mistakesProbability: value?.probability ?? 0,
   };
 }
-export function serializeMistakesFields(value: Values): MistakesGeneratorSettings {
+export function mistakesFieldsChanged(value: Values, previous?: MistakesGeneratorSettings | null): boolean {
+  const initial = readMistakesFields(previous);
+  return (Object.keys(mistakesFields) as (keyof Values)[]).some(field => value[field] !== initial[field]);
+}
+export function serializeMistakesFields(value: Values, previous?: MistakesGeneratorSettings | null): MistakesGeneratorSettings {
   return {
+    ...previous,
     enabled: value.mistakesEnabled,
     minLetters: value.mistakesMinLetters,
     maxLetters: value.mistakesMaxLetters,
