@@ -61,13 +61,19 @@ test("configured outcome and results controls render and download in the manager
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");});
   const phone="+972501234567";
   const status={id:"custom",name:"Confirmed appointment",color:"#16804b",countsAsSuccess:true};
+  const followUp={id:"needs-follow-up",name:"Needs follow-up",color:"#b45309",countsAsSuccess:false};
+  let initializations=0,repliesReads=0;
   let current:null|{phone:string;statusId:string;note:string;markedBy:string;markedAt:string}=null;
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"sender-id",name:"Number A"}]}));
   await page.route("**/chat/findMessages/**",r=>r.fulfill({json:{messages:{records:[]}}}));
   await page.route("**/campaigns/demo/**",async r=>{
     const url=new URL(r.request().url());
-    if(url.pathname.endsWith("/replies"))return r.fulfill({json:{conversations:[{campaignId:"demo",phone,instanceId:"sender-id",language:"he",optedOut:false,replies:[{id:"reply",direction:"inbound",text:"שלום",createdAt:"2026-12-23T12:05:00Z"}]}]}});
-    if(url.pathname.endsWith("/outcome-statuses"))return r.fulfill({json:[{id:"pending",name:"Pending",color:"#64748b",countsAsSuccess:false},status]});
+    if(url.pathname.endsWith("/replies")){
+      expect(r.request().method()).toBe("GET");
+      repliesReads++;
+      return r.fulfill({json:{conversations:[{campaignId:"demo",phone,instanceId:"sender-id",language:"he",optedOut:false,replied:true,outcomeStatusId:current?.statusId??null,outcomeStatusName:current?.statusId===status.id?status.name:current?.statusId===followUp.id?followUp.name:null,replies:[{id:"reply",direction:"inbound",text:"שלום",createdAt:"2026-12-23T12:05:00Z"}]}]}});
+    }
+    if(url.pathname.endsWith("/outcome-statuses"))return r.fulfill({json:[followUp,{id:"pending",name:"Pending",color:"#64748b",countsAsSuccess:false},status]});
     if(url.pathname.endsWith("/outcome")){
       if(r.request().method()==="POST"){
         expect(r.request().postDataJSON()).toEqual({statusId:"custom",note:"Confirmed",markedBy:"Test operator"});
@@ -76,20 +82,49 @@ test("configured outcome and results controls render and download in the manager
       }
       return r.fulfill({json:{current,history:current?[current]:[]}});
     }
-    const totals={recipients:1,sent:1,failed:0,replied:1,optOuts:0,successes:current?1:0,replyRate:1,optOutRate:0,successRate:current?1:0};
+    const totals={recipients:1,sent:1,failed:0,replied:1,optOuts:0,successes:current?.statusId===status.id?1:0,replyRate:1,optOutRate:0,successRate:current?.statusId===status.id?1:0};
     if(url.pathname.endsWith("/stats"))return r.fulfill({json:{totals,outcomes:[{statusId:status.id,name:status.name,color:status.color,count:totals.successes,rate:totals.successes}],byInstance:[{instanceId:"sender-id",...totals}],byLanguage:[{language:"he",...totals}],timeSeries:[{date:"2026-12-24",sent:1,replied:1,optOuts:0,successes:totals.successes}]}});
     if(url.pathname.endsWith("/results"))return r.fulfill({contentType:url.searchParams.get("format")==="csv"?"text/csv":"application/json",body:url.searchParams.get("format")==="csv"?"phone,statusId\n"+phone+",custom":JSON.stringify([current])});
     return r.fulfill({status:404});
   });
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo campaign"}]}}));
-  await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
+  await page.route("**/campaigns/*/replies/initialize-outcomes", r => {
+    expect(r.request().method()).toBe("POST");
+    initializations++;
+    if(!current)current={phone,statusId:followUp.id,note:"",markedBy:"system",markedAt:"2026-12-23T12:05:00Z"};
+    return r.fulfill({status:204});
+  });
   await page.goto("/manager/campaigns");
-  await expect(page.getByRole("button",{name:/972501234567/})).toBeVisible();
-  await page.getByRole("button",{name:/972501234567/}).click();
+  const row=page.getByRole("button",{name:/972501234567/});
+  const filter=page.getByLabel("Status",{exact:true});
+  await expect(row).toContainText("Needs follow-up");
+  await filter.selectOption("needs-follow-up");
+  await row.click();
+  const composer=page.getByRole("textbox",{name:"Write a reply"});
+  await composer.fill("Unsent draft");
+  const initialReads=repliesReads, initialWrites=initializations;
+  await page.getByLabel("Search phone or name").fill("no matching conversation");
+  await expect(row).toHaveCount(0);
+  await expect(composer).toHaveCount(0);
+  await page.getByLabel("Search phone or name").clear();
+  await row.click();
+  await expect(composer).toHaveValue("Unsent draft");
+  expect(repliesReads).toBe(initialReads);
+  expect(initializations).toBe(initialWrites);
   await page.getByLabel("Outcome status").selectOption("custom");
   await page.getByLabel("Outcome note").fill("Confirmed");
   await page.getByLabel("Marked by").fill("Test operator");
   await page.getByRole("button",{name:"Save outcome"}).click();
+  await expect(row).toHaveCount(0);
+  await expect(composer).toHaveCount(0);
+  await expect(filter).toHaveValue("needs-follow-up");
+  await expect(filter.getByRole("option",{name:"Confirmed appointment",exact:true})).toHaveAttribute("value","custom");
+  await filter.selectOption("custom");
+  await expect(row).toContainText("Confirmed appointment");
+  await row.click();
+  await expect(composer).toHaveValue("Unsent draft");
+  expect(repliesReads).toBeGreaterThan(initialReads);
+  expect(initializations).toBe(initialWrites);
   await expect(page.getByText("Test operator",{exact:false}).last()).toBeVisible();
   await expect(page.getByText("24 Dec 2026, 10:00",{exact:true})).toBeVisible();
   await expect(page.getByRole("button",{name:"Save outcome"})).toBeDisabled();
@@ -306,14 +341,27 @@ test("campaign filter isolates conversations and persists",async({page})=>{
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"one",name:"First campaign"},{id:"two",name:"Second campaign"}]}}));
   await page.route("**/campaigns/two",r=>r.fulfill({json:{id:"two",name:"Second campaign",templates:{en:{text:"Test"}},variableDefaults:{}}}));
-  await page.route("**/campaigns/*/replies",r=>{const id=r.request().url().includes("/one/")?"one":"two";return r.fulfill({json:{conversations:[{campaignId:id,phone:id==="one"?"+12025550101":"+12025550102",instanceId:"a",language:"en",name:id==="one"?"Miriam":"David",searchNames:id==="one"?["Miriam Cohen"]:["David Levi"],outcomeStatusId:id==="one"?"needs-follow-up":"successful",optedOut:false,replies:[]}]}});});
+  await page.route("**/campaigns/*/replies",r=>{
+    const id=r.request().url().includes("/one/")?"one":"two";
+    const inbound={id:"in",direction:"inbound",text:"Hello",createdAt:"2026-12-23T12:05:00Z"};
+    const conversations=id==="one"?[
+      {phone:"+12025550101",name:"Miriam",searchNames:["Miriam","Cohen"],outcomeStatusId:"needs-follow-up",outcomeStatusName:"Needs follow-up",replied:true,replyEvidence:"attributed",replies:[inbound]},
+    ]:[
+      {phone:"+12025550102",name:"David",searchNames:["David","Levi","Δαβίδ","Λεβί"],outcomeStatusId:"successful",outcomeStatusName:"Successful",replied:true,replyEvidence:"activity",replies:[]},
+      {phone:"+12025550103",name:"No reply",outcomeStatusId:null,outcomeStatusName:null,replied:false,replyEvidence:null,replies:[]},
+    ];
+    return r.fulfill({json:{conversations:conversations.map(row=>({...row,campaignId:id,instanceId:"a",language:"en",optedOut:false}))}});
+  });
   await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
   await expect(page.getByRole("button",{name:/12025550101/})).toBeVisible();
   await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
-  await page.getByLabel("Search phone or name").fill("cohen");
+  await page.getByLabel("Search phone or name").fill("Miriam Cohen");
   await expect(page.getByRole("button",{name:/12025550101/})).toBeVisible();
   await expect(page.getByRole("button",{name:/12025550102/})).toHaveCount(0);
+  await page.getByLabel("Search phone or name").fill("δαβιδ λεβι");
+  await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
+  await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(0);
   await page.getByLabel("Search phone or name").fill("");
   await page.getByLabel("Status",{exact:true}).selectOption("successful");
   await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(0);
@@ -328,6 +376,7 @@ test("campaign filter isolates conversations and persists",async({page})=>{
   await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
   await page.getByRole("button",{name:"Clear filters",exact:true}).click();
   await expect(page.getByRole("button",{name:/12025550101/})).toBeVisible();
+  await page.getByLabel("Status",{exact:true}).selectOption("successful");
   await page.getByLabel("Search phone or name").fill("stale");
   await page.getByRole("button",{name:"Manage campaigns",exact:true}).click();
   const manage=page.getByRole("region",{name:"Manage campaigns"});
@@ -335,9 +384,14 @@ test("campaign filter isolates conversations and persists",async({page})=>{
   await manage.getByRole("button",{name:"View campaign replies"}).click();
   await expect(page.getByLabel("Campaign",{exact:true})).toHaveValue("two");
   await expect(page.getByLabel("Search phone or name")).toHaveValue("");
+  await expect(page.getByLabel("Status",{exact:true})).toHaveValue("");
   await expect(page.getByLabel("Only conversations with replies")).toBeChecked();
+  await expect(page.getByRole("button",{name:/12025550102/})).toContainText("Recipient wrote after the campaign send; source campaign not confirmed.");
+  await expect(page.getByRole("button",{name:/12025550103/})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(0);
   await page.getByLabel("Only conversations with replies").uncheck();
   await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
+  await expect(page.getByRole("button",{name:/12025550103/})).toBeVisible();
   await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(0);
 });
 
@@ -1165,7 +1219,7 @@ test("replies default to anyone who replied and phone search filters live",async
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
   const inbound={id:"in",direction:"inbound",text:"Hello",createdAt:"2026-12-23T12:05:00Z"};
   const outbound={id:"out",direction:"outbound",text:"Answer",createdAt:"2026-12-23T12:06:00Z"};
-  const threads=[{phone:"+12025550101",outcomeStatusId:"needs-follow-up",replies:[inbound]},{phone:"+12025550102",name:"Miriam",outcomeStatusId:"successful",replies:[inbound,outbound]},{phone:"+12025550103",replies:[]},{phone:"+12025550104",replied:true,replies:[]}].map(row=>({...row,campaignId:"demo",instanceId:"a",language:"en",optedOut:false}));
+  const threads=[{phone:"+12025550101",outcomeStatusId:"needs-follow-up",replies:[inbound]},{phone:"+12025550102",name:"Miriam",outcomeStatusId:"successful",replies:[inbound,outbound]},{phone:"+12025550103",replies:[]},{phone:"+12025550104",replied:true,outcomeStatusId:null,outcomeStatusName:null,replies:[]}].map(row=>({...row,campaignId:"demo",instanceId:"a",language:"en",optedOut:false}));
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo"}]}}));
   await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:threads}}));
@@ -1177,7 +1231,8 @@ test("replies default to anyone who replied and phone search filters live",async
   await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
   await expect(page.getByRole("button",{name:/12025550103/})).toHaveCount(0);
   await expect(page.getByRole("button",{name:/12025550104/})).toBeVisible();
-  await page.getByLabel("Search phone or name").fill("50102");
+  await expect(page.getByRole("button",{name:/12025550104/})).not.toContainText("Needs follow-up");
+  await page.getByLabel("Search phone or name").fill("+1 (202) 555-0102");
   await expect(page.getByRole("button",{name:/12025550101/})).toHaveCount(0);
   await expect(page.getByRole("button",{name:/12025550102/})).toBeVisible();
   await page.getByLabel("Search phone or name").fill("Miriam");

@@ -1,7 +1,7 @@
 import { apiGlobal } from "./api";
 
 export type CampaignMessage = { id: string; messageId?: string; direction: "inbound" | "outbound" | "unknown"; text: string; createdAt: string; campaignStart?: boolean };
-export type CampaignThread = { campaignId: string; phone: string; instanceId: string; language: string; name?: string | null; searchNames?: string[]; outcomeStatusId?: string | null; optedOut: boolean; replied?: boolean; replies: CampaignMessage[]; campaignMessageId?: string; sentAt?: string };
+export type CampaignThread = { campaignId: string; phone: string; instanceId: string; language: string; name?: string | null; searchNames?: string[]; outcomeStatusId?: string | null; outcomeStatusName?: string | null; optedOut: boolean; replied?: boolean; replyEvidence?: "attributed" | "activity" | null; replies: CampaignMessage[]; campaignMessageId?: string; sentAt?: string };
 export type OutcomeStatus = { id: string; name: string; color: string; countsAsSuccess: boolean };
 export type OutcomeRow = { phone: string; statusId: string; note?: string; markedBy?: string; markedAt?: string };
 export type Totals = { recipients: number; sent: number; failed: number; replied: number; optedOut: number; successes: number };
@@ -14,7 +14,11 @@ export async function discoverCampaigns(): Promise<{id:string;name?:string;state
 const base = (id: string) => "/campaigns/" + encodeURIComponent(id);
 export const threadKey = (row: CampaignThread) => JSON.stringify([row.campaignId,row.instanceId,row.phone]);
 export async function listCampaignReplies(id: string): Promise<CampaignThread[]> {
+  // Explicit guarded initialization for legacy/confirmed sends; ordinary readback does not write.
   await apiGlobal.post(base(id)+"/replies/initialize-outcomes");
+  return readCampaignReplies(id);
+}
+export async function readCampaignReplies(id: string): Promise<CampaignThread[]> {
   const {data} = await apiGlobal.get(base(id)+"/replies");
   if (!Array.isArray(data?.conversations)) throw new Error("Invalid replies response");
   return data.conversations;

@@ -16,19 +16,34 @@ import { StatisticsTotals } from "./StatisticsTotals";
 import { formatCampaignDate } from "./campaign-date";
 import { StatisticsBreakdown } from "./StatisticsBreakdown";
 import { useTranslation } from "react-i18next";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@evoapi/design-system/button";
 import { useFetchInstances } from "@/lib/queries/instance/fetchInstances";
 import { newDraftCredentialScope } from "@/lib/queries/token";
-import { campaignHistory, campaignResults, campaignUnreadCounts, createCampaign, confirmCampaignTemplates, discoverCampaigns, listCampaignReplies, mergeHistory, sendCampaignReply, threadKey, type CampaignThread, type CampaignMessage } from "@/lib/queries/campaigns";
+import { campaignHistory, campaignResults, campaignUnreadCounts, createCampaign, confirmCampaignTemplates, discoverCampaigns, listCampaignReplies, readCampaignReplies, mergeHistory, sendCampaignReply, threadKey, type CampaignThread, type CampaignMessage } from "@/lib/queries/campaigns";
 
+const normalizeSearch = (value:string) => value.normalize("NFKD").replace(/\p{M}/gu,"").toLocaleLowerCase().replace(/ς/g,"σ").trim();
 function matchesConversation(row: CampaignThread, input: string) {
-  const query = input.trim().normalize("NFKC").toLocaleLowerCase();
+  const query = normalizeSearch(input);
   if (!query) return true;
-  const names = [row.name, ...(row.searchNames ?? [])];
-  if (names.some(name => typeof name === "string" && name.normalize("NFKC").toLocaleLowerCase().includes(query))) return true;
+  const names = [row.name, ...(row.searchNames ?? [])].filter((name):name is string=>typeof name === "string").map(normalizeSearch);
+  // A full name can be recorded in distinct imported first/last-name fields.
+  if (query.split(/\s+/).every(part=>names.some(name=>name.includes(part)))) return true;
   const digits = query.replace(/[\s()+.-]/g, "");
   return /^\d+$/.test(digits) && row.phone.replace(/\D/g, "").includes(digits);
+}
+
+const standardStatusNames:Record<string,[string,string,string]> = {
+  "successful":["Successful","הצליח","Επιτυχής"],
+  "not-successful":["Not successful","לא הצליח","Ανεπιτυχής"],
+  "needs-follow-up":["Needs follow-up","דורש מעקב","Χρειάζεται παρακολούθηση"],
+  "pending":["Pending","ממתין","Σε εκκρεμότητα"],
+  "not-relevant":["Not relevant","לא רלוונטי","Μη σχετικό"],
+};
+function outcomeStatusLabel(id:string,name:string|null|undefined,tr:(en:string,he:string,el?:string)=>string) {
+  const standard=Object.prototype.hasOwnProperty.call(standardStatusNames,id)?standardStatusNames[id]:undefined;
+  const configured=name?.trim();
+  return standard&&(!configured||configured===standard[0])?tr(...standard):configured||tr("Status name unavailable","שם הסטטוס אינו זמין","Το όνομα κατάστασης δεν είναι διαθέσιμο");
 }
 
 const field = "min-h-11 min-w-0 rounded border bg-background p-2 text-sm";
@@ -85,6 +100,8 @@ export default function Campaigns() {
   const {campaign,sender,language,waiting,unread,repliedOnly}=filters;
   const [phoneSearch,setPhoneSearch]=useState("");
   const [statusFilter,setStatusFilter]=useState("");
+  const [statusFilterName,setStatusFilterName]=useState("");
+  const queryClient=useQueryClient();
   function updateFilters(next:ReplyFilters){
     setFilters(next);
     setSelected("");
@@ -224,12 +241,27 @@ export default function Campaigns() {
   const [older,setOlder]=useState<Record<string,CampaignMessage[]>>({});
   const [cursors,setCursors]=useState<Record<string,string|null>>({});
   const instances=useFetchInstances();
-  const replies=useQuery({queryKey:["campaign-replies",ids],enabled:ids.length>0,retry:false,queryFn:async()=> (await Promise.all(ids.map(listCampaignReplies))).flat()});
+  const repliesKey=["campaign-replies",ids] as const;
+  const replies=useQuery({queryKey:repliesKey,enabled:ids.length>0,retry:false,queryFn:async()=> (await Promise.all(ids.map(listCampaignReplies))).flat()});
   const rows=replies.data??[];
   const unreadInstances=(instances.data??[]).filter(i=>rows.some(r=>r.instanceId===i.id)).map(i=>({id:i.id,name:i.name})).sort((a,b)=>a.id.localeCompare(b.id));
   const unreadQuery=useQuery({queryKey:["campaign-unread",unreadInstances],enabled:unread&&unreadInstances.length>0,retry:false,queryFn:()=>campaignUnreadCounts(unreadInstances)});
   const unreadCount=(row:CampaignThread)=>/^\+[1-9]\d+$/.test(row.phone)?unreadQuery.data?.[row.instanceId]?.[row.phone.slice(1)+"@s.whatsapp.net"]:undefined;
-  const active=rows.find(r=>threadKey(r)===selected);
+  const visible=rows.filter(r=>(!repliedOnly||r.replied===true||r.replies.some(reply=>reply.direction==="inbound"))&&matchesConversation(r,phoneSearch)&&(!statusFilter||r.outcomeStatusId===statusFilter)&&(!campaign||r.campaignId===campaign)&&(!sender||r.instanceId===sender)&&(!language||r.language===language)&&(!waiting||(!r.optedOut&&r.replies.at(-1)?.direction==="inbound"))&&(!unread||(unreadCount(r)??0)>0));
+  const active=visible.find(r=>threadKey(r)===selected);
+  // Do not leave an invisible selected recipient's composer active when live filters change.
+  // Draft text and outcome edits remain keyed by conversation and are restored on reselection.
+  useEffect(()=>{if(selected&&!active&&!replies.isFetching)setSelected("");},[selected,active,replies.isFetching]);
+  const statusLabels=new Map<string,Set<string>>();
+  for(const row of rows) {
+    if((campaign&&row.campaignId!==campaign)||!row.outcomeStatusId)continue;
+    const names=statusLabels.get(row.outcomeStatusId)??new Set<string>();
+    names.add(outcomeStatusLabel(row.outcomeStatusId,row.outcomeStatusName,tr));
+    statusLabels.set(row.outcomeStatusId,names);
+  }
+  if(!statusLabels.has("needs-follow-up"))statusLabels.set("needs-follow-up",new Set([outcomeStatusLabel("needs-follow-up",undefined,tr)]));
+  // Retain a selected status if the last matching conversation just moved to a different status.
+  if(statusFilter&&!statusLabels.has(statusFilter))statusLabels.set(statusFilter,new Set([statusFilterName||outcomeStatusLabel(statusFilter,undefined,tr)]));
   const instanceName=instances.data?.find(i=>i.id===active?.instanceId)?.name;
   const history=useQuery({queryKey:["campaign-history",selected],enabled:!!active,retry:false,queryFn:()=>campaignHistory(active!)});
   const statuses=useQuery({queryKey:["campaign-statuses",active?.campaignId],enabled:!!active,retry:false,queryFn:()=>campaignResults.statuses(active!.campaignId)});
@@ -240,7 +272,6 @@ export default function Campaigns() {
   const [actor,setActor]=useState("");
   const [edits,setEdits]=useState<Record<string,{statusId:string;note:string}>>({});
   const edit=edits[selected]??{statusId:current?.statusId??"",note:current?.note??""};
-  const visible=rows.filter(r=>(!repliedOnly||r.replied===true||r.replies.some(reply=>reply.direction==="inbound"))&&matchesConversation(r,phoneSearch)&&(!statusFilter||r.outcomeStatusId===statusFilter)&&(!campaign||r.campaignId===campaign)&&(!sender||r.instanceId===sender)&&(!language||r.language===language)&&(!waiting||(!r.optedOut&&r.replies.at(-1)?.direction==="inbound"))&&(!unread||(unreadCount(r)??0)>0));
   const label=(r:CampaignThread)=>instances.data?.find(i=>i.id===r.instanceId)?.name??r.instanceId;
   const messages=mergeHistory([...(older[selected]??[]),...(history.data?.messages??[])],active?.replies??[]);
   async function send(){
@@ -259,7 +290,17 @@ export default function Campaigns() {
   async function mark(){
     if(!active||!canMark)return;
     setBusy(true);setError("");
-    try{await campaignResults.mark(active.campaignId,active.phone,edit.statusId,edit.note,actor.trim());await outcomes.refetch();if(statsId===active.campaignId)await stats.refetch();}catch{setError(tr("Could not save outcome.","לא ניתן לשמור את התוצאה.","Δεν ήταν δυνατή η αποθήκευση του αποτελέσματος."));}finally{setBusy(false);}
+    let saved=false;
+    try{
+      await campaignResults.mark(active.campaignId,active.phone,edit.statusId,edit.note,actor.trim());
+      saved=true;
+      await outcomes.refetch();
+      // Refresh only the changed campaign from the pure GET; do not initialize every other campaign again.
+      await queryClient.cancelQueries({queryKey:repliesKey,exact:true});
+      const fresh=await readCampaignReplies(active.campaignId);
+      queryClient.setQueryData<CampaignThread[]>(repliesKey,previous=>ids.flatMap(id=>id===active.campaignId?fresh:(previous??[]).filter(row=>row.campaignId===id)));
+      if(statsId===active.campaignId)await stats.refetch();
+    }catch{setError(saved?tr("Outcome saved, but conversations could not be refreshed. Reload the replies before retrying.","התוצאה נשמרה אך לא ניתן לרענן את השיחות. טענו את התשובות לפני ניסיון נוסף.","Το αποτέλεσμα αποθηκεύτηκε, αλλά δεν ανανεώθηκαν οι συνομιλίες. Φορτώστε ξανά τις απαντήσεις πριν δοκιμάσετε."):tr("Could not save outcome.","לא ניתן לשמור את התוצאה.","Δεν ήταν δυνατή η αποθήκευση του αποτελέσματος."));}finally{setBusy(false);}
   }
   async function download(format:"csv"|"json"){
     setError("");try{await campaignResults.download(statsId,format);}catch{setError(tr("Export unavailable. Check the connection and try again.","הייצוא אינו זמין. בדקו את החיבור ונסו שוב.","Η εξαγωγή δεν είναι διαθέσιμη. Ελέγξτε τη σύνδεση και δοκιμάστε ξανά."));}
@@ -288,7 +329,7 @@ export default function Campaigns() {
           <label className="grid min-w-0 gap-1 text-sm">{tr("Sending number","מספר שולח","Αριθμός αποστολής")}<select aria-label={tr("Sending number","מספר שולח","Αριθμός αποστολής")} className={field+" w-full min-h-11"} value={sender} onChange={e=>updateFilters({...filters,sender:e.target.value})}><option value="">{tr("All numbers","כל המספרים","Όλοι οι αριθμοί")}</option>{sender&&!rows.some(r=>r.instanceId===sender)&&<option value={sender}>{sender} {tr("(unavailable)","(לא זמין)","(μη διαθέσιμο)")}</option>}{[...new Set(rows.map(r=>r.instanceId))].map(id=><option key={id} value={id}>{instances.data?.find(i=>i.id===id)?.name??id}</option>)}</select></label>
           <label className="grid min-w-0 gap-1 text-sm">{tr("Language","שפה","Γλώσσα")}<select aria-label={tr("Language","שפה","Γλώσσα")} className={field+" w-full min-h-11"} value={language} onChange={e=>updateFilters({...filters,language:e.target.value})}><option value="">{tr("All languages","כל השפות","Όλες οι γλώσσες")}</option>{language&&!rows.some(r=>r.language===language)&&<option value={language}>{language} {tr("(unavailable)","(לא זמין)","(μη διαθέσιμο)")}</option>}{[...new Set(rows.map(r=>r.language))].map(l=><option key={l}>{l}</option>)}</select></label>
           <label className="grid min-w-0 gap-1 text-sm">{tr("Search phone or name","חיפוש שם או מספר טלפון","Αναζήτηση ονόματος ή τηλεφώνου")}<input type="search" className={field+" w-full min-h-11"} value={phoneSearch} onChange={event=>setPhoneSearch(event.target.value)} /></label>
-          <label className="grid min-w-0 gap-1 text-sm">{tr("Status","סטטוס","Κατάσταση")}<select aria-label={tr("Status","סטטוס","Κατάσταση")} className={field+" w-full min-h-11"} value={statusFilter} onChange={event=>setStatusFilter(event.target.value)}><option value="">{tr("All statuses","כל הסטטוסים","Όλες οι καταστάσεις")}</option>{[...new Set(["needs-follow-up",...rows.map(row=>row.outcomeStatusId).filter((value):value is string=>!!value)])].map(value=><option key={value} value={value}>{value==="needs-follow-up"?tr("Needs follow-up","דורש מעקב","Χρειάζεται παρακολούθηση"):value}</option>)}</select></label>
+          <label className="grid min-w-0 gap-1 text-sm">{tr("Status","סטטוס","Κατάσταση")}<select aria-label={tr("Status","סטטוס","Κατάσταση")} className={field+" w-full min-h-11"} value={statusFilter} onChange={event=>{setStatusFilter(event.target.value);setStatusFilterName(event.target.selectedOptions[0]?.textContent??"");}}><option value="">{tr("All statuses","כל הסטטוסים","Όλες οι καταστάσεις")}</option>{[...statusLabels].map(([value,names])=><option key={value} value={value}>{[...names].join(" / ")}</option>)}</select></label>
           <label className="flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm"><input type="checkbox" checked={repliedOnly} onChange={event=>updateFilters({...filters,repliedOnly:event.target.checked})}/> {tr("Only conversations with replies","רק שיחות שהתקבלה בהן תשובה","Μόνο συνομιλίες με απάντηση")}</label>
           <label className="flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm"><input type="checkbox" checked={unread} onChange={e=>updateFilters({...filters,unread:e.target.checked})}/> {tr("Unread","לא נקראו","Μη αναγνωσμένα")}</label>
           <label className="flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm"><input type="checkbox" checked={waiting} onChange={e=>updateFilters({...filters,waiting:e.target.checked})}/> {tr("Waiting for reply","ממתין לתשובה","Αναμονή απάντησης")}</label>
@@ -299,13 +340,13 @@ export default function Campaigns() {
           {unreadQuery.isFetching?<p role="status">{tr("Loading unread counts…","טוען נתוני הודעות שלא נקראו…")}</p>:rows.some(r=>unreadCount(r)===undefined)?<p role="status">{tr("Unread status is unavailable for some conversations; they are excluded from this filter.","נתוני הודעות שלא נקראו אינם זמינים בחלק מהשיחות; הן אינן מוצגות בסינון זה.")}</p>:null}
           <Button type="button" variant="outline" disabled={unreadQuery.isFetching||unreadInstances.length===0} onClick={()=>unreadQuery.refetch()}>{tr("Refresh unread counts","רענון נתוני הודעות שלא נקראו")}</Button>
         </div>}
-        {replies.isFetching?<p role="status">{tr("Loading conversations…","טוען שיחות…","Φόρτωση συνομιλιών…")}</p>:replies.isError?<><p role="alert">{tr("Could not load conversations.","לא ניתן לטעון שיחות.","Δεν ήταν δυνατή η φόρτωση συνομιλιών.")}</p><Button onClick={()=>replies.refetch()}>{tr("Retry","נסה שוב","Δοκιμή ξανά")}</Button></>:!visible.length?<div className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground" role="status">{rows.length?tr("No conversations match your filters.","אין שיחות התואמות לסינון.","Καμία συνομιλία δεν ταιριάζει στα φίλτρα.") :tr("No campaign conversations.","אין שיחות בקמפיינים.","Δεν υπάρχουν συνομιλίες καμπάνιας.")}{rows.length>0&&<div className="mt-2"><Button variant="outline" onClick={()=>{setPhoneSearch("");setStatusFilter("");updateFilters({...emptyReplyFilters});}}>{tr("Clear filters","ניקוי סינון","Εκκαθάριση φίλτρων")}</Button></div>}</div>:visible.map(r=><button key={threadKey(r)} className="block w-full rounded border p-3 text-start" aria-pressed={selected===threadKey(r)} onClick={()=>setSelected(threadKey(r))}>{r.name&&<span dir="auto">{r.name} · </span>}<bdi dir="ltr">{r.phone}</bdi><p className="text-xs">{label(r)} · {r.language} · {catalog.data?.find(item=>item.id===r.campaignId)?.name??r.campaignId}</p><p dir="auto">{r.replies.at(-1)?.text.split(/(\+\d[\d -]{5,}\d)/g).map((part,index)=>part.startsWith("+")?<bdi key={index} dir="ltr">{part}</bdi>:part)}</p>{r.optedOut?<p>{tr("Opted out","הוסר מרשימת התפוצה","Εξαίρεση")}</p>:r.replies.at(-1)?.direction==="inbound"?<p>{tr("Waiting","ממתין","Σε αναμονή")}</p>:null}</button>)}
+        {replies.isFetching?<p role="status">{tr("Loading conversations…","טוען שיחות…","Φόρτωση συνομιλιών…")}</p>:replies.isError?<><p role="alert">{tr("Could not load conversations.","לא ניתן לטעון שיחות.","Δεν ήταν δυνατή η φόρτωση συνομιλιών.")}</p><Button onClick={()=>replies.refetch()}>{tr("Retry","נסה שוב","Δοκιμή ξανά")}</Button></>:!visible.length?<div className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground" role="status">{rows.length?tr("No conversations match your filters.","אין שיחות התואמות לסינון.","Καμία συνομιλία δεν ταιριάζει στα φίλτρα.") :tr("No campaign conversations.","אין שיחות בקמפיינים.","Δεν υπάρχουν συνομιλίες καμπάνιας.")}{rows.length>0&&<div className="mt-2"><Button variant="outline" onClick={()=>{setPhoneSearch("");setStatusFilter("");updateFilters({...emptyReplyFilters});}}>{tr("Clear filters","ניקוי סינון","Εκκαθάριση φίλτρων")}</Button></div>}</div>:visible.map(r=><button key={threadKey(r)} className="block w-full rounded border p-3 text-start" aria-pressed={selected===threadKey(r)} onClick={()=>setSelected(threadKey(r))}>{r.name&&<span dir="auto">{r.name} · </span>}<bdi dir="ltr">{r.phone}</bdi><p className="text-xs">{label(r)} · {r.language} · {catalog.data?.find(item=>item.id===r.campaignId)?.name??r.campaignId}</p><p dir="auto">{r.replies.at(-1)?.text.split(/(\+\d[\d -]{5,}\d)/g).map((part,index)=>part.startsWith("+")?<bdi key={index} dir="ltr">{part}</bdi>:part)}</p>{r.outcomeStatusId&&<p className="text-xs font-medium">{outcomeStatusLabel(r.outcomeStatusId,r.outcomeStatusName,tr)}</p>}{r.replyEvidence==="activity"&&<p className="text-xs text-muted-foreground">{tr("Recipient wrote after the campaign send; source campaign not confirmed.","הנמען כתב לאחר שליחת הקמפיין; לא ניתן לשייך את התשובה לקמפיין מסוים.","Ο παραλήπτης έγραψε μετά την αποστολή· δεν έχει επιβεβαιωθεί σε ποια καμπάνια απάντησε.")}</p>}{r.optedOut?<p>{tr("Opted out","הוסר מרשימת התפוצה","Εξαίρεση")}</p>:r.replies.at(-1)?.direction==="inbound"?<p>{tr("Waiting","ממתין","Σε αναμονή")}</p>:null}</button>)}
       </aside>
       <article className={active?"min-w-0 space-y-3 rounded border p-3":"hidden rounded border p-3 md:block"} aria-label={tr("Selected conversation","השיחה שנבחרה","Επιλεγμένη συνομιλία")} onKeyDown={e=>{if(e.key==="Escape"&&!e.nativeEvent.isComposing)setSelected("");}}>
         {!active?<div className="flex min-h-40 items-center justify-center p-4 text-center text-sm text-muted-foreground"><p>{replies.isFetching?tr("Loading conversations…","טוען שיחות…","Φόρτωση συνομιλιών…"):replies.isError?tr("Conversations unavailable.","השיחות אינן זמינות.","Οι συνομιλίες δεν είναι διαθέσιμες."):!visible.length?tr("No conversations to display.","אין שיחות להצגה.","Δεν υπάρχουν συνομιλίες για εμφάνιση."):tr("Choose a conversation.","בחרו שיחה.","Επιλέξτε συνομιλία.")}</p></div>:<>
-          <header className="flex flex-wrap items-center gap-2"><Button variant="outline" onClick={()=>setSelected("")}>{tr("Back","חזרה","Πίσω")}</Button>{active.name&&<span dir="auto" className="font-semibold">{active.name}</span>}<bdi dir="ltr" className="font-semibold">{active.phone}</bdi><span>{label(active)}</span>{current&&<span style={{borderInlineStart:"4px solid "+(statuses.data?.find(s=>s.id===current.statusId)?.color??"currentColor"),paddingInlineStart:6}}>{statuses.data?.find(s=>s.id===current.statusId)?.name??tr("Outcome unavailable","התוצאה אינה זמינה","Το αποτέλεσμα δεν είναι διαθέσιμο")}</span>}</header>
+          <header className="flex flex-wrap items-center gap-2"><Button variant="outline" onClick={()=>setSelected("")}>{tr("Back","חזרה","Πίσω")}</Button>{active.name&&<span dir="auto" className="font-semibold">{active.name}</span>}<bdi dir="ltr" className="font-semibold">{active.phone}</bdi><span>{label(active)}</span>{current&&<span style={{borderInlineStart:"4px solid "+(statuses.data?.find(s=>s.id===current.statusId)?.color??"currentColor"),paddingInlineStart:6}}>{statuses.data?.find(s=>s.id===current.statusId)?outcomeStatusLabel(current.statusId,statuses.data.find(s=>s.id===current.statusId)?.name,tr):tr("Outcome unavailable","התוצאה אינה זמינה","Το αποτέλεσμα δεν είναι διαθέσιμο")}</span>}</header>
           {statuses.isFetching||outcomes.isFetching?<p role="status">{tr("Loading outcomes…","טוען תוצאות…","Φόρτωση αποτελεσμάτων…")}</p>:statuses.isError||outcomes.isError?<><p role="alert">{unavailable}</p><Button type="button" onClick={()=>{statuses.refetch();outcomes.refetch();}}>{tr("Retry outcomes","נסה שוב לטעון תוצאות","Δοκιμή ξανά για τα αποτελέσματα")}</Button></>:outcomes.data&&Array.isArray(statuses.data)?<div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
-            <label className="grid min-w-0 gap-1 text-sm">{tr("Outcome status","סטטוס טיפול","Κατάσταση αποτελέσματος")}<select className={field+" w-full min-h-11"} aria-label={tr("Outcome status","סטטוס טיפול","Κατάσταση αποτελέσματος")} value={edit.statusId} onChange={e=>setEdits(v=>({...v,[selected]:{...edit,statusId:e.target.value}}))}><option value="">{tr("Select status","בחירת סטטוס","Επιλογή κατάστασης")}</option>{statuses.data.map(s=><option key={s.id} value={s.id} style={{color:s.color}}>{s.name}</option>)}</select></label>
+            <label className="grid min-w-0 gap-1 text-sm">{tr("Outcome status","סטטוס טיפול","Κατάσταση αποτελέσματος")}<select className={field+" w-full min-h-11"} aria-label={tr("Outcome status","סטטוס טיפול","Κατάσταση αποτελέσματος")} value={edit.statusId} onChange={e=>setEdits(v=>({...v,[selected]:{...edit,statusId:e.target.value}}))}><option value="">{tr("Select status","בחירת סטטוס","Επιλογή κατάστασης")}</option>{statuses.data.map(s=><option key={s.id} value={s.id} style={{color:s.color}}>{outcomeStatusLabel(s.id,s.name,tr)}</option>)}</select></label>
             <input className={field} aria-label={tr("Outcome note","הערת תוצאה","Σημείωση αποτελέσματος")} placeholder={tr("Optional note","הערה (לא חובה)","Προαιρετική σημείωση")} value={edit.note} onChange={e=>setEdits(v=>({...v,[selected]:{...edit,note:e.target.value}}))}/><div className="flex min-w-0 items-center gap-2 sm:col-span-2"><input className={field+" flex-1"} aria-label={tr("Marked by","סומן על ידי","Σημειώθηκε από")} placeholder={tr("Your name","שמך","Το όνομά σας")} value={actor} onChange={e=>setActor(e.target.value)}/><Button disabled={!canMark} onClick={()=>mark()}>{tr("Save outcome","שמירה","Αποθήκευση αποτελέσματος")}</Button></div>
             <small className="sm:col-span-2">{current?.markedBy} {current?.markedAt&&<bdi dir="ltr">{timestamp(current.markedAt)}</bdi>}</small>
           </div>:<p>{unavailable}</p>}
