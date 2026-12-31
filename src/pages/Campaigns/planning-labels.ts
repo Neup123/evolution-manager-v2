@@ -1,6 +1,13 @@
 type Labels = readonly [en: string, he: string, el: string];
 const reasons: Record<string, Labels> = {
   cooldown: ["Cooling-off period", "תקופת המתנה", "Περίοδος αναμονής"],
+  campaigns_forbidden: ["Number not allowed to send campaigns", "המספר אינו מורשה לשלוח קמפיינים", "Ο αριθμός δεν επιτρέπεται να στέλνει καμπάνιες"],
+  number_not_selected: ["Number not selected for this campaign", "המספר לא נבחר לקמפיין זה", "Ο αριθμός δεν επιλέχθηκε για αυτή την καμπάνια"],
+  cold_opening_cap: ["Limit for new or inactive contacts reached", "מכסת הפניות לאנשי קשר חדשים או לא פעילים נוצלה", "Εξαντλήθηκε το όριο νέων ή ανενεργών επαφών"],
+  missing_template: ["No template for the recipient language", "אין תבנית לשפת הנמען", "Δεν υπάρχει πρότυπο για τη γλώσσα του παραλήπτη"],
+  invalid_opt_out_line: ["Opt-out line is invalid", "שורת ההסרה אינה תקינה", "Η γραμμή εξαίρεσης δεν είναι έγκυρη"],
+  already_processed: ["Recipient already processed", "הנמען כבר טופל", "Ο παραλήπτης έχει ήδη υποβληθεί σε επεξεργασία"],
+  no_senders: ["No sending numbers available", "אין מספרים שולחים זמינים", "Δεν υπάρχουν διαθέσιμοι αριθμοί αποστολής"],
   opted_out: ["Recipient opted out", "הנמען ביקש הסרה", "Ο παραλήπτης ζήτησε εξαίρεση"],
   no_eligible_sender: ["No eligible sending number", "אין מספר שולח מתאים", "Δεν υπάρχει επιλέξιμος αριθμός αποστολής"],
   sticky_sender_unavailable: ["Previous sending number unavailable", "המספר השולח הקודם אינו זמין", "Ο προηγούμενος αριθμός αποστολής δεν είναι διαθέσιμος"],
