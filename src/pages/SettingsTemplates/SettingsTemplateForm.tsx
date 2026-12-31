@@ -157,7 +157,7 @@ export function SettingsTemplateForm({
       ...readMistakesFields(template?.settings.mistakesGenerator),
       mistakesOverride: template?.settings.mistakesGenerator != null,
       typingMinMs: a.typing?.minMs ?? 0,
-      typingMaxMs: a.typing?.maxMs ?? 0,
+      typingMaxMs: Math.max(a.typing?.minMs ?? 0, a.typing?.maxMs ?? 0),
       typingCharactersPerSecond: a.typing?.charactersPerSecond ?? 18,
       typingJitterPercent: a.typing?.jitterPercent ?? 10,
       typingPresence: a.typing?.presence ?? "composing",
@@ -193,6 +193,10 @@ export function SettingsTemplateForm({
       auditRetentionDays: a.audit?.retentionDays ?? 90,
     });
   }, [form, template]);
+  const typingMin = Number(form.watch("typingMinMs") ?? 0);
+  const typingMax = Number(form.watch("typingMaxMs") ?? 0);
+  const sameRecipientGap = Number(form.watch("minimumIntervalMs") ?? 0);
+  const validWaitPreview = [typingMin, typingMax].every(value => Number.isInteger(value) && value >= 0 && value <= 40000) && typingMin <= typingMax;
   const submit = (v: Values) =>
     onSave({
       name: v.name,
@@ -280,8 +284,8 @@ export function SettingsTemplateForm({
           <p className="text-sm text-muted-foreground" role="note">{campaignSafetyNotice}</p>
           <div className="rounded-md border bg-muted/30 p-3 text-sm" aria-label={tr("Current template waits", "ההמתנות הנוכחיות בתבנית", "Τρέχουσες αναμονές προτύπου")}>
             <p className="font-medium">{tr("Current template waits", "ההמתנות הנוכחיות בתבנית", "Τρέχουσες αναμονές προτύπου")}</p>
-            <p>{tr(`Typing: ${form.watch("typingMinMs")}–${form.watch("typingMaxMs")} ms, depending on message length and variation.`, `הקלדה: ${form.watch("typingMinMs")}–${form.watch("typingMaxMs")} אלפיות שנייה.`, `Πληκτρολόγηση: ${form.watch("typingMinMs")}–${form.watch("typingMaxMs")} ms.`)}</p>
-            <p>{tr(`Minimum gap for the same recipient: ${form.watch("minimumIntervalMs")} ms.`, `המתנה מזערית לאותו נמען: ${form.watch("minimumIntervalMs")} אלפיות שנייה.`, `Ελάχιστο διάστημα για τον ίδιο παραλήπτη: ${form.watch("minimumIntervalMs")} ms.`)}</p>
+            <p>{validWaitPreview ? tr(`Typing: ${typingMin}–${typingMax} ms, depending on message length and variation.`, `הקלדה: ${typingMin}–${typingMax} אלפיות שנייה.`, `Πληκτρολόγηση: ${typingMin}–${typingMax} ms.`) : tr("Correct the typing duration bounds to preview the wait.", "תקנו את גבולות משך ההקלדה כדי להציג את ההמתנה.", "Διορθώστε τα όρια πληκτρολόγησης για την προεπισκόπηση αναμονής.")}</p>
+            <p>{Number.isInteger(sameRecipientGap) && sameRecipientGap >= 0 && sameRecipientGap <= 600000 ? tr(`Minimum gap for the same recipient: ${sameRecipientGap} ms.`, `המתנה מזערית לאותו נמען: ${sameRecipientGap} אלפיות שנייה.`, `Ελάχιστο διάστημα για τον ίδιο παραλήπτη: ${sameRecipientGap} ms.`) : tr("Correct the minimum gap to preview the wait.", "תקנו את ההמתנה המזערית כדי להציג אותה.", "Διορθώστε το ελάχιστο διάστημα για την προεπισκόπηση.")}</p>
             <p className="text-muted-foreground">{tr("Number-level restrictions and message-specific delays may be stricter. This is a template preview, not a live dispatch check.", "מגבלות המספר והשהיות של הודעה מסוימת עשויות להיות מחמירות יותר. זו תצוגת תבנית ולא בדיקת שליחה חיה.", "Οι περιορισμοί αριθμού και οι καθυστερήσεις μηνύματος μπορεί να είναι αυστηρότεροι. Αυτή είναι προεπισκόπηση προτύπου, όχι έλεγχος ζωντανής αποστολής.")}</p>
           </div>
           <Group title={tr("Typing indicator duration", "משך חיווי ההקלדה", "Διάρκεια ένδειξης πληκτρολόγησης")}>

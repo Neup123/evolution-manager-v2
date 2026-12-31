@@ -566,12 +566,26 @@ test("saving a campaign persists authored buttons and preserves text-only templa
   await buttons.getByLabel("Button ID").fill("yes");
   await buttons.getByLabel("Button label").fill("Yes please");
   await buttons.getByRole("button",{name:"Add button"}).click();
+  await expect(draft.getByLabel("Request link preview (en)")).toBeDisabled();
+  await expect(draft.getByLabel("Request link preview (en)")).not.toBeChecked();
   await draft.getByLabel("Add language code").fill("he");
   await draft.getByRole("button",{name:"Add language",exact:true}).click();
-  await draft.getByLabel("Message template").fill("שלום");
-  await draft.getByLabel("Request link preview").uncheck();
+  const url="https://example.invalid/synthetic?choice=one";
+  await draft.getByLabel("Message template").fill("שלום "+url);
+  await draft.getByLabel("Request link preview (he)").uncheck();
   await expect(draft.getByLabel("Opt-out line (he)")).toHaveValue("להסרה, השיבו הסר.");
   await expect(draft.getByRole("complementary",{name:"Message preview"})).toContainText("להסרה, השיבו הסר.");
+  await expect(draft.getByRole("complementary",{name:"Message preview"})).toContainText(url);
+  await draft.getByLabel("Add language code").fill("el");
+  await draft.getByRole("button",{name:"Add language",exact:true}).click();
+  await draft.getByLabel("Message template").fill("Δείτε "+url);
+  await draft.getByLabel("Request link preview (el)").uncheck();
+  await draft.getByLabel("Request link preview (el)").check();
+  await expect(draft.getByRole("complementary",{name:"Message preview"})).toContainText(url);
+  await draft.getByLabel("Template language").selectOption("he");
+  await expect(draft.getByLabel("Request link preview (he)")).not.toBeChecked();
+  await draft.getByLabel("Template language").selectOption("el");
+  await expect(draft.getByLabel("Request link preview (el)")).toBeChecked();
   await draft.getByLabel("Existing contacts and chats").check();
   await draft.getByLabel("Combine sources").selectOption("AND");
   await draft.getByLabel("Recipient region").fill("+1");
@@ -584,7 +598,7 @@ test("saving a campaign persists authored buttons and preserves text-only templa
   await expect(draft.getByText("Campaign saved and templates verified:",{exact:false})).toContainText("created-1");
   await expect(save).toBeDisabled();
   expect(writes).toHaveLength(1);
-  expect(writes[0].body).toEqual({name:"Outreach",startDate:"2027-01-05",endDate:"2027-01-15",sendingWindow:{startHour:10,endHour:21},audience:{sources:["imported","contacts"],combine:"AND"},templates:{en:{text:"Hello",buttons:[{id:"yes",label:"Yes please"}]},he:{text:"שלום",linkPreview:false}},variableDefaults:{},fallbackLanguage:"en",participatingInstances:"all",defaultDailyCap:20,hourlyCap:4,warmup:{startedAt:"2027-01-05T10:00:00Z",dailyCaps:[5,10,20]},optOutPausePercent:3.5,followUpOfCampaignId:"parent-1",routingRules:[{dimension:"region",recipientValue:"+1",senderValue:"+1",enforcement:"mandatory"}],cooldownDays:14,optOutKeywords:{},optOutLines:{en:"Reply STOP to leave."}});
+  expect(writes[0].body).toEqual({name:"Outreach",startDate:"2027-01-05",endDate:"2027-01-15",sendingWindow:{startHour:10,endHour:21},audience:{sources:["imported","contacts"],combine:"AND"},templates:{en:{text:"Hello",buttons:[{id:"yes",label:"Yes please"}]},he:{text:"שלום "+url,linkPreview:false},el:{text:"Δείτε "+url,linkPreview:true}},variableDefaults:{},fallbackLanguage:"en",participatingInstances:"all",defaultDailyCap:20,hourlyCap:4,warmup:{startedAt:"2027-01-05T10:00:00Z",dailyCaps:[5,10,20]},optOutPausePercent:3.5,followUpOfCampaignId:"parent-1",routingRules:[{dimension:"region",recipientValue:"+1",senderValue:"+1",enforcement:"mandatory"}],cooldownDays:14,optOutKeywords:{},optOutLines:{en:"Reply STOP to leave."}});
 });
 
 test("campaign save blocks repeat submission when read-back differs",async({page})=>{
@@ -740,15 +754,25 @@ test("history and campaign replies sharing a message ID appear once",async({page
 test("draft management saves and deletes only after confirmation",async({page})=>{
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
   let name="Draft",deleted=false;const writes:string[]=[];
+  const url="https://example.invalid/synthetic?choice=one";
+  let savedTemplates:Record<string,{text:string;linkPreview?:boolean;buttons?:{id:string;label:string}[]}>={en:{text:"Hello {{name}}",buttons:[{id:"b",label:"Button"}]}};
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:deleted?[]:[{id:"demo",name,state:"draft"}]}}));
   await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:[]}}));
-  await page.route("**/campaigns/demo",async r=>{const method=r.request().method();if(method==="PATCH"){writes.push(method);const body=r.request().postDataJSON();expect(body.templates.en.buttons).toEqual([{id:"b",label:"Button"}]);expect(body.templates.he.text).toBe("שלום");expect(body.variableDefaults.extra).toBe("Fallback");expect(body.audience.combine).toBe("AND");expect(body.webhook).toBeUndefined();name=body.name;return r.fulfill({json:{id:"demo"}});}if(method==="DELETE"){writes.push(method);deleted=true;return r.fulfill({status:204,body:""});}return r.fulfill({json:{id:"demo",name,defaultDailyCap:10,cooldownDays:14,fallbackLanguage:"en",audience:{sources:["imported","contacts"],combine:"AND"},participatingInstances:"all",routingRules:[],optOutKeywords:{en:["STOP"]},webhook:{targetUrl:"https://example.test/hook",configured:true},templates:{en:{text:"Hello {{name}}",buttons:[{id:"b",label:"Button"}]}},variableDefaults:{name:"Friend"}}});});
+  await page.route("**/campaigns/demo",async r=>{const method=r.request().method();if(method==="PATCH"){writes.push(method);const body=r.request().postDataJSON();expect(body.templates.en.buttons).toEqual([{id:"b",label:"Button"}]);expect(body.templates.he).toEqual({text:"שלום "+url,linkPreview:false});expect(body.templates.el).toEqual({text:"Δείτε "+url,linkPreview:true});savedTemplates=body.templates;expect(body.variableDefaults.extra).toBe("Fallback");expect(body.audience.combine).toBe("AND");expect(body.webhook).toBeUndefined();name=body.name;return r.fulfill({json:{id:"demo"}});}if(method==="DELETE"){writes.push(method);deleted=true;return r.fulfill({status:204,body:""});}return r.fulfill({json:{id:"demo",name,defaultDailyCap:10,cooldownDays:14,fallbackLanguage:"en",audience:{sources:["imported","contacts"],combine:"AND"},participatingInstances:"all",routingRules:[],optOutKeywords:{en:["STOP"]},webhook:{targetUrl:"https://example.test/hook",configured:true},templates:savedTemplates,variableDefaults:{name:"Friend"}}});});
   await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Manage campaigns"}).click();
   const view=page.getByRole("region",{name:"Manage campaigns"});await view.getByRole("combobox",{name:"Campaign",exact:true}).selectOption("demo");
-  await view.getByRole("button",{name:"Edit draft"}).click();await view.getByLabel("Campaign name").fill("Edited");await view.getByLabel("Default: name").fill("Guest");await view.getByLabel("New language code").fill("he");await view.getByRole("button",{name:"Add language"}).click();await view.getByLabel("Template (he)").fill("שלום");await view.getByLabel("New language code").fill("fr");await view.getByRole("button",{name:"Add language"}).click();await view.getByRole("button",{name:"Remove language fr"}).click();await view.getByLabel("New variable name").fill("temporary");await view.getByRole("button",{name:"Add custom variable"}).click();await view.getByRole("button",{name:"Remove variable temporary"}).click();await view.getByLabel("New variable name").fill("extra");await view.getByRole("button",{name:"Add custom variable"}).click();await view.getByLabel("Default: extra").fill("Fallback");await view.getByRole("button",{name:"Save changes"}).click();
-  await expect(view.getByText("Draft saved.")).toBeVisible();await view.getByRole("button",{name:"Delete draft"}).click();expect(writes).toEqual(["PATCH"]);await view.getByRole("button",{name:"Confirm delete"}).click();await expect(view.getByText("Draft deleted. Related records are retained.")).toBeVisible();expect(writes).toEqual(["PATCH","DELETE"]);
+  await view.getByRole("button",{name:"Edit draft"}).click();await view.getByLabel("Campaign name").fill("Edited");await view.getByLabel("Default: name").fill("Guest");await view.getByLabel("New language code").fill("he");await view.getByRole("button",{name:"Add language"}).click();await view.getByLabel("Template (he)").fill("שלום "+url);await view.getByLabel("Request link preview (he)").uncheck();await view.getByLabel("New language code").fill("el");await view.getByRole("button",{name:"Add language"}).click();await view.getByLabel("Template (el)").fill("Δείτε "+url);await view.getByLabel("Request link preview (el)").uncheck();await view.getByLabel("Request link preview (el)").check();await view.getByLabel("New language code").fill("fr");await view.getByRole("button",{name:"Add language"}).click();await view.getByRole("button",{name:"Remove language fr"}).click();await view.getByLabel("New variable name").fill("temporary");await view.getByRole("button",{name:"Add custom variable"}).click();await view.getByRole("button",{name:"Remove variable temporary"}).click();await view.getByLabel("New variable name").fill("extra");await view.getByRole("button",{name:"Add custom variable"}).click();await view.getByLabel("Default: extra").fill("Fallback");await view.getByRole("button",{name:"Save changes"}).click();
+  await expect(view.getByText("Draft saved.")).toBeVisible();
+  await view.getByRole("button",{name:"Edit draft"}).click();
+  await expect(view.getByLabel("Request link preview (en)")).toBeDisabled();
+  await expect(view.getByLabel("Request link preview (he)")).not.toBeChecked();
+  await expect(view.getByLabel("Template (he)")).toHaveValue("שלום "+url);
+  await expect(view.getByLabel("Request link preview (el)")).toBeChecked();
+  await expect(view.getByLabel("Template (el)")).toHaveValue("Δείτε "+url);
+  await view.getByRole("button",{name:"Cancel edit"}).click();
+  await view.getByRole("button",{name:"Delete draft"}).click();expect(writes).toEqual(["PATCH"]);await view.getByRole("button",{name:"Confirm delete"}).click();await expect(view.getByText("Draft deleted. Related records are retained.")).toBeVisible();expect(writes).toEqual(["PATCH","DELETE"]);
 });
 
 test("draft advanced settings and webhook replacement and removal",async({page})=>{
@@ -906,6 +930,40 @@ test("automation safety dialog wraps labels and every exit works at responsive w
     expect(save.settings.automationSafety.typing.minMs).toBe(0);
     expect(save.settings.automationSafety.typing.maxMs).toBe(0);
   }
+});
+
+test("legacy master false cannot hide configured waits and empty bounds save zero without disabling protections",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  const saves:any[]=[];
+  let settings:any={automationSafety:{enabled:false,typing:{enabled:false,minMs:1200,maxMs:1800},rateLimit:{instancePerHour:7,minimumIntervalMs:900},duplicate:{enabled:true,windowSeconds:90}}};
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/settings-template/list",r=>r.fulfill({json:[{id:"legacy-waits",name:"Legacy waits",settings,createdAt:"2026-12-29T00:00:00Z",updatedAt:"2026-12-29T00:00:00Z"}]}));
+  await page.route("**/settings-template/edit",async r=>{ const data=r.request().postDataJSON();saves.push(data);settings=data.settings;await r.fulfill({json:{id:"legacy-waits"}}); });
+  await page.goto("/manager/settings-templates");
+  const open=page.getByRole("button",{name:"Edit",exact:true});
+  const dialog=page.getByRole("dialog",{name:"Edit template"});
+  await open.click();
+  await expect(dialog.getByText("Typing: 1200–1800 ms, depending on message length and variation.")).toBeVisible();
+  await expect(dialog.getByText("Minimum gap for the same recipient: 900 ms.")).toBeVisible();
+  await expect(dialog.getByText("Enable outbound safety policy",{exact:true})).toHaveCount(0);
+  await dialog.getByRole("button",{name:"Save template",exact:true}).click();
+  await expect(dialog).toBeHidden();
+  expect(saves).toHaveLength(1);
+  expect(saves[0].settings.automationSafety).not.toHaveProperty("enabled");
+  expect(saves[0].settings.automationSafety.typing).toMatchObject({enabled:true,minMs:1200,maxMs:1800});
+  expect(saves[0].settings.automationSafety.rateLimit).toMatchObject({instancePerHour:7,minimumIntervalMs:900});
+  await open.click();
+  await dialog.getByRole("spinbutton",{name:"Shortest typing indicator (ms)"}).fill("");
+  await dialog.getByRole("spinbutton",{name:"Longest typing indicator (ms)"}).fill("");
+  await expect(dialog.getByText("Typing: 0–0 ms, depending on message length and variation.")).toBeVisible();
+  await expect(dialog.getByText("Minimum gap for the same recipient: 900 ms.")).toBeVisible();
+  await dialog.getByRole("button",{name:"Save template",exact:true}).click();
+  await expect(dialog).toBeHidden();
+  expect(saves).toHaveLength(2);
+  expect(saves[1].settings.automationSafety).not.toHaveProperty("enabled");
+  expect(saves[1].settings.automationSafety.typing).toMatchObject({enabled:false,minMs:0,maxMs:0});
+  expect(saves[1].settings.automationSafety.rateLimit).toMatchObject({instancePerHour:7,minimumIntervalMs:900});
+  expect(saves[1].settings.automationSafety.duplicate).toMatchObject({enabled:true,windowSeconds:90});
 });
 
 test("Hebrew sign-out dialog exits work at mobile, tablet and desktop sizes",async({page})=>{
