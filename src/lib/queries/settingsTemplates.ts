@@ -28,7 +28,10 @@ export function useTemplateTargetOptions(instanceId?: string, instanceName?: str
 }
 export function useManageSettingsTemplates() {
   const client = useQueryClient();
-  const invalidate = () => client.invalidateQueries({ queryKey: key });
+  const invalidate = () => Promise.all([
+    client.invalidateQueries({ queryKey: key }),
+    client.invalidateQueries({ queryKey: ["campaign-sender-protection"] }),
+  ]);
   const create = useManageMutation(async (data: { name: string; settings: TemplateSettings }) => (await apiGlobal.post("/settings-template/create", data)).data);
   const edit = useManageMutation(async (data: { templateId: string; name?: string; settings?: TemplateSettings }) => (await apiGlobal.post("/settings-template/edit", data)).data);
   const duplicate = useManageMutation(async (data: { templateId: string; name: string }) => (await apiGlobal.post("/settings-template/duplicate", data)).data);

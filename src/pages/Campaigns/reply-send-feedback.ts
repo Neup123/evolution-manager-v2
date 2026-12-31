@@ -1,7 +1,7 @@
 import { CampaignReplyAcknowledgementError, type CampaignReplyReceipt } from "@/lib/queries/campaigns";
 
 type RejectionReason =
-  "invalid" | "campaign-missing" | "conversation-missing" | "original-sender" | "opted-out" |
+  "invalid" | "campaign-missing" | "conversation-missing" | "original-sender" | "opted-out" | "recipient-unverified" |
   "transport-unavailable" | "sender-unavailable" | "authentication" | "concurrency" |
   "number-minute" | "number-hour" | "number-day" | "recipient-minute" | "recipient-day" |
   "minimum-interval" | "duplicate" | "outreach" | "failure-pause" | "quiet-hours" | "recipient-policy" | "sender-protection" | "number-policy";
@@ -63,6 +63,9 @@ export function classifyReplySendError(error: unknown): ReplySendNotice {
   if (status === 404 && (message === "Campaign conversation not found" || code === "campaign_reply_conversation_not_found")) return rejected("conversation-missing");
   if (status === 403 && (message === "Reply must use the original sending number" || code === "campaign_reply_wrong_sender")) return rejected("original-sender");
   if (status === 409 && (message === "Recipient opted out" || code === "campaign_reply_opted_out")) return rejected("opted-out");
+  // Only this exact typed pre-provider, pre-queue rejection proves no send.
+  // A generic 409 remains uncertain unless another explicit contract applies.
+  if (status === 409 && code === "campaign_reply_recipient_unverified") return rejected("recipient-unverified");
   // This conflict is returned only after transport accepted a key; never
   // tell the user to retry because the HTTP status is a conflict.
   if (status === 409 && message === "Reply already recorded") return uncertain("already-recorded");
@@ -90,6 +93,7 @@ function rejectionText(reason: RejectionReason, tr: Translation): string {
     case "conversation-missing": return tr("The original campaign conversation could not be found. Refresh it before trying again.", "שיחת הקמפיין המקורית לא נמצאה. רעננו את השיחה לפני ניסיון נוסף.", "Η αρχική συνομιλία της καμπάνιας δεν βρέθηκε. Ανανεώστε τη πριν προσπαθήσετε ξανά.");
     case "original-sender": return tr("The reply must use the original sending number. Refresh the conversation; do not switch senders.", "יש להשיב מהמספר ששלח את ההודעה המקורית. רעננו את השיחה; אין להחליף מספר שולח.", "Η απάντηση πρέπει να σταλεί από τον αρχικό αριθμό αποστολής. Ανανεώστε τη συνομιλία, χωρίς να αλλάξετε αριθμό.");
     case "opted-out": return tr("The recipient opted out. Sending is blocked; do not resend.", "הנמען ביקש הסרה. השליחה חסומה; אין לנסות לשלוח שוב.", "Ο παραλήπτης ζήτησε εξαίρεση. Η αποστολή έχει αποκλειστεί· μην επαναλάβετε την αποστολή.");
+    case "recipient-unverified": return tr("The server could not safely verify the original recipient. This reply was not sent. Refresh the conversation and verify the original recipient before trying again; do not switch recipient or sender.", "השרת לא הצליח לאמת בבטחה את הנמען המקורי. התשובה לא נשלחה. רעננו את השיחה ואמתו את הנמען המקורי לפני ניסיון נוסף; אין להחליף נמען או מספר שולח.", "Ο διακομιστής δεν μπόρεσε να επαληθεύσει με ασφάλεια τον αρχικό παραλήπτη. Αυτή η απάντηση δεν στάλθηκε. Ανανεώστε τη συνομιλία και επαληθεύστε τον αρχικό παραλήπτη πριν προσπαθήσετε ξανά· μην αλλάξετε παραλήπτη ή αποστολέα.");
     case "transport-unavailable": return tr("The original sender’s campaign reply service is unavailable. Check the API connection and sender integration before retrying.", "שירות התשובות של המספר השולח המקורי אינו זמין. בדקו את החיבור ל־API ואת החיבור של המספר לפני ניסיון נוסף.", "Η υπηρεσία απαντήσεων καμπάνιας του αρχικού αριθμού δεν είναι διαθέσιμη. Ελέγξτε τη σύνδεση API και τη διασύνδεση του αριθμού πριν προσπαθήσετε ξανά.");
     case "sender-unavailable": return tr("The original sending number is not connected or available. Check that number before trying again.", "המספר השולח המקורי אינו מחובר או אינו זמין. בדקו אותו לפני ניסיון נוסף.", "Ο αρχικός αριθμός αποστολής δεν είναι συνδεδεμένος ή διαθέσιμος. Ελέγξτε τον αριθμό πριν προσπαθήσετε ξανά.");
     case "authentication": return tr("The current API authentication was rejected. Check your connection and permissions.", "ההזדהות הנוכחית ל־API נדחתה. בדקו את החיבור וההרשאות.", "Ο τρέχων έλεγχος ταυτότητας API απορρίφθηκε. Ελέγξτε τη σύνδεση και τις άδειές σας.");
@@ -104,7 +108,7 @@ function rejectionText(reason: RejectionReason, tr: Translation): string {
     case "outreach": return tr("The sending number reached its daily limit for new or dormant recipients.", "המספר השולח הגיע למכסה היומית לנמענים חדשים או לא פעילים.", "Ο αριθμός αποστολής έφτασε το ημερήσιο όριο νέων ή ανενεργών παραληπτών.");
     case "failure-pause": return tr("Sending is temporarily paused after recent failures.", "השליחה מושהית זמנית בעקבות כשלים אחרונים.", "Η αποστολή έχει τεθεί προσωρινά σε παύση μετά από πρόσφατες αποτυχίες.");
     case "quiet-hours": return tr("Sending is blocked during the number’s configured quiet hours.", "השליחה חסומה בשעות השקט שהוגדרו למספר.", "Η αποστολή έχει αποκλειστεί κατά τις καθορισμένες ώρες ησυχίας του αριθμού.");
-    case "sender-protection": return tr("The sending number is paused by its protection policy. Check the existing hold; do not bypass it.", "המספר השולח מושהה על ידי מדיניות ההגנה שלו. בדקו את ההשהיה הקיימת; אין לעקוף אותה.", "Ο αριθμός αποστολής βρίσκεται σε παύση λόγω της πολιτικής προστασίας του. Ελέγξτε την υπάρχουσα παύση· μην την παρακάμψετε.");
+    case "sender-protection": return tr("The server blocked this reply under sender protection. A campaign pause is not by itself a block on an authorized reply; review the actual conversation and protection evidence. Do not bypass the block.", "השרת חסם את התשובה לפי הגנת המספר. השהיית קמפיין אינה כשלעצמה חסימה של תשובה מורשית; בדקו את השיחה ואת ראיות ההגנה בפועל. אין לעקוף את החסימה.", "Ο διακομιστής απέκλεισε αυτή την απάντηση βάσει της προστασίας του αριθμού. Η παύση καμπάνιας δεν αποκλείει από μόνη της μια εξουσιοδοτημένη απάντηση· ελέγξτε τη συνομιλία και τα πραγματικά στοιχεία προστασίας. Μην παρακάμπτετε τον αποκλεισμό.");
     case "number-policy": return tr("The sending number does not currently meet the required safety policy. Check its readiness; do not bypass the block.", "המספר השולח אינו עומד כעת בדרישות מדיניות הבטיחות. בדקו את מוכנותו; אין לעקוף את החסימה.", "Ο αριθμός αποστολής δεν πληροί αυτή τη στιγμή την απαιτούμενη πολιτική ασφαλείας. Ελέγξτε την ετοιμότητά του· μην παρακάμψετε τον αποκλεισμό.");
     case "recipient-policy": return tr("The recipient is blocked by the number’s safety policy. Check the current authorization; do not bypass the block.", "הנמען חסום לפי מדיניות הבטיחות של המספר. בדקו את ההרשאה; אין לעקוף את החסימה.", "Ο παραλήπτης έχει αποκλειστεί από την πολιτική ασφαλείας του αριθμού. Ελέγξτε την άδεια· μην παρακάμψετε τον αποκλεισμό.");
   }

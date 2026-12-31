@@ -13,6 +13,7 @@ import { SettingsTemplate, TemplateSettings } from "@/lib/queries/settingsTempla
 import { isTemplateTimeZone, templateTimeZones } from "@/lib/template-targets";
 import { TemplateLookup, CacheOverridesField, RecipientListField } from "./TemplateLookupFields";
 import { MistakesGeneratorFields } from "@/components/settings/MistakesGeneratorFields";
+import { numberThresholdHelp, parseOptOutPercent, storedOptOutPercent, thresholdPlaceholder, thresholdValidation } from "@/lib/opt-out-threshold";
 import { mistakesFields, mistakesBounds, mistakesBoundsError, readMistakesFields, serializeMistakesFields } from "@/lib/mistakes-settings";
 
 const validWarmup = (start: string, caps: string) => {
@@ -59,7 +60,7 @@ const makeSchema = (tr: Translate, existingTimeZone?: string) => z
     campaignRegion: z.string(),
     campaignLanguages: z.string(),
     campaignDailyCap: z.string().refine(v => v === "" || (/^\d+$/.test(v) && Number.isSafeInteger(Number(v))), tr("Enter a nonnegative whole number", "יש להזין מספר שלם לא שלילי", "Εισαγάγετε μη αρνητικό ακέραιο")),
-    optOutPausePercent: z.string().refine(v => v === "" || (Number.isFinite(Number(v)) && Number(v) > 0 && Number(v) <= 100), tr("Enter a percentage greater than 0 and at most 100", "יש להזין אחוז גדול מ־0 ועד 100", "Εισαγάγετε ποσοστό μεγαλύτερο από 0 και έως 100")),
+    optOutPausePercent: z.string(),
     warmupStart: z.string(),
     warmupCaps: z.string(),
     outreachEnabled: z.boolean(),
@@ -83,6 +84,7 @@ const makeSchema = (tr: Translate, existingTimeZone?: string) => z
   .refine(v => v.useInstanceCacheOverrides || validCacheOverrides(v.localReadTtlOverrides), { path: ["localReadTtlOverrides"], message: tr("Enter a JSON object with TTL seconds", "יש להזין אובייקט JSON עם זמני שמירה בשניות", "Εισαγάγετε αντικείμενο JSON με χρόνους cache σε δευτερόλεπτα") })
   .refine((v) => v.typingMinMs <= v.typingMaxMs, { path: ["typingMaxMs"], message: tr("Maximum must be at least minimum", "הערך המרבי חייב להיות לפחות הערך המזערי", "Το μέγιστο πρέπει να είναι τουλάχιστον ίσο με το ελάχιστο") })
   .refine((v) => !v.mistakesOverride || mistakesBounds(v), mistakesBoundsError)
+  .refine((v) => !v.campaignOverride || parseOptOutPercent(v.optOutPausePercent).valid, { path: ["optOutPausePercent"], message: thresholdValidation(tr) })
   .refine((v) => !v.campaignOverride || (!v.warmupStart && !v.warmupCaps) || validWarmup(v.warmupStart, v.warmupCaps), { path: ["warmupCaps"], message: tr("Enter a valid UTC start and 1–366 nondecreasing whole-number caps (0–100000).", "הזינו מועד התחלה תקין ב־UTC ו־1–366 מכסות שלמות שאינן יורדות (0–100000).", "Εισαγάγετε έγκυρη έναρξη UTC και 1–366 μη φθίνοντα ακέραια όρια (0–100000).") })
   .refine((v) => !v.campaignOverride || !v.campaignAllowed || (v.outreachEnabled && validWarmup(v.warmupStart, v.warmupCaps)), { path: ["warmupCaps"], message: tr("Campaign-enabled numbers require a warm-up and enabled safety tracking.", "מספרים שמורשים לקמפיינים דורשים חימום ומעקב בטיחות פעיל.", "Οι αριθμοί καμπάνιας απαιτούν προθέρμανση και ενεργή παρακολούθηση ασφάλειας.") });
 type Values = z.infer<ReturnType<typeof makeSchema>>;
@@ -163,7 +165,7 @@ const readValues = (template: SettingsTemplate | null): Values => {
     campaignRegion: template?.settings.campaigns?.region ?? "",
     campaignLanguages: template?.settings.campaigns?.languages?.join("\n") ?? "",
     campaignDailyCap: template?.settings.campaigns?.dailyCap?.toString() ?? "",
-    optOutPausePercent: template?.settings.campaigns?.optOutPausePercent?.toString() ?? "",
+    optOutPausePercent: storedOptOutPercent(template?.settings.campaigns),
     warmupStart: template?.settings.campaigns?.warmup?.startedAt ?? "",
     warmupCaps: template?.settings.campaigns?.warmup?.dailyCaps.join(", ") ?? "",
     outreachEnabled: a.outreach?.enabled ?? true,
@@ -229,8 +231,12 @@ export function SettingsTemplateForm({
         };
         if (v.campaignDailyCap === "") delete campaigns.dailyCap;
         else campaigns.dailyCap = Number(v.campaignDailyCap);
-        if (v.optOutPausePercent === "") delete campaigns.optOutPausePercent;
-        else campaigns.optOutPausePercent = Number(v.optOutPausePercent);
+        const parsedThreshold=parseOptOutPercent(v.optOutPausePercent);
+        // The resolver already blocks malformed input; keep this guard at
+        // serialization too so it can never turn invalid into inherited.
+        if(!parsedThreshold.valid)return;
+        if(parsedThreshold.value===undefined)delete campaigns.optOutPausePercent;
+        else campaigns.optOutPausePercent=parsedThreshold.value;
         if (!v.warmupStart || !v.warmupCaps) delete campaigns.warmup;
         else if (!previousCampaign?.warmup || changed("warmupStart", "warmupCaps")) campaigns.warmup = { startedAt: v.warmupStart, dailyCaps: v.warmupCaps.split(",").map(x => Number(x.trim())) };
         settings.campaigns = campaigns;
@@ -404,11 +410,14 @@ export function SettingsTemplateForm({
                 <FormInput name="campaignRegion" label={tr("Campaign routing region", "אזור ניתוב קמפיינים", "Περιοχή δρομολόγησης καμπάνιας")}><Input dir="ltr" placeholder="+30" /></FormInput>
                 <FormInput name="campaignLanguages" label={tr("Campaign routing languages", "שפות ניתוב קמפיינים", "Γλώσσες δρομολόγησης καμπάνιας")}><Textarea dir="ltr" rows={3} placeholder={"he\nen\nel"} /></FormInput>
                 <FormInput name="campaignDailyCap" label={tr("Number cold-opening cap (optional)", "מכסת פניות חדשות למספר (רשות)", "Όριο νέων επαφών αριθμού (προαιρετικό)")}><Input type="number" min={0} step={1} placeholder={tr("No additional cap", "ללא מכסה נוספת", "Χωρίς πρόσθετο όριο")} /></FormInput>
-                <FormInput name="optOutPausePercent" label={tr("Pause number at opt-out percentage", "השהיית המספר באחוז הסרות", "Παύση αριθμού στο ποσοστό εξαιρέσεων")}><Input type="number" min="0.01" max="100" step="any" /></FormInput>
+                <div className="min-w-0 space-y-1">
+                  <FormInput name="optOutPausePercent" help={numberThresholdHelp(tr)} label={tr("Pause number at opt-out percentage", "השהיית המספר באחוז הסרות", "Παύση αριθμού στο ποσοστό εξαιρέσεων")}><Input type="text" inputMode="decimal" dir="ltr" placeholder={thresholdPlaceholder(tr)}/></FormInput>
+                  <p data-optout-threshold-help className="text-sm text-muted-foreground">{numberThresholdHelp(tr)}</p>
+                </div>
                 <FormInput name="warmupStart" label={tr("Warm-up start (UTC)", "תחילת חימום (UTC)", "Έναρξη προθέρμανσης (UTC)")}><UtcDateTimeInput /></FormInput>
                 <FormInput name="warmupCaps" label={tr("Warm-up daily caps", "מכסות חימום יומיות", "Ημερήσια όρια προθέρμανσης")}><Input placeholder="10, 20, 30" /></FormInput>
               </Grid>
-              <p className="text-sm text-muted-foreground">{tr("When unset, an attributed opt-out holds sending until a threshold is set. Campaigns can only lower this threshold. A paused number stays paused until reviewed.", "ללא סף, בקשת הסרה משויכת תשהה שליחה עד להגדרת סף. קמפיין יכול רק להחמיר את הסף. מספר שהושהה נשאר מושהה עד לבדיקה.", "Χωρίς όριο, μια συσχετισμένη εξαίρεση αναστέλλει την αποστολή μέχρι να οριστεί όριο. Η καμπάνια μπορεί μόνο να το μειώσει. Ο αριθμός παραμένει σε παύση μέχρι να ελεγχθεί.")}</p>
+              <p className="text-sm text-muted-foreground">{tr("The server applies the strictest number and campaign threshold. A paused number stays paused until reviewed; changing a threshold does not release an existing pause.", "השרת מחיל את הסף המחמיר מבין המספר והקמפיין. מספר שהושהה נשאר מושהה עד לבדיקה; שינוי הסף אינו משחרר השהיה קיימת.", "Ο διακομιστής εφαρμόζει το αυστηρότερο όριο αριθμού και καμπάνιας. Ο αριθμός παραμένει σε παύση μέχρι να ελεγχθεί· η αλλαγή ορίου δεν αίρει μια υπάρχουσα παύση.")}</p>
               <p className="text-sm text-muted-foreground">{tr("Campaign-enabled numbers require a warm-up and enabled safety tracking. Enter one cap per consecutive 24-hour period, in nondecreasing order. After the last period, existing hard limits still apply.", "מספר שמורשה לקמפיינים חייב תבנית חימום ומעקב בטיחות פעיל. הזינו מכסה לכל פרק רצוף של 24 שעות בסדר שאינו יורד. לאחר החימום המגבלות הקיימות ממשיכות לחול.", "Οι αριθμοί καμπάνιας απαιτούν προθέρμανση και ενεργή παρακολούθηση ασφάλειας. Εισάγετε ένα όριο ανά διαδοχικό 24ωρο σε μη φθίνουσα σειρά.")}</p>
             </>}
           </Group>
