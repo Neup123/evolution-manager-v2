@@ -2,9 +2,9 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const sizes = [360, 768, 1280];
 const locales = [
-  { code: "en-US", dir: "ltr", navigation: "Campaign views", stats: "Campaign statistics", byNumber: "By sending number", successful: "Successful", optedOut: "Opted out", export: "Results exports", planning: "Planning preview", recipients: "Recipient assignments", reason: "Reason unavailable", create: "Campaign creation draft", template: "Message template", preview: "Message preview", picker: "Campaign variables", advanced: "Advanced", insert: "Insert variable", name: "Template name", newTemplate: "New template", safety: "Automation safety & pacing", protection: "Configure campaign number policy", warmup: "Warm-up start (UTC)", caps: "Warm-up daily caps", cancel: "Cancel", close: "Close", save: "Save template" },
-  { code: "he", dir: "rtl", navigation: "תצוגות קמפיין", stats: "סטטיסטיקת קמפיין", byNumber: "לפי מספר שולח", successful: "הצלחות", optedOut: "הוסרו", export: "ייצוא תוצאות", planning: "תצוגה מקדימה של התכנון", recipients: "שיוכי נמענים", reason: "הסיבה אינה זמינה", create: "טיוטת קמפיין", template: "תבנית הודעה", preview: "תצוגת הודעה", picker: "משתני קמפיין", advanced: "מתקדם", insert: "הוספת משתנה", name: "שם התבנית", newTemplate: "תבנית חדשה", safety: "בטיחות וקצב שליחה", protection: "הגדרת מדיניות קמפיין למספר", warmup: "תחילת חימום (UTC)", caps: "מכסות חימום יומיות", cancel: "ביטול", close: "סגירה", save: "שמירת תבנית" },
-  { code: "el", dir: "ltr", navigation: "Προβολές καμπάνιας", stats: "Στατιστικά καμπάνιας", byNumber: "Ανά αριθμό αποστολής", successful: "Επιτυχίες", optedOut: "Εξαιρέθηκαν", export: "Εξαγωγές αποτελεσμάτων", planning: "Προεπισκόπηση προγραμματισμού", recipients: "Αναθέσεις παραληπτών", reason: "Η αιτία δεν είναι διαθέσιμη", create: "Πρόχειρο καμπάνιας", template: "Πρότυπο μηνύματος", preview: "Προεπισκόπηση μηνύματος", picker: "Μεταβλητές καμπάνιας", advanced: "Για προχωρημένους", insert: "Εισαγωγή μεταβλητής", name: "Όνομα προτύπου", newTemplate: "Νέο πρότυπο", safety: "Ασφάλεια και ρυθμός αποστολής", protection: "Ρύθμιση πολιτικής καμπανιών για τον αριθμό", warmup: "Έναρξη προθέρμανσης (UTC)", caps: "Ημερήσια όρια προθέρμανσης", cancel: "Ακύρωση", close: "Κλείσιμο", save: "Αποθήκευση προτύπου" },
+  { code: "en-US", totals: "Campaign totals", capacity: "Sending number capacity", capacityTable: "Capacity table", manualLookup: "Enter ID manually", dir: "ltr", navigation: "Campaign views", stats: "Campaign statistics", byNumber: "By sending number", successful: "Successful", optedOut: "Opted out", export: "Results exports", planning: "Planning preview", recipients: "Recipient assignments", reason: "Reason unavailable", create: "Campaign creation draft", template: "Message template", preview: "Message preview", picker: "Campaign variables", advanced: "Advanced", insert: "Insert variable", name: "Template name", newTemplate: "New template", safety: "Automation safety & pacing", protection: "Configure campaign number policy", warmup: "Warm-up start (UTC)", caps: "Warm-up daily caps", cancel: "Cancel", close: "Close", save: "Save template" },
+  { code: "he", totals: "סיכום קמפיין", capacity: "קיבולת מספרים שולחים", capacityTable: "טבלת קיבולת", manualLookup: "הזנת מזהה ידנית", dir: "rtl", navigation: "תצוגות קמפיין", stats: "סטטיסטיקת קמפיין", byNumber: "לפי מספר שולח", successful: "הצלחות", optedOut: "הוסרו", export: "ייצוא תוצאות", planning: "תצוגה מקדימה של התכנון", recipients: "שיוכי נמענים", reason: "הסיבה אינה זמינה", create: "טיוטת קמפיין", template: "תבנית הודעה", preview: "תצוגת הודעה", picker: "משתני קמפיין", advanced: "מתקדם", insert: "הוספת משתנה", name: "שם התבנית", newTemplate: "תבנית חדשה", safety: "בטיחות וקצב שליחה", protection: "הגדרת מדיניות קמפיין למספר", warmup: "תחילת חימום (UTC)", caps: "מכסות חימום יומיות", cancel: "ביטול", close: "סגירה", save: "שמירת תבנית" },
+  { code: "el", totals: "Σύνολα καμπάνιας", capacity: "Χωρητικότητα αριθμών αποστολής", capacityTable: "Πίνακας χωρητικότητας", manualLookup: "Χειροκίνητη εισαγωγή αναγνωριστικού", dir: "ltr", navigation: "Προβολές καμπάνιας", stats: "Στατιστικά καμπάνιας", byNumber: "Ανά αριθμό αποστολής", successful: "Επιτυχίες", optedOut: "Εξαιρέθηκαν", export: "Εξαγωγές αποτελεσμάτων", planning: "Προεπισκόπηση προγραμματισμού", recipients: "Αναθέσεις παραληπτών", reason: "Η αιτία δεν είναι διαθέσιμη", create: "Πρόχειρο καμπάνιας", template: "Πρότυπο μηνύματος", preview: "Προεπισκόπηση μηνύματος", picker: "Μεταβλητές καμπάνιας", advanced: "Για προχωρημένους", insert: "Εισαγωγή μεταβλητής", name: "Όνομα προτύπου", newTemplate: "Νέο πρότυπο", safety: "Ασφάλεια και ρυθμός αποστολής", protection: "Ρύθμιση πολιτικής καμπανιών για τον αριθμό", warmup: "Έναρξη προθέρμανσης (UTC)", caps: "Ημερήσια όρια προθέρμανσης", cancel: "Ακύρωση", close: "Κλείσιμο", save: "Αποθήκευση προτύπου" },
 ] as const;
 const iso = "2026-12-24T10:00:00Z";
 const day = "2026-12-24";
@@ -65,6 +65,7 @@ for (const locale of locales) test("issue 185 visual audit: " + locale.code, asy
       await expect(button).toHaveAttribute("aria-current","page");
       await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
     }
+    await tabs.nth(4).click();
     await nav.screenshot({path:"screenshots/185-navigation-"+language+"-"+width+".png"});
 
     await tabs.nth(2).click();
@@ -77,12 +78,25 @@ for (const locale of locales) test("issue 185 visual audit: " + locale.code, asy
       const name=(await bar.getAttribute("aria-label")) ?? "";
       expect(name).not.toMatch(/optedOut|\d{4}-\d{2}-\d{2}/);
     }
-    for(const button of await stats.getByRole("group",{name:locale.export}).getByRole("button").all()) await touch(button,width);
+    const exports=stats.getByRole("group",{name:locale.export});
+    for(const button of await exports.getByRole("button").all()) await touch(button,width);
+    await stats.getByLabel(locale.totals,{exact:true}).screenshot({path:"screenshots/185-statistics-totals-"+language+"-"+width+".png"});
+    await exports.scrollIntoViewIfNeeded();
+    await page.screenshot({path:"screenshots/185-statistics-timeline-exports-"+language+"-"+width+".png"});
     await breakdown.screenshot({path:"screenshots/185-statistics-"+language+"-"+width+".png"});
 
     await tabs.nth(4).click();
     const plan=page.getByRole("region",{name:locale.planning});
     await touch(plan.getByRole("combobox").first(),width);
+    const capacity=plan.getByRole("region",{name:locale.capacity,exact:true});
+    const capacityTable=capacity.getByRole("region",{name:locale.capacityTable,exact:true});
+    await expect(capacityTable.getByRole("row")).toHaveCount(2);
+    await capacity.screenshot({path:"screenshots/185-planning-capacity-"+language+"-"+width+".png"});
+    if(await capacityTable.evaluate(el=>el.scrollWidth>el.clientWidth+1)){
+      await capacityTable.evaluate(el=>{el.scrollLeft=getComputedStyle(el).direction==="rtl"?-el.scrollWidth:el.scrollWidth;});
+      expect(await capacityTable.evaluate(el=>Math.abs(el.scrollLeft))).toBeGreaterThan(0);
+      await capacity.screenshot({path:"screenshots/185-planning-capacity-end-"+language+"-"+width+".png"});
+    }
     const assignment=plan.getByRole("region",{name:locale.recipients});
     await expect(assignment.getByText(locale.reason,{exact:true})).toBeVisible();
     await expect(assignment).not.toContainText("futureApiReason");
@@ -92,13 +106,20 @@ for (const locale of locales) test("issue 185 visual audit: " + locale.code, asy
     await expect(assignment).toBeFocused();
     expect(await assignment.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
     await assignment.screenshot({path:"screenshots/185-planning-"+language+"-"+width+".png"});
+    await assignment.evaluate(el=>{el.scrollLeft=getComputedStyle(el).direction==="rtl"?-el.scrollWidth:el.scrollWidth;});
+    expect(await assignment.evaluate(el=>Math.abs(el.scrollLeft))).toBeGreaterThan(0);
+    await assignment.screenshot({path:"screenshots/185-planning-end-"+language+"-"+width+".png"});
+    expect(await plan.evaluate(el=>el.scrollWidth<=el.clientWidth+1 && document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
 
     await tabs.nth(3).click();
     const draft=page.getByRole("region",{name:locale.create});
     const sample=language==="he"?"שלום לבדיקה":language==="el"?"Μήνυμα δοκιμής":"Synthetic preview message";
     await draft.getByLabel(locale.template,{exact:true}).fill(sample);
     await expect(preview).toContainText(sample);
-    await expect(preview.getByText("Reply STOP to leave.",{exact:true})).toHaveCount(1);
+    const footer=preview.getByText("Reply STOP to leave.",{exact:true});
+    await expect(footer).toHaveCount(1);
+    expect(await footer.evaluate(el=>getComputedStyle(el).direction)).toBe("ltr");
+    expect(await preview.getByText(sample,{exact:true}).evaluate(el=>getComputedStyle(el).direction)).toBe(language==="he"?"rtl":"ltr");
     await preview.screenshot({path:"screenshots/185-preview-"+language+"-"+width+".png"});
     const advanced=picker.locator("summary").filter({hasText:locale.advanced});
     await touch(advanced,width);
@@ -127,8 +148,9 @@ for (const locale of locales) test("issue 185 visual audit: " + locale.code, asy
     await open.click();
     await expect(dialog).toHaveAttribute("dir",locale.dir);
     const heading=dialog.getByRole("heading",{name:locale.safety,exact:true});
-    await heading.scrollIntoViewIfNeeded();
+    await heading.evaluate(el=>el.scrollIntoView({block:"start"}));
     await expect(heading).toBeInViewport();
+    await expect(dialog.getByRole("button",{name:locale.manualLookup,exact:true})).toHaveCount(2);
     await page.screenshot({path:"screenshots/185-safety-form-"+language+"-"+width+".png"});
     const close=dialog.getByRole("button",{name:locale.close,exact:true});
     await touch(close,width);

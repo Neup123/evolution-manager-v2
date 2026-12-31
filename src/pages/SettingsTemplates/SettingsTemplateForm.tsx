@@ -238,7 +238,7 @@ export function SettingsTemplateForm({
     });
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submit)} className="space-y-5 [&_button:not([data-slot=switch])]:min-h-11 [&_input:not([type=checkbox])]:min-h-11 [&_select]:min-h-11">
+      <form onSubmit={form.handleSubmit(submit)} className="space-y-5 [&_button:not([data-slot=switch])]:min-h-11 [&_input:not([type=checkbox])]:min-h-11 [&_select]:min-h-11 [&_[role=switch]]:relative [&_[role=switch]]:after:absolute [&_[role=switch]]:after:inset-[-13px_-7px]">
         <FormInput name="name" label={tr("Template name", "שם התבנית", "Όνομα προτύπου")}>
           <Input placeholder={tr("Careful outreach", "פנייה זהירה", "Προσεκτική επικοινωνία")} />
         </FormInput>

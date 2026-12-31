@@ -112,7 +112,8 @@ export default function SettingsTemplates() {
         </div>
       )}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent dir={i18n.dir()} lang={i18n.language} closeLabel={tr("Close", "סגירה", "Κλείσιμο")} className="block max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain p-4 sm:max-w-5xl sm:p-6 [&_[data-slot=dialog-close]]:min-h-11 [&_[data-slot=dialog-close]]:min-w-11 [&_[data-slot=dialog-close]]:grid [&_[data-slot=dialog-close]]:place-items-center">
+        <DialogContent dir={i18n.dir()} lang={i18n.language} closeLabel={tr("Close", "סגירה", "Κλείσιμο")} className="block max-h-[calc(100dvh-2rem)] overflow-hidden p-0 sm:max-w-5xl [&_[data-slot=dialog-close]]:min-h-11 [&_[data-slot=dialog-close]]:min-w-11 [&_[data-slot=dialog-close]]:grid [&_[data-slot=dialog-close]]:place-items-center">
+          <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain p-4 sm:p-6">
           <DialogHeader className="mb-4 pe-12 text-start sm:text-start">
             <DialogTitle>{editing ? tr("Edit template", "עריכת תבנית", "Επεξεργασία προτύπου") : tr("New template", "תבנית חדשה", "Νέο πρότυπο")}</DialogTitle>
             <DialogDescription>{tr("Configure shared local cache and Automation Safety settings visually.", "הגדירו את המטמון המקומי ואת מדיניות הבטיחות המשותפת.", "Ορίστε την κοινή τοπική cache και την πολιτική ασφάλειας αυτοματισμών.")}</DialogDescription>
@@ -125,6 +126,7 @@ export default function SettingsTemplates() {
               methods: cacheMethods.data ?? [],
             }}
           />
+          </div>
         </DialogContent>
       </Dialog>
     </div>
