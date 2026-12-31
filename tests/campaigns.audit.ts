@@ -161,6 +161,8 @@ for (const locale of locales) test("issue 185 visual audit: " + locale.code, asy
     const formScroller=dialog.locator('[data-slot="settings-template-scroll"]');
     const expectSeparateClose=async()=>{
       await touch(close,width);
+      await expect(close).toBeInViewport({ratio:1});
+      await expect.poll(()=>dialog.evaluate(el=>el.scrollTop)).toBe(0);
       await expect.poll(async()=>{
         const [button,scroller]=await Promise.all([close.boundingBox(),formScroller.boundingBox()]);
         return !!button && !!scroller && button.y+button.height<=scroller.y;
@@ -186,6 +188,10 @@ for (const locale of locales) test("issue 185 visual audit: " + locale.code, asy
     await expectSeparateClose();
     await touch(cancel,width); await touch(save,width);
     await page.screenshot({path:"screenshots/185-safety-footer-"+language+"-"+width+".png"});
+    await save.focus();
+    await page.keyboard.press("Tab");
+    await expect(close).toBeFocused();
+    await expectSeparateClose();
     if(width!==1280){
       await cancel.click(); await expect(dialog).toBeHidden();
     } else {
