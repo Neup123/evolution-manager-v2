@@ -17,7 +17,7 @@ export function PlanningRegions({numbers}:{numbers:unknown}){
   const {i18n}=useTranslation();
   const tr=(en:string,he:string,el:string)=>i18n.language.split("-")[0]==="he"?he:i18n.language.split("-")[0]==="el"?el:en;
   const valid=Array.isArray(numbers)&&numbers.every(validNumber)&&new Set(numbers.map(row=>row.instanceId)).size===numbers.length;
-  return <section aria-label="Assignments by language and region" className="space-y-2 rounded-lg border p-3">
+  return <section aria-label={tr("Assignments by language and region","שיוכים לפי שפה ואזור","Αναθέσεις ανά γλώσσα και περιοχή")} className="space-y-2 rounded-lg border p-3">
     <h3 className="font-semibold">{tr("Assignments by language and region","שיוכים לפי שפה ואזור","Αναθέσεις ανά γλώσσα και περιοχή")}</h3>
     {!valid?<p role="status" className="text-sm text-muted-foreground">{tr("Language and region breakdown is unavailable from this server.","פירוט לפי שפה ואזור אינו זמין מהשרת.","Η ανάλυση ανά γλώσσα και περιοχή δεν είναι διαθέσιμη από τον διακομιστή.")}</p>:numbers.every(row=>row.breakdown.length===0)?<p className="text-sm">{tr("No assigned recipients in this breakdown.","אין נמענים משויכים בפירוט זה.","Δεν υπάρχουν ανατεθειμένοι παραλήπτες σε αυτή την ανάλυση.")}</p>:<>
       <p className="text-sm text-muted-foreground">{tr("Snapshot only; assignments can change before sending.","תמונת מצב בלבד; השיוכים עשויים להשתנות לפני השליחה.","Μόνο στιγμιότυπο· οι αναθέσεις μπορεί να αλλάξουν πριν από την αποστολή.")}</p>
