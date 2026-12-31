@@ -194,7 +194,7 @@ export function OperatorProtection({campaignId,campaignName,campaignStateLabel}:
           {advisories.length>0&&<div data-sender-protection-advisory className="space-y-1 rounded border border-amber-600 dark:border-amber-400 bg-background p-2 text-sm text-foreground">
             <p className="font-medium">{n.decision==="allowed"?tr("Evidence advisory — not a pause","אזהרת ראיות — לא השהיה","Επισήμανση στοιχείων — όχι παύση"):
               tr("Separate evidence advisory","אזהרת ראיות נפרדת","Ξεχωριστή επισήμανση στοιχείων")}</p>
-            {advisories.some(reason=>reason!==n.reason)&&<ul className="list-disc ps-4">{advisories.filter(reason=>reason!==n.reason).map(reason=><li key={reason}>{label(reason)}</li>)}</ul>
+            {advisories.some(reason=>reason!==n.reason)&&<ul className="list-disc ps-4">{advisories.filter(reason=>reason!==n.reason).map(reason=><li key={reason}>{label(reason)}</li>)}</ul>}
             {!knownRatio(n)&&<p data-sender-protection-rate-unavailable>{tr("A reliable opt-out rate cannot currently be calculated.","לא ניתן לחשב כעת שיעור הסרות מהימן.","Δεν μπορεί να υπολογιστεί τώρα αξιόπιστο ποσοστό εξαιρέσεων.")}</p>}
             {evidenceCounts.length>0?<p>{tr("Evidence counts are records, not the measured recipient ratio.","ספירות הראיות הן רשומות, לא יחס הנמענים שנמדד.","Τα πλήθη στοιχείων αφορούν εγγραφές, όχι την αναλογία παραληπτών που μετρήθηκε.")}</p>:
               <p>{tr("Evidence counts unavailable.","ספירות הראיות אינן זמינות.","Τα πλήθη στοιχείων δεν είναι διαθέσιμα.")}</p>}
