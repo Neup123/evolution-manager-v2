@@ -71,7 +71,7 @@ export default function SettingsTemplates() {
         searchValue={query}
         onSearchChange={setQuery}
         searchPlaceholder={tr("Search templates", "חיפוש תבניות", "Αναζήτηση προτύπων")}
-        primaryAction={{ label: tr("New template", "תבנית חדשה", "Νέο πρότυπο"), icon: <Plus className="h-4 w-4" />, onClick: () => begin() }}
+        primaryAction={{ label: tr("New template", "תבנית חדשה", "Νέο πρότυπο"), className: "min-h-11", icon: <Plus className="h-4 w-4" />, onClick: () => begin() }}
       />
       <div className="mb-5 rounded-md border bg-muted/30 p-4 text-sm">
         {tr("Precedence: request override, matching group or contact, number default, then existing settings. Assign templates from the number’s Settings page.", "סדר עדיפות: הגדרת הבקשה, קבוצה או איש קשר תואמים, ברירת המחדל של המספר, ואז ההגדרות הקיימות. את התבניות משייכים בהגדרות המספר.", "Σειρά προτεραιότητας: αίτημα, αντίστοιχη ομάδα ή επαφή, προεπιλογή αριθμού και έπειτα υπάρχουσες ρυθμίσεις. Αναθέστε τα πρότυπα από τις ρυθμίσεις του αριθμού.")}
@@ -112,7 +112,7 @@ export default function SettingsTemplates() {
         </div>
       )}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent dir={i18n.dir()} lang={i18n.language} closeLabel={tr("Close", "סגירה", "Κλείσιμο")} className="block max-h-[calc(100dvh-2rem)] overflow-hidden p-0 sm:max-w-5xl [&_[data-slot=dialog-close]]:min-h-11 [&_[data-slot=dialog-close]]:min-w-11 [&_[data-slot=dialog-close]]:grid [&_[data-slot=dialog-close]]:place-items-center">
+        <DialogContent dir={i18n.dir()} lang={i18n.language} closeLabel={tr("Close", "סגירה", "Κλείσιμο")} className="block max-h-[calc(100dvh-2rem)] overflow-hidden p-0 sm:max-w-5xl [&_[data-slot=dialog-close]]:min-h-12 [&_[data-slot=dialog-close]]:min-w-12 [&_[data-slot=dialog-close]]:grid [&_[data-slot=dialog-close]]:place-items-center">
           <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain p-4 sm:p-6">
           <DialogHeader className="mb-4 pe-12 text-start sm:text-start">
             <DialogTitle>{editing ? tr("Edit template", "עריכת תבנית", "Επεξεργασία προτύπου") : tr("New template", "תבנית חדשה", "Νέο πρότυπο")}</DialogTitle>

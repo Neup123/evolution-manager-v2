@@ -24,7 +24,7 @@ The first scan found only ISO parsing/validation in campaign limits, campaign da
 
 ## Builder visual review and Motke handoff
 
-The first audit pass (79ca437) produced 63 local focused screenshots. Visual review found the mixed-script opt-out line inheriting RTL punctuation, English labels still appearing in the shared recipient lookup, and only the start edge of the wide planning table captured. The follow-up fixes those observations with explicit direction and locale assertions, a persistent dialog close control, and capture of both scroller edges. Review the final exact-head artifact to verify those corrections. Synthetic browser proof is not Motke’s approval.
+The first audit pass (79ca437) produced 63 local focused screenshots. Visual review found the mixed-script opt-out line inheriting RTL punctuation, English labels still appearing in the shared recipient lookup, and only the start edge of the wide planning table captured. The follow-up fixes those observations with explicit direction and locale assertions, a persistent 48 px dialog close control with settled 44 px hit-area assertions, and capture of both scroller edges. Review the final exact-head artifact to verify those corrections. Synthetic browser proof is not Motke’s approval.
 
 - [ ] Open the latest exact-head campaign-manager-owner-screenshots artifact. Inspect statistics, planning, preview and expanded picker individually at all three widths and locales; the screenshot stem identifies the screen and width.
 - [ ] Compare localized safety body and footer independently at all three widths, and icon navigation selected state and word wrapping. At narrow widths, confirm tables scroll inside their own region, not the page.

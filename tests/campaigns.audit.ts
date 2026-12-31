@@ -36,6 +36,11 @@ async function initialize(page: Page, locale: string) {
 
 async function touch(element: Locator, width: number) {
   await expect(element).toBeVisible();
+  // Radix scales the dialog while opening. Measure the settled target, not a transient transform.
+  await expect.poll(async()=>{
+    const bounds=await element.boundingBox();
+    return !!bounds && bounds.width >= 44 && bounds.height >= 44;
+  }).toBe(true);
   const bounds = await element.boundingBox();
   expect(bounds).not.toBeNull();
   expect(bounds!.width).toBeGreaterThanOrEqual(44);
@@ -146,6 +151,7 @@ for (const locale of locales) test("issue 185 visual audit: " + locale.code, asy
   for(const width of sizes){
     await page.setViewportSize({width,height:900});
     const dialog=page.getByRole("dialog",{name:locale.newTemplate});
+    await touch(open,width);
     await open.click();
     await expect(dialog).toHaveAttribute("dir",locale.dir);
     const heading=dialog.getByRole("heading",{name:locale.safety,exact:true});
