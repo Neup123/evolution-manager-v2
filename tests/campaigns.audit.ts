@@ -8,7 +8,7 @@ const locales = [
 ] as const;
 const iso = "2026-12-24T10:00:00Z";
 const day = "2026-12-24";
-const totals = { recipients: 2, sent: 2, failed: 0, replied: 1, optOuts: 1, successes: 1, replyRate: .5, optOutRate: .5, successRate: .5 };
+const totals = { recipients: 6, sent: 2, failed: 0, replied: 1, optOuts: 1, successes: 1, replyRate: 1/6, optOutRate: 1/6, successRate: 1/6 };
 const receipt = { name: "recipient.lastWroteToUs", defaultAllowed: false, contextOnly: true, model: "Recipient", field: "lastWroteToUs", group: "advanced", label: { en: "Last wrote to us", he: "כתב לנו לאחרונה", el: "Τελευταίο μήνυμα" }, example: { en: "24 Dec 2026", he: "24 בדצמ׳ 2026", el: "24 Δεκ 2026" } };
 
 async function initialize(page: Page, locale: string) {
@@ -20,7 +20,7 @@ async function initialize(page: Page, locale: string) {
   await page.route("**/campaigns/*/replies", route=>route.fulfill({json:{conversations:[]}}));
   await page.route("**/campaigns/*/replies/initialize-outcomes", route=>route.fulfill({status:204}));
   await page.route("**/campaigns/demo", route=>route.fulfill({json:{id:"demo",name:"Campaign audit",state:"draft",templates:{en:{text:"Hello"}},variableDefaults:{},defaultDailyCap:25,sendingWindow:{startHour:9,endHour:22}}}));
-  await page.route("**/campaigns/demo/stats", route=>route.fulfill({json:{totals,outcomes:[{statusId:null,name:"Unmarked",color:null,count:1,rate:.5},{statusId:"custom",name:"Custom appointment",color:"#16804b",count:1,rate:.5}],byInstance:[{...totals,instanceId:"sender-a"}],byLanguage:[{...totals,language:"he"}],timeSeries:[{date:day,sent:2,replied:1,optOuts:1,successes:1}]}}));
+  await page.route("**/campaigns/demo/stats", route=>route.fulfill({json:{totals,outcomes:[{statusId:null,name:"Unmarked",color:null,count:1,rate:1/6},{statusId:"custom",name:"Custom appointment",color:"#16804b",count:2,rate:2/6},{statusId:"pending",name:"Pending",color:null,count:3,rate:.5}],byInstance:[{...totals,recipients:2,instanceId:"sender-a"},{...totals,recipients:4,sent:0,failed:0,replied:0,optOuts:0,successes:0,replyRate:0,optOutRate:0,successRate:0,instanceId:""}],byLanguage:[{...totals,language:"he"}],timeSeries:[{date:day,sent:2,replied:1,optOuts:1,successes:1}]}}));
   await page.route("**/campaigns/demo/preview", route=>route.fulfill({json:{
     asOf:iso,recipientCount:2,assignedCount:1,
     assignments:[
@@ -30,7 +30,7 @@ async function initialize(page: Page, locale: string) {
     numbers:[{instanceId:"sender-a",privateDailyCap:50,campaignDailyCap:45,effectiveCap:45,coldOpeningsUsed:6,remaining:39,projectedColdOpenings:0,projectedRemaining:39,plannedRecipients:1,breakdown:[{language:"en",region:"+30",recipients:1}]}],
     variableSources:{"recipient.lastWroteToUs":{custom:0,database:1,default:0,unknownStored:0,missing:0,unassigned:1}},
   }}));
-  await page.route("**/campaigns/variable-fields",route=>route.fulfill({json:{fields:[receipt]}}));
+  await page.route("**/campaigns/variable-fields",route=>route.fulfill({json:{fields:[receipt,{name:"recipient.phone",group:"recipient",defaultAllowed:false,contextOnly:true,model:"Recipient",field:"phone",label:{en:"Phone",he:"טלפון",el:"Τηλέφωνο"},example:{en:"+306900000000",he:"+306900000000",el:"+306900000000"}}]}}));
   await page.route("**/campaigns/opt-out-line-defaults",route=>route.fulfill({json:{en:{text:"Reply STOP to leave.",keyword:"STOP"}}}));
 }
 
@@ -91,8 +91,12 @@ for (const locale of locales) test("issue 185 visual audit: " + locale.code, asy
     const stats=page.getByRole("region",{name:locale.stats});
     const breakdown=stats.getByRole("region",{name:locale.byNumber});
     const unmarked=language==="he"?"טרם סומן":language==="el"?"Χωρίς σήμανση":"Unmarked";
-    await expect(stats.getByText(unmarked+": 1 · 50%",{exact:true})).toBeVisible();
-    await expect(stats.getByText("Custom appointment: 1 · 50%",{exact:true})).toBeVisible();
+    const percent=new Intl.NumberFormat(locale.code,{style:"percent",maximumFractionDigits:1});
+    await expect(stats.getByText(unmarked+": 1 · "+percent.format(1/6),{exact:true})).toBeVisible();
+    await expect(stats.getByText("Custom appointment: 2 · "+percent.format(2/6),{exact:true})).toBeVisible();
+    await expect(stats).not.toContainText(/16\.666666|33\.333333/);
+    const unsent=language==="he"?"לא משויך":language==="el"?"Χωρίς ανάθεση":"Unassigned";
+    await expect(breakdown.getByText(unsent,{exact:true}).filter({visible:true})).toBeVisible();
     await expect(breakdown.getByText("Number A",{exact:true}).filter({visible:true})).toBeVisible();
     await expect(breakdown.getByText(locale.successful,{exact:true}).filter({visible:true})).toBeVisible();
     const optOutBar=stats.getByRole("progressbar",{name:new RegExp("^"+locale.optedOut+" · ")});
@@ -152,6 +156,9 @@ for (const locale of locales) test("issue 185 visual audit: " + locale.code, asy
     expect(await footer.evaluate(el=>getComputedStyle(el).direction)).toBe("ltr");
     expect(await preview.getByText(sample,{exact:true}).evaluate(el=>getComputedStyle(el).direction)).toBe(language==="he"?"rtl":"ltr");
     await preview.screenshot({path:"screenshots/185-preview-"+language+"-"+width+".png"});
+    const phoneOption=picker.locator('option[value="field:recipient.phone"]');await expect(phoneOption).toHaveCount(1);
+    expect(await phoneOption.textContent()).toContain(language==="he"?"\u2066+306900000000\u2069":"+306900000000");
+    await expect(phoneOption).toHaveAttribute("value","field:recipient.phone");
     const advanced=picker.locator("summary").filter({hasText:locale.advanced});
     await touch(advanced,width);
     await advanced.click();

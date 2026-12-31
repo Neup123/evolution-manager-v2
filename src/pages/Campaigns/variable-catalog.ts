@@ -21,7 +21,12 @@ export function useVariableCatalog() {
   const recipientVariables=fields.filter(field=>field.group==="recipient").map(field=>field.name);
   const advancedVariables=fields.filter(field=>field.group==="advanced").map(field=>field.name);
   const variableLabel=(key:string,language:string)=>fields.find(field=>field.name===key)?.label[variableLocale(language)]??"";
-  const variableExample=(key:string,language:string)=>fields.find(field=>field.name===key)?.example[variableLocale(language)]??"";
+  const variableExample=(key:string,language:string)=>{
+    const example=fields.find(field=>field.name===key)?.example[variableLocale(language)]??"";
+    // Native select options cannot contain a <bdi> element. Isolate the display-only
+    // phone example in RTL; the catalog key and stored/inserted phone stay unchanged.
+    return key==="recipient.phone"&&variableLocale(language)==="he"&&/^\+[0-9]+$/.test(example)?"\u2066"+example+"\u2069":example;
+  };
   const customNameAllowed=(key:string)=>!fields.some(field=>field.name===key)&&customVariableNameAllowed(key,query.data?.customNamePolicy);
   const variableDefaultAllowed=(key:string)=>{
     const field=fields.find(item=>item.name===key);

@@ -25,7 +25,7 @@ export function StatisticsBreakdown({bySender,byLanguage,instances,language}:Pro
   };
   const sections=[
     {key:"sender",title:tr("By sending number","לפי מספר שולח","Ανά αριθμό αποστολής"),heading:tr("Number","מספר","Αριθμός"),rows:bySender,
-      label:(row:BreakdownRow)=>instances.find(instance=>instance.id===row.label)?.name??row.label},
+      label:(row:BreakdownRow)=>row.label?.trim()?(instances.find(instance=>instance.id===row.label)?.name||row.label):tr("Unassigned","לא משויך","Χωρίς ανάθεση")},
     {key:"language",title:tr("By language","לפי שפה","Ανά γλώσσα"),heading:tr("Language","שפה","Γλώσσα"),rows:byLanguage,
       label:(row:BreakdownRow)=>displayName(row.label)},
   ];

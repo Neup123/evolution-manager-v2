@@ -13,7 +13,7 @@ import { LinkPreviewOption } from "./LinkPreviewOption";
 import { CampaignButtons, type CampaignButton } from "./CampaignButtons";
 import { CampaignOptOutLineField, CampaignOptOutKeywordsField, displayedOptOutLine, optOutDefault, parseOptOutKeywords } from "./CampaignOptOutFields";
 import { RetroMatch } from "./RetroMatch";
-import { StatisticsTotals } from "./StatisticsTotals";
+import { StatisticsTotals, campaignPercentFormatter } from "./StatisticsTotals";
 import { formatCampaignDate } from "./campaign-date";
 import { StatisticsBreakdown } from "./StatisticsBreakdown";
 import { useTranslation } from "react-i18next";
@@ -370,7 +370,7 @@ export default function Campaigns() {
     </div>:<section className="space-y-3" aria-label={tr("Campaign statistics","סטטיסטיקת קמפיין","Στατιστικά καμπάνιας")}>
       <select className={field} aria-label={tr("Statistics campaign","קמפיין לסטטיסטיקה","Καμπάνια στατιστικών")} value={statsId} onChange={e=>setStatsId(e.target.value)}>{ids.map(id=><option key={id} value={id}>{catalog.data?.find(c=>c.id===id)?.name??id}</option>)}</select>
       {stats.isFetching?<p role="status">{tr("Loading statistics…","טוען סטטיסטיקה…","Φόρτωση στατιστικών…")}</p>:stats.isError?<><p role="alert">{unavailable}</p><Button onClick={()=>stats.refetch()}>{tr("Retry statistics","נסה שוב לטעון סטטיסטיקה","Δοκιμή ξανά για τα στατιστικά")}</Button></>:stats.data?.totals?<><StatisticsTotals totals={stats.data.totals} language={i18n.language}/>
-      <h2>{tr("Outcomes by status","תוצאות לפי סטטוס","Αποτελέσματα ανά κατάσταση")}</h2>{stats.data.byStatus?.map(s=><p key={s.status.id} style={{borderInlineStart:"4px solid "+s.status.color,paddingInlineStart:8}}>{outcomeStatusLabel(s.status.id,s.status.name,tr)}: {s.count} · {s.rate}%</p>)}
+      <h2>{tr("Outcomes by status","תוצאות לפי סטטוס","Αποτελέσματα ανά κατάσταση")}</h2>{stats.data.byStatus?.map(s=><p key={s.status.id} style={{borderInlineStart:"4px solid "+s.status.color,paddingInlineStart:8}}>{outcomeStatusLabel(s.status.id,s.status.name,tr)}: {s.count} · <bdi>{campaignPercentFormatter(i18n.language).format(s.rate/100)}</bdi></p>)}
       <StatisticsBreakdown bySender={stats.data.bySender} byLanguage={stats.data.byLanguage} instances={instances.data??[]} language={i18n.language}/>
       <h2>{tr("Activity over time","פעילות לאורך זמן","Δραστηριότητα στον χρόνο")}</h2>
       {stats.data.timeline?.map(day=>{

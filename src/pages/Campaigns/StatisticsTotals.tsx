@@ -9,11 +9,15 @@ const metrics = [
   ["successes", "Successful", "הצלחות", "Επιτυχίες"],
 ] as const;
 
+export function campaignPercentFormatter(language:string,minimumFractionDigits=0) {
+  return new Intl.NumberFormat(language,{style:"percent",minimumFractionDigits,maximumFractionDigits:1});
+}
+
 export function StatisticsTotals({totals,language}:{totals:Totals;language:string}) {
   const locale=language.split("-")[0];
   const tr = (en:string,he:string,el:string) => locale==="he" ? he : locale==="el" ? el : en;
   const format=new Intl.NumberFormat(language);
-  const percent=new Intl.NumberFormat(language,{style:"percent",minimumFractionDigits:1,maximumFractionDigits:1});
+  const percent=campaignPercentFormatter(language,1);
   return <dl aria-label={tr("Campaign totals","סיכום קמפיין","Σύνολα καμπάνιας")} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
     {metrics.map(([key,en,he,el])=>{
       const value=totals[key];
