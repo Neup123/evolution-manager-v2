@@ -1,17 +1,16 @@
-name: Build Docker image
+name: Legacy Docker Hub tagged publish (disabled)
 
 on:
-  push:
-    tags:
-      - "*.*.*"
+  workflow_dispatch:
 
 jobs:
   build_deploy:
+    # Legacy upstream Docker Hub publication is intentionally disabled in this fork.
+    if: ${{ false }}
     name: Build and Deploy
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write
     steps:
       - name: Checkout
         uses: actions/checkout@v5
