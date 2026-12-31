@@ -8,6 +8,17 @@ export function optOutDefault(defaults:OptOutDefaults|undefined,language:string,
 export function displayedOptOutLine(lines:Record<string,string>,defaults:OptOutDefaults|undefined,language:string,fallback:string) {
   return lines[language]??defaults?.[base(language)]?.text??(defaults?lines[fallback]:undefined)??optOutDefault(defaults,language,fallback)?.text??"";
 }
+/** The API default word and literal configured words for the effective saved line. */
+export function displayedOptOutKeywords(lines:Record<string,string>, defaults:OptOutDefaults|undefined,
+  words:Record<string,string[]>, language:string, fallback:string): string[] {
+  const standard = optOutDefault(defaults,language,fallback);
+  return [
+    ...(standard ? [standard.keyword] : []),
+    ...(words[language] ?? []),
+    ...(defaults && !defaults[base(language)] && lines[language] === undefined && lines[fallback] !== undefined
+      ? (words[fallback] ?? []) : []),
+  ];
+}
 export const parseOptOutKeywords=(values:Record<string,string>)=>Object.fromEntries(
   Object.entries(values).map(([lang,text])=>[lang,text.split(/\r\n|[\n\r\u2028\u2029]/).map(word=>word.trim()).filter(Boolean)])
 );

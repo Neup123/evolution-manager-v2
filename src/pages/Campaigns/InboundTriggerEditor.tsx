@@ -9,9 +9,9 @@ const field = "min-h-11 w-full min-w-0 rounded border bg-background p-2";
 const label = "grid min-w-0 gap-1";
 const button = "min-h-11 max-w-full whitespace-normal rounded border px-3 py-2";
 export type Trigger = {delayMinutes:number;existing:boolean;newRecipients:boolean;messageMode?:"same"|"different"|"none";templates?:Record<string,Template>};
-type Props = {value:Trigger|null;onChange:(value:Trigger|null)=>void;templates:Record<string,Template>;fallback:string; defaults:Record<string,string>; onDefault:(key:string,value:string)=>void; optOutLine:(language:string)=>string; readOnly:boolean};
+type Props = {value:Trigger|null;onChange:(value:Trigger|null)=>void;templates:Record<string,Template>;fallback:string; defaults:Record<string,string>; onDefault:(key:string,value:string)=>void; optOutLine:(language:string)=>string; standardOptOutLine?:(language:string)=>string|undefined; optOutKeywords?:(language:string)=>readonly string[]; readOnly:boolean};
 
-export function InboundTriggerEditor({value,onChange,templates,fallback,defaults,onDefault,optOutLine,readOnly}:Props) {
+export function InboundTriggerEditor({value,onChange,templates,fallback,defaults,onDefault,optOutLine,standardOptOutLine,optOutKeywords,readOnly}:Props) {
   const {i18n}=useTranslation();
   const tr=(en:string,he:string,el:string)=>i18n.language.startsWith("he")?he:i18n.language.startsWith("el")?el:en;
   const [unit,setUnit]=useState(1);
@@ -37,7 +37,7 @@ export function InboundTriggerEditor({value,onChange,templates,fallback,defaults
       {mode==="different"&&Object.entries(value.templates??{}).map(([lang,t])=>{
         const updateTemplate=(patch:Partial<Template>)=>update({templates:{...value.templates,[lang]:{...t,...patch}}});
         return <div key={lang} className="min-w-0 space-y-3 rounded border p-3">
-          <CampaignTemplateEditor language={lang} name={tr("Inbound message","הודעה לפנייה נכנסת","Εισερχόμενο μήνυμα")} template={t} optOutLine={optOutLine(lang)} defaults={defaults} readOnly={readOnly} onText={text=>updateTemplate({text})} onDefault={onDefault}/>
+          <CampaignTemplateEditor language={lang} name={tr("Inbound message","הודעה לפנייה נכנסת","Εισερχόμενο μήνυμα")} template={t} optOutLine={optOutLine(lang)} standardOptOutLine={standardOptOutLine?.(lang)} optOutKeywords={optOutKeywords?.(lang)} defaults={defaults} readOnly={readOnly} onText={text=>updateTemplate({text})} onDefault={onDefault}/>
           <LinkPreviewOption languageCode={lang} value={t.linkPreview} hasButtons={(t.buttons?.length??0)>0} onChange={linkPreview=>updateTemplate({linkPreview})}/>
           <CampaignButtons language={lang} buttons={t.buttons??[]} onChange={buttons=>{
             const next={...t,buttons};if(buttons.length&&next.linkPreview===true)delete next.linkPreview;
