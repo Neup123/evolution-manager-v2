@@ -22,9 +22,29 @@ export async function readCampaignReplies(id: string): Promise<CampaignThread[]>
   if (!Array.isArray(data?.conversations)) throw new Error("Invalid replies response");
   return data.conversations;
 }
-export async function sendCampaignReply(thread: CampaignThread, text: string) {
-  if (thread.optedOut || !text.trim()) throw new Error("Reply unavailable");
-  await apiGlobal.post(base(thread.campaignId)+"/replies",{phone:thread.phone,instanceId:thread.instanceId,text:text.trim()});
+export type CampaignReplyReceipt = {
+  id: string; campaignId: string; phone: string; instanceId: string; messageId: string;
+  direction: "outbound"; text: string; createdAt: string;
+};
+export class CampaignReplyAcknowledgementError extends Error {
+  constructor() { super("Campaign reply acknowledgement not verified"); }
+}
+export async function sendCampaignReply(thread: CampaignThread, text: string): Promise<CampaignReplyReceipt> {
+  const submitted=text.trim();
+  if (thread.optedOut || !submitted) throw new Error("Reply unavailable");
+  // Only this reply request waits for the server's bounded provider send and
+  // typing/pacing (up to 300s native deadline plus pacing); timeout is still
+  // an unknown outcome, never permission to retry.
+  const response=await apiGlobal.post<unknown>(base(thread.campaignId)+"/replies",
+    {phone:thread.phone,instanceId:thread.instanceId,text:submitted},{timeout:360000});
+  const value=response.data as Partial<CampaignReplyReceipt>|null;
+  if(response.status!==201||!value||typeof value!=="object"||Array.isArray(value)||
+      typeof value.id!=="string"||!value.id.trim()||typeof value.messageId!=="string"||!value.messageId.trim()||
+      value.campaignId!==thread.campaignId||value.phone!==thread.phone||value.instanceId!==thread.instanceId||
+      value.direction!=="outbound"||value.text!==submitted||typeof value.createdAt!=="string"||
+      !Number.isFinite(Date.parse(value.createdAt)))throw new CampaignReplyAcknowledgementError();
+  return {id:value.id,campaignId:value.campaignId,phone:value.phone,instanceId:value.instanceId,messageId:value.messageId,
+    direction:value.direction,text:value.text,createdAt:value.createdAt};
 }
 type HistoryRecord = { id: string; sentAt: string; fromMe: boolean | null; messageType: string | null; deletedAt: string | null; projection: { text?: unknown } | null; campaignStart: boolean };
 export async function campaignHistory(thread: CampaignThread, cursor?: string) {

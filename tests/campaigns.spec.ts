@@ -15,13 +15,20 @@ import "./campaigns.handoff";
 import "./campaigns.replies";
 import "./campaigns.settings-parity";
 import "./campaigns.number-template";
+import "./campaigns.reply-send";
+import "./campaigns.running-content";
+
+function syntheticReplyReceipt(campaignId:string,body:{phone:string;instanceId:string;text:string}) {
+  return {id:"synthetic-reply-"+campaignId,campaignId,phone:body.phone,instanceId:body.instanceId,
+    messageId:"synthetic-provider-"+campaignId,direction:"outbound",text:body.text,createdAt:"2026-12-29T12:06:00Z"};
+}
 
 test("manager campaigns route loads authenticated replies and historical context",async({page})=>{
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","he");});
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"sender-id",name:"Number A"}]}));
   await page.route("**/campaigns/demo/**",async r=>{
     if(r.request().url().endsWith("/replies")){
-      if(r.request().method()==="POST"){expect(r.request().postDataJSON()).toEqual({phone:"+972501234567",instanceId:"sender-id",text:"Answer"});await r.fulfill({status:201,json:{}});return;}
+      if(r.request().method()==="POST"){expect(r.request().postDataJSON()).toEqual({phone:"+972501234567",instanceId:"sender-id",text:"Answer"});await r.fulfill({status:201,json:syntheticReplyReceipt("demo",r.request().postDataJSON())});return;}
       await r.fulfill({json:{conversations:[{campaignId:"demo",phone:"+972501234567",instanceId:"sender-id",language:"he",optedOut:false,campaignMessageId:"campaign",replies:[{id:"reply",direction:"inbound",text:"שלום, אפשר להתקשר למספר +972501234567 היום?",createdAt:"2026-12-23T12:05:00Z"}]}]}});return;
     }
     await r.fulfill({status:404,json:{message:"Not available"}});
@@ -254,7 +261,7 @@ test("language-specific quick replies preserve drafts and require explicit send"
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"demo",name:"Demo campaign"}]}}));
   await page.route("**/campaigns/demo/**",r=>{
     if(r.request().url().endsWith("/replies")){
-      if(r.request().method()==="POST"){sends.push(r.request().postDataJSON());return r.fulfill({status:201,json:{}});}
+      if(r.request().method()==="POST"){sends.push(r.request().postDataJSON());return r.fulfill({status:201,json:syntheticReplyReceipt("demo",r.request().postDataJSON())});}
       return r.fulfill({json:{conversations:threads}});
     }
     return r.fulfill({status:404,json:{}});
@@ -456,7 +463,7 @@ test("variable picker uses field catalog and saved contact values without sendin
   await page.route("**/campaigns/demo/**",r=>{
     if(r.request().url().endsWith("/reply-variables")) return r.fulfill({json:{values:{"contact.pushName":"Miriam","recipient.firstName":"Miriam","recipient.phone":"+12025550101","recipient.lastWroteToUs":"Jan 5, 2026","recipient.language":"en","recipient.region":"+30","sender.name":"Number A","campaign.name":"Demo"},imported:{greeting:"Welcome"},timezoneKnown:true}});
     if(r.request().url().endsWith("/replies")){
-      if(r.request().method()==="POST"){sends.push(r.request().postDataJSON());return r.fulfill({status:201,json:{}});}
+      if(r.request().method()==="POST"){sends.push(r.request().postDataJSON());return r.fulfill({status:201,json:syntheticReplyReceipt("demo",r.request().postDataJSON())});}
       return r.fulfill({json:{conversations:[{campaignId:"demo",phone:"+12025550101",instanceId:"a",language:"en",optedOut:false,replies:[]}]}});
     }
     return r.fulfill({status:404,json:{}});
@@ -909,7 +916,7 @@ test("reply board keeps drafts and original senders separate for the same phone 
       if(r.request().method()==="POST"){
         const body=r.request().postDataJSON();sent.push({campaign,...body});
         if(body.phone!==phone||body.instanceId!==instanceId)return r.fulfill({status:400,json:{message:"Wrong original sender"}});
-        return r.fulfill({status:201,json:{}});
+        return r.fulfill({status:201,json:syntheticReplyReceipt(campaign,body)});
       }
       return r.fulfill({json:{conversations:[{campaignId:campaign,phone,instanceId,language:"en",optedOut:false,replies:[{id:"reply-"+campaign,direction:"inbound",text:"Message "+campaign,createdAt:"2026-01-05T12:05:00Z"}]}]}});
     }
@@ -925,7 +932,7 @@ test("reply board keeps drafts and original senders separate for the same phone 
   await b.click();await composer.fill("Reply B");
   await a.click();await expect(composer).toHaveValue("Reply A");await composer.press("Enter");
   await expect.poll(()=>sent.length).toBe(1);
-  await b.click();await expect(composer).toHaveValue("Reply B");await composer.press("Enter");
+  await b.click();await expect(composer).toHaveValue("Reply B");await expect(composer).toBeEnabled();await composer.press("Enter");
   await expect.poll(()=>sent.length).toBe(2);
   expect(sent).toEqual([{campaign:"alpha",phone,instanceId:"sender-a",text:"Reply A"},{campaign:"beta",phone,instanceId:"sender-b",text:"Reply B"}]);
 });

@@ -2,15 +2,17 @@ import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { CampaignVariablePicker, type VariableCatalog } from "./CampaignVariablePicker";
 import { useVariableCatalog, variableText } from "./variable-catalog";
+import { optOutPreview } from "./campaign-opt-out-preview";
 
 export type EditableCampaignTemplate = { text: string; linkPreview?: boolean; buttons?: {id: string; label: string}[] };
 type Props = {
   language: string; name: string; template: EditableCampaignTemplate; optOutLine: string;
-  defaults: Record<string, string>; readOnly: boolean;
+  standardOptOutLine?: string; optOutKeywords?: readonly string[];
+  defaults: Record<string, string>; readOnly: boolean; allowDefaultEdit?: boolean;
   onText: (text: string) => void; onDefault: (key: string, value: string) => void;
 };
 
-export function CampaignTemplateEditor({language, name, template, optOutLine, defaults, readOnly, onText, onDefault}: Props) {
+export function CampaignTemplateEditor({language, name, template, optOutLine, standardOptOutLine, optOutKeywords, defaults, readOnly, allowDefaultEdit=true, onText, onDefault}: Props) {
   const { i18n } = useTranslation();
   const tr = (en: string, he: string, el: string) => variableText(i18n.language, en, he, el);
   const { query, recipientVariables, advancedVariables, variableLabel, variableExample, previewVariable } = useVariableCatalog();
@@ -18,9 +20,7 @@ export function CampaignTemplateEditor({language, name, template, optOutLine, de
   const selection = useRef<{start: number; end: number} | null>(null);
   const render = (text: string) => text.replace(/\{\{\s*([\w.-]+)\s*\}\}/g,
     (_match, key: string) => previewVariable(key, defaults, i18n.language));
-  const renderedLine = render(optOutLine).replace(/[\r\n\u2028\u2029]+/g, " ").trim();
-  const body = render(template.text).split(/\r\n|[\n\r\u2028\u2029]/)
-    .filter(part => !renderedLine || part.trim() !== renderedLine).join("\n").trimEnd();
+  const {body, line: renderedLine} = optOutPreview(template.text, optOutLine, render, standardOptOutLine, optOutKeywords);
   const catalog: VariableCatalog = query.data ? {
     available: true, fields: [...recipientVariables, ...advancedVariables].map(key => ({
       key, label: variableLabel(key, i18n.language) + " · " + variableExample(key, i18n.language),
@@ -32,7 +32,7 @@ export function CampaignTemplateEditor({language, name, template, optOutLine, de
     const position = Math.min(start, template.text.length) + token.length;
     const origin = document.activeElement;
     onText(template.text.slice(0, start) + token + template.text.slice(end));
-    if (value !== undefined && (value !== "" || !Object.prototype.hasOwnProperty.call(defaults, key))) onDefault(key, value);
+    if (allowDefaultEdit && value !== undefined && (value !== "" || !Object.prototype.hasOwnProperty.call(defaults, key))) onDefault(key, value);
     selection.current = {start: position, end: position};
     requestAnimationFrame(() => {
       if (textarea.current?.isConnected && document.activeElement === origin) {
@@ -44,7 +44,7 @@ export function CampaignTemplateEditor({language, name, template, optOutLine, de
   return <div className="min-w-0 space-y-3">
     <label className="grid min-w-0 gap-1">{name} ({language})
       <textarea aria-label={name+" ("+language+")"} className="min-h-11 w-full min-w-0 rounded border bg-background p-2" dir="auto" lang={language} rows={4}
-        ref={textarea} value={template.text} onChange={event => onText(event.target.value)} onSelect={event => {
+        ref={textarea} value={template.text} readOnly={readOnly} onChange={event => onText(event.target.value)} onSelect={event => {
           const input = event.currentTarget;
           selection.current = {start: input.selectionStart, end: input.selectionEnd};
         }} />
@@ -64,7 +64,7 @@ export function CampaignTemplateEditor({language, name, template, optOutLine, de
     </details>
     {!readOnly && <details>
       <summary className="min-h-11 cursor-pointer py-3">{tr("Insert a variable", "הוספת משתנה", "Εισαγωγή μεταβλητής")} ({language})</summary>
-      <CampaignVariablePicker catalog={catalog} draft={{text: template.text, variableDefaults: defaults}} onInsert={insert} />
+      <CampaignVariablePicker catalog={catalog} draft={{text: template.text, variableDefaults: defaults}} allowDefaultEdit={allowDefaultEdit} onInsert={insert} />
     </details>}
   </div>;
 }
