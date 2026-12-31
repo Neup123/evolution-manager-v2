@@ -9,7 +9,7 @@ const locales = [
 const iso = "2026-12-24T10:00:00Z";
 const day = "2026-12-24";
 const totals = { recipients: 2, sent: 2, failed: 0, replied: 1, optOuts: 1, successes: 1, replyRate: .5, optOutRate: .5, successRate: .5 };
-const receipt = { name: "recipient.lastWroteToUs", model: "Recipient", field: "lastWroteToUs", group: "advanced", label: { en: "Last wrote to us", he: "כתב לנו לאחרונה", el: "Τελευταίο μήνυμα" }, example: { en: "24 Dec 2026", he: "24 בדצמ׳ 2026", el: "24 Δεκ 2026" } };
+const receipt = { name: "recipient.lastWroteToUs", defaultAllowed: false, contextOnly: true, model: "Recipient", field: "lastWroteToUs", group: "advanced", label: { en: "Last wrote to us", he: "כתב לנו לאחרונה", el: "Τελευταίο μήνυμα" }, example: { en: "24 Dec 2026", he: "24 בדצמ׳ 2026", el: "24 Δεκ 2026" } };
 
 async function initialize(page: Page, locale: string) {
   await page.addInitScript(language=>{

@@ -1,12 +1,12 @@
 import {test,expect} from "@playwright/test";
 const variableCatalogFixture = [
-  {name:"contact.pushName",model:"Contact",field:"pushName",group:"recipient",label:{en:"WhatsApp name",he:"שם בוואטסאפ",el:"Όνομα WhatsApp"},example:{en:"David Cohen",he:"דוד כהן",el:"Δαβίδ Κοέν"}},
-  {name:"chat.name",model:"Chat",field:"name",group:"advanced",label:{en:"Saved chat name",he:"שם שיחה שמור",el:"Αποθηκευμένο όνομα"},example:{en:"David",he:"דוד",el:"Δαβίδ"}},
-  {name:"recipient.lastWroteToUs",model:"Recipient",field:"lastWroteToUs",group:"advanced",label:{en:"Last wrote to us",he:"כתב לנו לאחרונה",el:"Τελευταίο μήνυμα"},example:{en:"1 Jan 2027",he:"1 בינו׳ 2027",el:"1 Ιαν 2027"}},
-  {name:"recipient.language",model:"Recipient",field:"language",group:"recipient",label:{en:"Recipient language",he:"שפת הנמען",el:"Γλώσσα παραλήπτη"},example:{en:"he",he:"he",el:"he"}},
-  {name:"recipient.region",model:"Recipient",field:"region",group:"recipient",label:{en:"Recipient routing region",he:"אזור הניתוב של הנמען",el:"Περιοχή δρομολόγησης"},example:{en:"+30",he:"+30",el:"+30"}},
-  {name:"sender.name",model:"Sender",field:"name",group:"recipient",label:{en:"Sender name",he:"שם השולח",el:"Όνομα αποστολέα"},example:{en:"Athens",he:"אתונה",el:"Αθήνα"}},
-  {name:"campaign.name",model:"Campaign",field:"name",group:"recipient",label:{en:"Campaign name",he:"שם הקמפיין",el:"Όνομα καμπάνιας"},example:{en:"Community update",he:"עדכון קהילתי",el:"Ενημέρωση κοινότητας"}}
+  {name:"contact.pushName",defaultAllowed:true,model:"Contact",field:"pushName",group:"recipient",label:{en:"WhatsApp name",he:"שם בוואטסאפ",el:"Όνομα WhatsApp"},example:{en:"David Cohen",he:"דוד כהן",el:"Δαβίδ Κοέν"}},
+  {name:"chat.name",defaultAllowed:true,model:"Chat",field:"name",group:"advanced",label:{en:"Saved chat name",he:"שם שיחה שמור",el:"Αποθηκευμένο όνομα"},example:{en:"David",he:"דוד",el:"Δαβίδ"}},
+  {name:"recipient.lastWroteToUs",defaultAllowed:false,model:"Recipient",field:"lastWroteToUs",group:"advanced",label:{en:"Last wrote to us",he:"כתב לנו לאחרונה",el:"Τελευταίο μήνυμα"},example:{en:"1 Jan 2027",he:"1 בינו׳ 2027",el:"1 Ιαν 2027"}},
+  {name:"recipient.language",defaultAllowed:false,model:"Recipient",field:"language",group:"recipient",label:{en:"Recipient language",he:"שפת הנמען",el:"Γλώσσα παραλήπτη"},example:{en:"he",he:"he",el:"he"}},
+  {name:"recipient.region",defaultAllowed:false,model:"Recipient",field:"region",group:"recipient",label:{en:"Recipient routing region",he:"אזור הניתוב של הנמען",el:"Περιοχή δρομολόγησης"},example:{en:"+30",he:"+30",el:"+30"}},
+  {name:"sender.name",defaultAllowed:false,model:"Sender",field:"name",group:"recipient",label:{en:"Sender name",he:"שם השולח",el:"Όνομα αποστολέα"},example:{en:"Athens",he:"אתונה",el:"Αθήνα"}},
+  {name:"campaign.name",defaultAllowed:false,model:"Campaign",field:"name",group:"recipient",label:{en:"Campaign name",he:"שם הקמפיין",el:"Όνομα καμπάνιας"},example:{en:"Community update",he:"עדכון קהילתי",el:"Ενημέρωση κοινότητας"}}
 ];
 import "./campaigns.variables";
 import "./campaigns.preview";
@@ -470,7 +470,9 @@ test("variable picker uses field catalog and saved contact values without sendin
   const picker=page.locator("details").filter({hasText:"Insert a variable value"});
   await picker.getByLabel("Variable",{exact:true}).selectOption("sender.name");
   await expect(picker.getByText("Saved value:",{exact:false})).toContainText("Number A");
+  await expect(picker.getByLabel("Value to insert")).toBeDisabled();
   await picker.getByLabel("Variable",{exact:true}).selectOption("contact.pushName");
+  await expect(picker.getByLabel("Value to insert")).toBeEnabled();
   await expect(picker.getByText("Saved value:",{exact:false})).toContainText("Miriam");
   await picker.getByRole("button",{name:"Insert value"}).click();
   const reply=page.getByRole("textbox",{name:"Write a reply"});
@@ -810,14 +812,16 @@ test("draft management saves and deletes only after confirmation",async({page})=
   let name="Draft",deleted=false;const writes:string[]=[];
   const url="https://example.invalid/synthetic?choice=one";
   let savedTemplates:Record<string,{text:string;linkPreview?:boolean;buttons?:{id:string;label:string}[]}>={en:{text:"Hello {{name}}",buttons:[{id:"b",label:"Button"}]}};
+  let savedLines:Record<string,string>={};
+  let savedKeywords:Record<string,string[]>={en:["STOP"],fr:["arrêtez"]};
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:deleted?[]:[{id:"demo",name,state:"draft"}]}}));
   await page.route("**/campaigns/demo/replies",r=>r.fulfill({json:{conversations:[]}}));
-  await page.route("**/campaigns/demo",async r=>{const method=r.request().method();if(method==="PATCH"){writes.push(method);const body=r.request().postDataJSON();expect(body.templates.en.buttons).toEqual([{id:"b",label:"Button"}]);expect(body.templates.he).toEqual({text:"שלום "+url,linkPreview:false});expect(body.templates.el).toEqual({text:"Δείτε "+url,linkPreview:true});savedTemplates=body.templates;expect(body.variableDefaults.extra).toBe("Fallback");expect(body.audience.combine).toBe("AND");expect(body.webhook).toBeUndefined();name=body.name;return r.fulfill({json:{id:"demo"}});}if(method==="DELETE"){writes.push(method);deleted=true;return r.fulfill({status:204,body:""});}return r.fulfill({json:{id:"demo",name,defaultDailyCap:10,cooldownDays:14,fallbackLanguage:"en",audience:{sources:["imported","contacts"],combine:"AND"},participatingInstances:"all",routingRules:[],optOutKeywords:{en:["STOP"]},webhook:{targetUrl:"https://example.test/hook",configured:true},templates:savedTemplates,variableDefaults:{name:"Friend"}}});});
+  await page.route("**/campaigns/demo",async r=>{const method=r.request().method();if(method==="PATCH"){writes.push(method);const body=r.request().postDataJSON();expect(body.templates.en.buttons).toEqual([{id:"b",label:"Button"}]);expect(body.templates.he).toEqual({text:"שלום "+url,linkPreview:false});expect(body.templates.el).toEqual({text:"Δείτε "+url,linkPreview:true});savedTemplates=body.templates;expect(body.optOutLines.el).toBe("Για εξαίρεση, απαντήστε μην στέλνετε.");expect(body.optOutKeywords).toEqual({en:["STOP"],fr:["arrêtez"],el:["παύση","μην στέλνετε"]});savedLines=body.optOutLines;savedKeywords=body.optOutKeywords;expect(body.variableDefaults.extra).toBe("Fallback");expect(body.audience.combine).toBe("AND");expect(body.webhook).toBeUndefined();name=body.name;return r.fulfill({json:{id:"demo"}});}if(method==="DELETE"){writes.push(method);deleted=true;return r.fulfill({status:204,body:""});}return r.fulfill({json:{id:"demo",name,defaultDailyCap:10,cooldownDays:14,fallbackLanguage:"en",audience:{sources:["imported","contacts"],combine:"AND"},participatingInstances:"all",routingRules:[],optOutKeywords:savedKeywords,optOutLines:savedLines,webhook:{targetUrl:"https://example.test/hook",configured:true},templates:savedTemplates,variableDefaults:{name:"Friend"}}});});
   await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Manage campaigns"}).click();
   const view=page.getByRole("region",{name:"Manage campaigns"});await view.getByRole("combobox",{name:"Campaign",exact:true}).selectOption("demo");
-  await view.getByRole("button",{name:"Edit draft"}).click();await view.getByLabel("Campaign name").fill("Edited");await view.getByLabel("Default: name").fill("Guest");await view.getByLabel("New language code").fill("he");await view.getByRole("button",{name:"Add language"}).click();await view.getByLabel("Template (he)").fill("שלום "+url);await view.getByLabel("Request link preview (he)").uncheck();await view.getByLabel("New language code").fill("el");await view.getByRole("button",{name:"Add language"}).click();await view.getByLabel("Template (el)").fill("Δείτε "+url);await view.getByLabel("Request link preview (el)").uncheck();await view.getByLabel("Request link preview (el)").check();await view.getByLabel("New language code").fill("fr");await view.getByRole("button",{name:"Add language"}).click();await view.getByRole("button",{name:"Remove language fr"}).click();await view.getByLabel("New variable name").fill("temporary");await view.getByRole("button",{name:"Add custom variable"}).click();await view.getByRole("button",{name:"Remove variable temporary"}).click();await view.getByLabel("New variable name").fill("extra");await view.getByRole("button",{name:"Add custom variable"}).click();await view.getByLabel("Default: extra").fill("Fallback");await view.getByRole("button",{name:"Save changes"}).click();
+  await view.getByRole("button",{name:"Edit draft"}).click();await view.getByLabel("Campaign name").fill("Edited");await view.getByLabel("Default: name").fill("Guest");await view.getByLabel("New language code").fill("he");await view.getByRole("button",{name:"Add language"}).click();await view.getByLabel("Template (he)").fill("שלום "+url);await view.getByLabel("Request link preview (he)").uncheck();await view.getByLabel("New language code").fill("el");await view.getByRole("button",{name:"Add language"}).click();await view.getByLabel("Template (el)").fill("Δείτε "+url);await view.getByLabel("Request link preview (el)").uncheck();await view.getByLabel("Request link preview (el)").check();await view.getByLabel("Opt-out line (el)").fill("Για εξαίρεση, απαντήστε μην στέλνετε.");await view.getByLabel("Opt-out keywords (el)").fill("παύση\nμην στέλνετε");await view.getByLabel("New language code").fill("fr");await view.getByRole("button",{name:"Add language"}).click();await view.getByRole("button",{name:"Remove language fr"}).click();await view.getByLabel("New variable name").fill("temporary");await view.getByRole("button",{name:"Add custom variable"}).click();await view.getByRole("button",{name:"Remove variable temporary"}).click();await view.getByLabel("New variable name").fill("extra");await view.getByRole("button",{name:"Add custom variable"}).click();await view.getByLabel("Default: extra").fill("Fallback");await view.getByRole("button",{name:"Save changes"}).click();
   await expect(view.getByText("Draft saved.")).toBeVisible();
   await view.getByRole("button",{name:"Edit draft"}).click();
   await expect(view.getByLabel("Request link preview (en)")).toBeDisabled();
@@ -825,6 +829,8 @@ test("draft management saves and deletes only after confirmation",async({page})=
   await expect(view.getByLabel("Template (he)")).toHaveValue("שלום "+url);
   await expect(view.getByLabel("Request link preview (el)")).toBeChecked();
   await expect(view.getByLabel("Template (el)")).toHaveValue("Δείτε "+url);
+  await expect(view.getByLabel("Opt-out line (el)")).toHaveValue("Για εξαίρεση, απαντήστε μην στέλνετε.");
+  await expect(view.getByLabel("Opt-out keywords (el)")).toHaveValue("παύση\nμην στέλνετε");
   await view.getByRole("button",{name:"Cancel edit"}).click();
   await view.getByRole("button",{name:"Delete draft"}).click();expect(writes).toEqual(["PATCH"]);await view.getByRole("button",{name:"Confirm delete"}).click();await expect(view.getByText("Draft deleted. Related records are retained.")).toBeVisible();expect(writes).toEqual(["PATCH","DELETE"]);
 });
@@ -1197,6 +1203,7 @@ test("invalid opt-out wording can be corrected after a confirmed rejection",asyn
   await page.route("**/campaigns/**",r=>{
     const url=r.request().url();
     if(url.endsWith("/opt-out-line-defaults"))return r.fulfill({json:{en:{text:"To opt out, reply STOP.",keyword:"STOP"}}});
+    if(url.endsWith("/variable-fields"))return r.fulfill({json:{fields:variableCatalogFixture}});
     if(url.endsWith("/create")&&r.request().method()==="POST"){
       attempts++;if(attempts===1)return r.fulfill({status:400,json:{message:"Invalid campaign"}});
       saved={...r.request().postDataJSON(),id:"corrected"};return r.fulfill({status:201,json:saved});
@@ -1208,10 +1215,22 @@ test("invalid opt-out wording can be corrected after a confirmed rejection",asyn
   await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Create campaign",exact:true}).click();
   const draft=page.getByRole("region",{name:"Campaign creation draft"});await draft.getByLabel("Campaign name").fill("Test");await draft.getByLabel("Daily cap per number").fill("10");await draft.getByLabel("Cross-campaign cooldown (days)").fill("14");await draft.getByLabel("Message template").fill("Hello");
-  await draft.getByLabel("Opt-out line (en)").fill("Reply NO.");await draft.getByRole("button",{name:"Save campaign"}).click();
+  await expect(draft.getByText("Appended once to every message so recipients can stop future campaigns.",{exact:false})).toBeVisible();
+  await draft.getByLabel("Opt-out keywords (en)").fill("LEAVE");
+  await draft.getByLabel("Opt-out line (en)").fill("Reply {{name}}LEAVE.");await draft.getByRole("button",{name:"Save campaign"}).click();
   await expect(draft.getByRole("alert").filter({hasText:"Campaign was not saved"})).toBeVisible();await expect(draft.getByRole("button",{name:"Save campaign"})).toBeEnabled();
-  await draft.getByLabel("Opt-out line (en)").fill("Reply STOP.");await draft.getByRole("button",{name:"Save campaign"}).click();
+  await draft.getByLabel("Variable name").fill("name");
+  await draft.getByLabel("Default value").fill("friend");
+  await draft.getByRole("button",{name:"Insert variable"}).click();
+  const body=["Hello","Reply LEAVE, {{name}}.","Reply LEAVE, {{name}}."].join("\u2028");
+  await draft.getByLabel("Message template").fill(body);
+  await draft.getByLabel("Opt-out line (en)").fill("Reply LEAVE, {{name}}.");
+  const preview=draft.getByRole("complementary",{name:"Message preview"});
+  await expect(preview).toContainText("Reply LEAVE, friend.");
+  expect((await preview.innerText()).split("Reply LEAVE, friend.").length-1).toBe(1);
+  await draft.getByRole("button",{name:"Save campaign"}).click();
   await expect(draft.getByText("Campaign saved and templates verified:",{exact:false})).toContainText("corrected");expect(attempts).toBe(2);
+  expect(saved).toMatchObject({templates:{en:{text:body}},optOutLines:{en:"Reply LEAVE, {{name}}."},optOutKeywords:{en:["LEAVE"]},variableDefaults:{name:"friend"}});
 });
 
 

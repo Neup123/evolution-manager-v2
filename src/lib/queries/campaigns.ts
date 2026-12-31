@@ -86,17 +86,27 @@ export async function campaignUnreadCounts(instances:{id:string;name:string}[]):
 export type VariableField = {
   name:string; model:string; field:string; group:"recipient"|"advanced";
   label:Record<"en"|"he"|"el",string>; example:Record<"en"|"he"|"el",string>;
+  contextOnly?:boolean; defaultAllowed?:boolean;
 };
 const safeVariableName=(name:string)=>/^[\w.-]+$/.test(name)&&!name.split(".").some(part=>["__proto__","prototype","constructor"].includes(part));
-export async function discoverVariableFields():Promise<VariableField[]> {
+export type CustomVariableNamePolicy = {pattern:string;reservedParts:string[]};
+export type VariableCatalogResponse = {fields:VariableField[];customNamePolicy?:CustomVariableNamePolicy};
+export async function discoverVariableFields():Promise<VariableCatalogResponse> {
   const {data}=await apiGlobal.get("/campaigns/variable-fields");
   if(!Array.isArray(data?.fields))throw new Error("Invalid variable field catalog");
   const locales=["en","he","el"] as const;
   if(!data.fields.every((item:VariableField)=>item&&typeof item.name==="string"&&safeVariableName(item.name)&&
     (item.group==="recipient"||item.group==="advanced")&&item.label&&item.example&&
+    (item.defaultAllowed===undefined||typeof item.defaultAllowed==="boolean")&&
+    (item.contextOnly===undefined||typeof item.contextOnly==="boolean")&&
     locales.every(locale=>typeof item.label[locale]==="string"&&typeof item.example[locale]==="string")))
     throw new Error("Invalid variable field catalog");
-  return data.fields;
+  const policy=data.customNamePolicy;
+  if(policy!==undefined){
+    if(!policy||typeof policy.pattern!=="string"||!Array.isArray(policy.reservedParts)||!policy.reservedParts.every((part:unknown)=>typeof part==="string"))throw new Error("Invalid custom variable policy");
+    new RegExp(policy.pattern);
+  }
+  return {fields:data.fields,customNamePolicy:policy};
 }
 export async function campaignContactFields(instanceName:string,phone:string):Promise<Record<string,unknown>|null> {
   if(!/^\+[1-9]\d+$/.test(phone))throw new Error("Invalid recipient phone");
@@ -126,6 +136,7 @@ export async function confirmCampaignTemplates(id:string,draft:CampaignDefinitio
   if(draft.optOutPausePercent!==undefined&&data.optOutPausePercent!==draft.optOutPausePercent)return false;
   if(draft.followUpOfCampaignId!==undefined&&data.followUpOfCampaignId!==draft.followUpOfCampaignId)return false;
   if(draft.optOutLines&&Object.entries(draft.optOutLines).some(([lang,line])=>data.optOutLines?.[lang]!==line))return false;
+  if(Object.entries(draft.optOutKeywords).some(([lang,words])=>!Array.isArray(data.optOutKeywords?.[lang])||data.optOutKeywords[lang].length!==words.length||words.some((word,index)=>data.optOutKeywords[lang][index]!==word)))return false;
   return Object.entries(draft.templates).every(([language,template])=>{
     const saved=data.templates[language];
     const buttons=template.buttons??[];
