@@ -98,7 +98,14 @@ for (const locale of locales) test("issue 185 visual audit: " + locale.code, asy
     const unsent=language==="he"?"לא משויך":language==="el"?"Χωρίς ανάθεση":"Unassigned";
     await expect(breakdown.getByText(unsent,{exact:true}).filter({visible:true})).toBeVisible();
     await expect(breakdown.getByText("Number A",{exact:true}).filter({visible:true})).toBeVisible();
-    await expect(breakdown.getByText(locale.successful,{exact:true}).filter({visible:true})).toBeVisible();
+    if(width<1280){
+      const known=breakdown.getByRole("article").filter({has:page.getByRole("heading",{name:"Number A",exact:true})});
+      const unassigned=breakdown.getByRole("article").filter({has:page.getByRole("heading",{name:unsent,exact:true})});
+      await expect(known.getByText(locale.successful,{exact:true})).toBeVisible();
+      await expect(unassigned.getByText(locale.successful,{exact:true})).toBeVisible();
+      await expect(known.locator("dt").filter({hasText:locale.successful}).locator("..").locator("dd")).toHaveText("1");
+      await expect(unassigned.locator("dt").filter({hasText:locale.successful}).locator("..").locator("dd")).toHaveText("0");
+    } else await expect(breakdown.getByRole("columnheader",{name:locale.successful,exact:true})).toBeVisible();
     const optOutBar=stats.getByRole("progressbar",{name:new RegExp("^"+locale.optedOut+" · ")});
     await expect(optOutBar).toBeVisible();
     await expect(optOutBar).toHaveAttribute("value","1");
