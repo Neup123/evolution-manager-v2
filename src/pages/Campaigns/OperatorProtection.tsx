@@ -3,18 +3,23 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { apiGlobal } from "@/lib/queries/api";
 import { formatCampaignDateTime } from "./campaign-date";
+import { thresholdPercentValid } from "@/lib/opt-out-threshold";
 
 type Stamp={generation:string;observedAt:string;legacyUntracked?:boolean};
 type Pause={generation:string;pausedAt:string;threshold:number;numerator:number;denominator:number};
-type NumberState={instanceId:string;name:string;decision:"allowed"|"hold"|"paused";reason:string;pause?:Pause;hold?:Stamp;globalHold?:Stamp};
-type Overview={globalHold?:Stamp;numbers:NumberState[]};
+type ThresholdSource="number"|"campaign"|"default";
+type NumberState={instanceId:string;name:string;decision:"allowed"|"hold"|"paused";reason:string;
+  numberThreshold?:number|null;numberThresholdSource?:"number"|"default"|null;
+  threshold?:number|null;thresholdSource?:ThresholdSource|null;numerator?:number;denominator?:number;unmatchedSuppressions?:number;
+  pause?:Pause;hold?:Stamp;globalHold?:Stamp};
+type Overview={campaignId?:string;globalHold?:Stamp;numbers:NumberState[]};
 type Observation={id:string;messageId?:string;jid?:string;jidAlt?:string;occurredAt?:string;observedAt:string;messageText:string;candidates:{id:string;instanceName:string}[]};
 type FollowUp={campaignId:string;campaignName:string;parentCampaignId:string;phone:string;reason:"replied"|"unavailable"};
 type Review={kind:"sender";instanceId:string;name:string;target:"pause"|"unattributed"|"assessment";generation:string;action:"keep"|"release"}|{kind:"followup";item:FollowUp;action:"keep"|"skip"};
 type Audit={action:string;operator:string;evidence:string;recordedAt:string;target?:string;outcome?:string};
 const field="min-w-0 w-full rounded border bg-background p-2";
 
-export function OperatorProtection(){
+export function OperatorProtection({campaignId,campaignName}:{campaignId?:string;campaignName?:string}={}){
   const {i18n}=useTranslation();
   const tr=(en:string,he:string,el:string)=>i18n.language.toLowerCase().startsWith("he")?he:i18n.language.toLowerCase().startsWith("el")?el:en;
   const [open,setOpen]=useState(false); const [review,setReview]=useState<Review|null>(null); const [operator,setOperator]=useState(""); const [evidence,setEvidence]=useState(""); const [verified,setVerified]=useState(false); const [busy,setBusy]=useState(false); const [notice,setNotice]=useState("");
@@ -23,7 +28,20 @@ export function OperatorProtection(){
   const [falsePositiveVerified,setFalsePositiveVerified]=useState(false);
   const [reference,setReference]=useState("");
   const [referenceVerified,setReferenceVerified]=useState(false);
-  const numbers=useQuery({queryKey:["campaign-sender-protection"],enabled:open,retry:false,queryFn:async()=>{const {data}=await apiGlobal.get("/campaigns/operator/sender-protection");return data as Overview;}});
+  const numbers=useQuery({queryKey:["campaign-sender-protection",campaignId??null],enabled:open,retry:false,queryFn:async()=>{
+    const {data}=await apiGlobal.get("/campaigns/operator/sender-protection",campaignId?{params:{campaignId}}:undefined);
+    if(!Array.isArray(data?.numbers)||!data.numbers.every((item:unknown)=>{
+      const row=item as Partial<NumberState>|null;
+      return row&&typeof row.instanceId==="string"&&typeof row.name==="string"&&typeof row.reason==="string"&&
+        (row.decision==="allowed"||row.decision==="hold"||row.decision==="paused");
+    }))throw new Error("Invalid sender protection");
+    // A selected-campaign response must identify that exact campaign; old
+    // unscoped servers cannot silently pass as campaign-effective source.
+    if(campaignId?data.campaignId!==campaignId:data.campaignId!==undefined&&data.campaignId!==null)
+      throw new Error("Sender protection scope not confirmed");
+    return data as Overview;
+  }});
+  const overview=numbers.isError||numbers.isFetching?undefined:numbers.data;
   const followups=useQuery({queryKey:["campaign-follow-up-review"],enabled:open,retry:false,queryFn:async()=>{const {data}=await apiGlobal.get("/campaigns/operator/follow-ups");return data as FollowUp[];}});
   const holdReview=review?.kind==="sender"&&review.target==="unattributed"?review:null;
   const observations=useQuery({queryKey:["campaign-unattributed-observations",holdReview?.instanceId],enabled:!!holdReview,retry:false,queryFn:async()=>{const {data}=await apiGlobal.get("/campaigns/operator/unattributed-observations",{params:{instanceId:holdReview!.instanceId}});return data as Observation[];}});
@@ -40,12 +58,27 @@ export function OperatorProtection(){
     uncertain_delivery:tr("Delivery is uncertain","תוצאת השליחה אינה ידועה","Αβέβαιη παράδοση"),
     insufficient_evidence:tr("Insufficient receipt or identity evidence","חסרות ראיות מסירה או זהות","Ανεπαρκή στοιχεία παράδοσης ή ταυτότητας"),
     number_threshold_missing:tr("Number threshold is missing","חסר סף למספר","Λείπει όριο αριθμού"),
+    invalid_threshold:tr("Invalid configured opt-out threshold","סף ההסרה שהוגדר אינו תקין","Μη έγκυρο καθορισμένο όριο εξαιρέσεων"),
     missing_opt_out_history:tr("Opt-out history is missing","חסר היסטוריית הסרות","Λείπει ιστορικό εξαιρέσεων"),
     below_threshold:tr("Below threshold","מתחת לסף","Κάτω από το όριο"),
     no_opt_outs:tr("No recorded opt-outs","לא נרשמו הסרות","Δεν καταγράφηκαν εξαιρέσεις"),
     replied:tr("Recipient replied","הנמען השיב","Ο παραλήπτης απάντησε"),
     unavailable:tr("Reply evidence unavailable","ראיות התשובה אינן זמינות","Μη διαθέσιμα στοιχεία απάντησης"),
   } as Record<string,string>)[reason]??tr("Reason unavailable","הסיבה אינה זמינה","Η αιτία δεν είναι διαθέσιμη");
+  const percent=(value:unknown)=>thresholdPercentValid(value)?new Intl.NumberFormat(tr("en-US","he","el"),{maximumSignificantDigits:21}).format(value)+"%":
+    tr("Unavailable","לא זמין","Μη διαθέσιμο");
+  const sourceLabel=(source:ThresholdSource)=>source==="number"?tr("Number policy","מדיניות המספר","Πολιτική αριθμού"):
+    source==="campaign"?tr("Campaign (stricter)","קמפיין (מחמיר יותר)","Καμπάνια (αυστηρότερη)"):tr("Default","ברירת מחדל","Προεπιλογή");
+  const sourceTitle=tr("Source:","מקור:","Πηγή:");
+  const decisionLabel=(n:NumberState)=>n.decision==="allowed"?tr("Allowed","מותרת","Επιτρέπεται"):
+    n.decision==="hold"?tr("On hold","בהשהיה","Σε αναμονή"):
+      n.pause?tr("Paused","מושהית","Σε παύση"):tr("Pause required","נדרשת השהיה","Απαιτείται παύση");
+  const validNumber=(n:NumberState)=>thresholdPercentValid(n.numberThreshold)&&(n.numberThresholdSource==="number"||n.numberThresholdSource==="default");
+  const validEffective=(n:NumberState)=>thresholdPercentValid(n.threshold)&&validNumber(n)&&(
+    n.thresholdSource==="campaign"?!!campaignId&&n.threshold<n.numberThreshold!:
+      (n.thresholdSource==="number"||n.thresholdSource==="default")&&n.thresholdSource===n.numberThresholdSource&&n.threshold===n.numberThreshold);
+  const knownRatio=(n:NumberState)=>Number.isSafeInteger(n.numerator)&&Number.isSafeInteger(n.denominator)&&
+    n.numerator!>=0&&n.denominator!>0&&n.numerator!<=n.denominator!;
   const reviewLabel = (value:string) => ({
     keep:tr("Keep","השארה","Διατήρηση"),
     release:tr("Release","שחרור","Άρση"),
@@ -69,12 +102,53 @@ export function OperatorProtection(){
     <button type="button" className="min-h-11 font-semibold" aria-expanded={open} disabled={busy} onClick={()=>{if(open)select(null);setOpen(!open);}}>{tr("Review number holds and follow-ups","בדיקת השהיות מספרים והודעות המשך","Έλεγχος παύσεων αριθμών και συνεχειών")}</button>
     {open&&<div className="space-y-4">
       <p className="text-sm">{tr("Review independent evidence before making a change. Releasing a pause is blocked while any applicable threshold still applies. A skipped follow-up will not be sent.","בדקו ראיות עצמאיות לפני שינוי. שחרור השהיה נחסם כל עוד סף כלשהו עדיין חל. הודעת המשך שסומנה לדילוג לא תישלח.","Ελέγξτε ανεξάρτητα στοιχεία πριν από αλλαγή. Η άρση παύσης εμποδίζεται όσο ισχύει όριο. Μια συνέχεια που παραλείπεται δεν θα σταλεί.")}</p>
-      {(numbers.isLoading||followups.isLoading)&&<p role="status">{tr("Loading…","טוען…","Φόρτωση…")}</p>}
+      <p className="text-sm break-words" data-sender-protection-scope>{campaignId?<>{tr("Selected campaign:","הקמפיין שנבחר:","Επιλεγμένη καμπάνια:")} <bdi dir="auto">{campaignName||tr("Current selection","הבחירה הנוכחית","Τρέχουσα επιλογή")}</bdi></>:tr("Number thresholds (no campaign selected)","ספי המספרים (לא נבחר קמפיין)","Όρια αριθμών (δεν έχει επιλεγεί καμπάνια)")}</p>
+      <p className="text-sm text-muted-foreground">{tr("These protections apply to automated campaign sending and ordinary outbound sends. Only an authorized manual campaign reply is checked separately; all other number and recipient limits still apply.","ההגנות חלות על שליחה אוטומטית של קמפיינים ועל שליחות יוצאות רגילות. רק תשובת קמפיין ידנית מורשית נבדקת בנפרד; כל יתר מגבלות המספר והנמען ממשיכות לחול.","Οι προστασίες αυτές ισχύουν για την αυτόματη αποστολή καμπάνιας και τις συνήθεις εξερχόμενες αποστολές. Μόνο μια εξουσιοδοτημένη χειροκίνητη απάντηση καμπάνιας ελέγχεται χωριστά· όλα τα άλλα όρια αριθμού και παραλήπτη ισχύουν.")}</p>
+      {!notice&&(numbers.isFetching||followups.isLoading)&&<p role="status">{tr("Loading…","טוען…","Φόρτωση…")}</p>}
       {(numbers.isError||followups.isError)&&<p role="alert">{tr("Safety review could not be loaded.","לא ניתן לטעון את בדיקת הבטיחות.","Δεν ήταν δυνατή η φόρτωση του ελέγχου.")}</p>}
-      {numbers.data?.globalHold&&<article className="space-y-2 rounded border p-3"><h4 className="font-semibold">{tr("Unattributed sender: all numbers held","שולח לא מזוהה: כל המספרים מושהים","Μη ταυτοποιημένος αποστολέας: όλοι οι αριθμοί σε αναμονή")}</h4><p><bdi className="whitespace-nowrap">{formatCampaignDateTime(numbers.data.globalHold.observedAt,i18n.language)}</bdi></p><div className="flex flex-wrap gap-2">{(["keep","release"] as const).map(action=><button key={action} type="button" className="min-h-11 rounded border px-3" onClick={()=>select({kind:"sender",instanceId:"",name:tr("All numbers","כל המספרים","Όλοι οι αριθμοί"),target:"unattributed",generation:numbers.data!.globalHold!.generation,action})}>{action==="keep"?tr("Review keep","בדיקת השארה","Έλεγχος διατήρησης"):tr("Review release","בדיקת שחרור","Έλεγχος άρσης")}</button>)}</div></article>}
-      <h4 className="font-semibold">{tr("Numbers","מספרים","Αριθμοί")}</h4>
-      {numbers.data?.numbers.filter(n=>n.decision!=="allowed").map(n=><article key={n.instanceId} className="space-y-2 rounded border p-3"><p className="break-words font-medium">{n.name}</p><p>{label(n.reason)}{n.pause&&<> · {n.pause.numerator}/{n.pause.denominator} · {n.pause.threshold}%</>}</p>{n.pause&&<div className="flex flex-wrap gap-2">{(["keep","release"] as const).map(action=><button key={action} type="button" className="min-h-11 rounded border px-3" onClick={()=>select({kind:"sender",instanceId:n.instanceId,name:n.name,target:"pause",generation:n.pause!.generation,action})}>{action==="keep"?tr("Review keep pause","בדיקת השארת השהיה","Έλεγχος διατήρησης παύσης"):tr("Review release pause","בדיקת שחרור השהיה","Έλεγχος άρσης παύσης")}</button>)}</div>}{n.decision==="hold"&&!n.hold&&!n.globalHold&&<button type="button" className="min-h-11 rounded border px-3" onClick={()=>select({kind:"sender",instanceId:n.instanceId,name:n.name,target:"assessment",generation:"assessment",action:"keep"})}>{tr("Review keep evidence hold","בדיקת השארת עיכוב ראיות","Έλεγχος διατήρησης αναμονής στοιχείων")}</button>}{n.hold&&<div className="flex flex-wrap gap-2">{(["keep","release"] as const).map(action=><button key={action} type="button" className="min-h-11 rounded border px-3" onClick={()=>select({kind:"sender",instanceId:n.instanceId,name:n.name,target:"unattributed",generation:n.hold!.generation,action})}>{action==="keep"?tr("Review keep hold","בדיקת השארת עיכוב","Έλεγχος διατήρησης αναμονής"):tr("Review release hold","בדיקת שחרור עיכוב","Έλεγχος άρσης αναμονής")}</button>)}</div>}</article>)}
-      {numbers.data&&!numbers.data.numbers.some(n=>n.decision!=="allowed")&&!numbers.data.globalHold&&<p>{tr("No number holds.","אין השהיות מספרים.","Δεν υπάρχουν παύσεις αριθμών.")}</p>}
+      {overview?.globalHold&&<article className="space-y-2 rounded border p-3"><h4 className="font-semibold">{tr("Unattributed sender: all numbers held","שולח לא מזוהה: כל המספרים מושהים","Μη ταυτοποιημένος αποστολέας: όλοι οι αριθμοί σε αναμονή")}</h4><p><bdi className="whitespace-nowrap">{formatCampaignDateTime(overview.globalHold.observedAt,i18n.language)}</bdi></p><div className="flex flex-wrap gap-2">{(["keep","release"] as const).map(action=><button key={action} type="button" className="min-h-11 rounded border px-3" onClick={()=>select({kind:"sender",instanceId:"",name:tr("All numbers","כל המספרים","Όλοι οι αριθμοί"),target:"unattributed",generation:overview!.globalHold!.generation,action})}>{action==="keep"?tr("Review keep","בדיקת השארה","Έλεγχος διατήρησης"):tr("Review release","בדיקת שחרור","Έλεγχος άρσης")}</button>)}</div></article>}
+      <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">{tr("Numbers","מספרים","Αριθμοί")}</h4>
+        <button type="button" className="min-h-11 rounded border px-3 text-sm" disabled={busy||numbers.isFetching} onClick={()=>numbers.refetch()}>{tr("Refresh thresholds","רענון הספים","Ανανέωση ορίων")}</button></div>
+      {overview?.numbers.map(n=>{
+        const effective=validEffective(n);
+        const baseline=validNumber(n);
+        return <article key={n.instanceId} className="min-w-0 space-y-2 rounded border p-3" data-sender-protection-card>
+          <p className="break-words font-medium"><bdi dir="auto">{n.name}</bdi></p>
+          <p className="text-sm font-medium">{tr("Automated campaign sending","שליחת קמפיינים אוטומטית","Αυτόματη αποστολή καμπάνιας")}: {decisionLabel(n)}</p>
+          <p className="text-sm">{label(n.reason)}</p>
+          <dl className="min-w-0 space-y-1 text-sm">
+            <div className="flex flex-wrap gap-x-2 gap-y-1" data-effective-optout-threshold>
+              <dt>{tr("Effective opt-out threshold","סף ההסרה בפועל","Πραγματικό όριο εξαιρέσεων")}:</dt>
+              <dd className="font-semibold"><bdi dir={effective?"ltr":"auto"} className="break-all">{percent(effective?n.threshold:null)}</bdi></dd>
+              {effective&&<dd>{sourceTitle} {sourceLabel(n.thresholdSource!)}</dd>}
+            </div>
+            {campaignId&&<div className="flex flex-wrap gap-x-2 gap-y-1 text-muted-foreground" data-number-optout-threshold>
+              <dt>{tr("Number threshold","סף המספר","Όριο αριθμού")}:</dt>
+              <dd><bdi dir={baseline?"ltr":"auto"} className="break-all">{percent(baseline?n.numberThreshold:null)}</bdi></dd>
+              {baseline&&<dd>{sourceTitle} {sourceLabel(n.numberThresholdSource!)}</dd>}
+            </div>}
+            {knownRatio(n)&&<div className="flex flex-wrap gap-x-2 text-muted-foreground">
+              <dt>{tr("Opt-outs in the current assessment","הסרות בבדיקה הנוכחית","Εξαιρέσεις στην τρέχουσα αξιολόγηση")}:</dt>
+              <dd><bdi dir="ltr">{n.numerator}/{n.denominator}</bdi></dd>
+            </div>}
+            {n.pause&&<div className="flex flex-wrap gap-x-2 gap-y-1 text-muted-foreground" data-historical-optout-threshold>
+              <dt>{tr("Threshold when paused","הסף בזמן ההשהיה","Όριο κατά την παύση")}:</dt>
+              <dd><bdi dir="ltr" className="break-all">{percent(n.pause.threshold)}</bdi> · <bdi dir="ltr">{n.pause.numerator}/{n.pause.denominator}</bdi></dd>
+            </div>}
+          </dl>
+          {n.decision==="paused"&&!n.pause&&<p className="text-sm text-muted-foreground">{tr("The current assessment requires a pause. This read has not recorded a durable pause; no release action is available for this assessment.","הבדיקה הנוכחית מחייבת השהיה. הקריאה הזו לא רשמה השהיה קבועה; אין אפשרות שחרור לבדיקה זו.","Η τρέχουσα αξιολόγηση απαιτεί παύση. Αυτή η ανάγνωση δεν έχει καταγράψει μόνιμη παύση· δεν διατίθεται ενέργεια άρσης για αυτή την αξιολόγηση.")}</p>}
+          {n.reason==="unmatched_suppression"&&<p className="text-sm">
+            {Number.isSafeInteger(n.unmatchedSuppressions)&&n.unmatchedSuppressions!>0&&<><bdi dir="ltr">{n.unmatchedSuppressions}</bdi> {tr("matched suppression records without sender evidence.","רשומות הסרה תואמות ללא ראיות למספר השולח.","αντιστοιχισμένες εγγραφές εξαίρεσης χωρίς στοιχεία αριθμού αποστολής.")} </>}
+            {tr("This evidence hold cannot be released here. Resolve the missing sender evidence first; recipient opt-outs remain in force.","לא ניתן לשחרר כאן את העיכוב הזה. תחילה יש לברר את הראיות החסרות למספר השולח; בקשות ההסרה של הנמענים נשארות בתוקף.","Αυτή η αναμονή στοιχείων δεν μπορεί να αρθεί εδώ. Επιλύστε πρώτα τα ελλιπή στοιχεία του αριθμού αποστολής· οι εξαιρέσεις παραληπτών παραμένουν σε ισχύ.")}
+          </p>}
+          {n.pause&&n.decision!=="allowed"&&<div className="flex flex-wrap gap-2">{(["keep","release"] as const).map(action=>
+            <button key={action} type="button" className="min-h-11 rounded border px-3" onClick={()=>select({kind:"sender",instanceId:n.instanceId,name:n.name,target:"pause",generation:n.pause!.generation,action})}>{action==="keep"?tr("Review keep pause","בדיקת השארת השהיה","Έλεγχος διατήρησης παύσης"):tr("Review release pause","בדיקת שחרור השהיה","Έλεγχος άρσης παύσης")}</button>)}</div>}
+          {n.decision==="hold"&&!n.hold&&!n.globalHold&&<button type="button" className="min-h-11 rounded border px-3" onClick={()=>select({kind:"sender",instanceId:n.instanceId,name:n.name,target:"assessment",generation:"assessment",action:"keep"})}>{tr("Review keep evidence hold","בדיקת השארת עיכוב ראיות","Έλεγχος διατήρησης αναμονής στοιχείων")}</button>}
+          {n.hold&&n.decision!=="allowed"&&<div className="flex flex-wrap gap-2">{(["keep","release"] as const).map(action=>
+            <button key={action} type="button" className="min-h-11 rounded border px-3" onClick={()=>select({kind:"sender",instanceId:n.instanceId,name:n.name,target:"unattributed",generation:n.hold!.generation,action})}>{action==="keep"?tr("Review keep hold","בדיקת השארת עיכוב","Έλεγχος διατήρησης αναμονής"):tr("Review release hold","בדיקת שחרור עיכוב","Έλεγχος άρσης αναμονής")}</button>)}</div>}
+        </article>;
+      })}
+      {overview&&!overview.numbers.some(n=>n.decision!=="allowed")&&!overview.globalHold&&<p>{tr("No number holds.","אין השהיות מספרים.","Δεν υπάρχουν παύσεις αριθμών.")}</p>}
       <h4 className="font-semibold">{tr("Held follow-ups","הודעות המשך מושהות","Συνέχειες σε αναμονή")}</h4><p className="text-sm">{tr("Only saved recipients are listed; dynamic audiences may add more.","מוצגים נמענים שמורים בלבד; קהל דינמי עשוי להוסיף נוספים.","Εμφανίζονται μόνο αποθηκευμένοι παραλήπτες· δυναμικά κοινά μπορεί να προσθέσουν άλλους.")}</p>
       {followups.data?.map(item=><article key={item.campaignId+item.phone} className="space-y-2 rounded border p-3"><p className="flex min-w-0 flex-wrap gap-x-2 gap-y-1"><bdi dir="auto" className="break-words">{item.campaignName}</bdi><bdi dir="ltr" className="whitespace-nowrap">{item.phone}</bdi></p><p>{label(item.reason)}</p><div className="flex flex-wrap gap-2">{(["keep","skip"] as const).map(action=><button key={action} type="button" className="min-h-11 rounded border px-3" onClick={()=>select({kind:"followup",item,action})}>{action==="keep"?tr("Review keep","בדיקת השארה","Έλεγχος διατήρησης"):tr("Review skip","בדיקת דילוג","Έλεγχος παράλειψης")}</button>)}</div></article>)}
       {followups.data?.length===0&&<p>{tr("No held follow-ups.","אין הודעות המשך מושהות.","Δεν υπάρχουν συνέχειες σε αναμονή.")}</p>}

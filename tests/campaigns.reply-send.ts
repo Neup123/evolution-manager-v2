@@ -22,7 +22,7 @@ for(const locale of ["en","he","el"] as const)test("manual campaign reply: expli
   const draft=locale==="he"?"תשובה סינתטית לבדיקה":locale==="el"?"Συνθετική απάντηση δοκιμής":"Synthetic reply for testing";
   let releaseFirst:()=>void=()=>{};
   const firstGate=new Promise<void>(resolve=>{releaseFirst=resolve;});
-  let mode:"blocked"|"uncertain"|"malformed"|"accepted"|"recorded"="blocked";
+  let mode:"blocked"|"recipient-unverified"|"uncertain"|"malformed"|"accepted"|"recorded"="blocked";
   let receipt:Receipt|null=null;
   let failReadback=false;
   const writes:Body[]=[];
@@ -42,6 +42,7 @@ for(const locale of ["en","he","el"] as const)test("manual campaign reply: expli
         await firstGate;
         return json({status:429,error:"Too Many Requests",response:{message:[{code:locale==="he"?"sender_protection_hold":"minimum_interval",...(locale==="he"?{}:{retryAfterSeconds:37}),message:"PRIVATE_SERVER_DIAGNOSTIC"}]}},429);
       }
+      if(mode==="recipient-unverified")return json({code:"campaign_reply_recipient_unverified",message:"PRIVATE_SERVER_DIAGNOSTIC",retryable:false},409);
       if(mode==="uncertain")return json({code:"campaign_reply_unexpected_queue",message:"PRIVATE_SERVER_DIAGNOSTIC",retryable:false},409);
       if(mode==="malformed")return json({id:"unverified",messageId:"unverified"},201);
       if(mode==="accepted")return json({code:"campaign_reply_history_unconfirmed",providerAccepted:true,messageId:"synthetic-accepted-id",retryable:false},409);
@@ -90,7 +91,7 @@ for(const locale of ["en","he","el"] as const)test("manual campaign reply: expli
   await expect.poll(()=>writes.length).toBe(1);
   releaseFirst();
   await expect(alert).toContainText(t.blocked);
-  if(locale==="he")await expect(alert).toContainText("המספר השולח מושהה על ידי מדיניות ההגנה שלו. בדקו את ההשהיה הקיימת; אין לעקוף אותה.");
+  if(locale==="he")await expect(alert).toContainText("השרת חסם את התשובה לפי הגנת המספר. השהיית קמפיין אינה כשלעצמה חסימה של תשובה מורשית; בדקו את השיחה ואת ראיות ההגנה בפועל. אין לעקוף את החסימה.");
   else{await expect(alert).toContainText(t.minimum);await expect(alert).toContainText(t.seconds);}
   await expect(alert).not.toContainText("PRIVATE_SERVER_DIAGNOSTIC");
   await expect(composer).toHaveValue(draft);
@@ -124,10 +125,25 @@ for(const locale of ["en","he","el"] as const)test("manual campaign reply: expli
     await expect(composer).toHaveValue(draft);
     expect(writes).toHaveLength(expectedCount); // operator check only unlocks, never sends
   }
+  // Exact typed identity rejection: known not sent, no automatic retry or
+  // change of original recipient/sender. A refresh is required before another
+  // explicit attempt but is not itself proof of a verified recipient.
+  mode="recipient-unverified";
+  await send.click();
+  await expect(alert).toContainText(t.blocked);
+  await expect(alert).toContainText(locale==="he"?"השרת לא הצליח לאמת בבטחה את הנמען המקורי. התשובה לא נשלחה. רעננו את השיחה ואמתו את הנמען המקורי לפני ניסיון נוסף; אין להחליף נמען או מספר שולח.":locale==="el"?"Ο διακομιστής δεν μπόρεσε να επαληθεύσει με ασφάλεια τον αρχικό παραλήπτη. Αυτή η απάντηση δεν στάλθηκε. Ανανεώστε τη συνομιλία και επαληθεύστε τον αρχικό παραλήπτη πριν προσπαθήσετε ξανά· μην αλλάξετε παραλήπτη ή αποστολέα.":"The server could not safely verify the original recipient. This reply was not sent. Refresh the conversation and verify the original recipient before trying again; do not switch recipient or sender.");
+  await expect(alert).not.toContainText("PRIVATE_SERVER_DIAGNOSTIC");
+  await expect(composer).toHaveValue(draft);
+  await expect(send).toBeDisabled();
+  expect(writes).toHaveLength(2);
+  await expect(group.getByRole("button",{name:t.verified,exact:true})).toHaveCount(0);
+  await group.getByRole("button",{name:t.refresh,exact:true}).click();
+  await expect(send).toBeEnabled();
+  expect(writes).toHaveLength(2);
   mode="uncertain";
   await send.click();
-  await checkUncertain(2);
-  let attempts=2;
+  await checkUncertain(3);
+  let attempts=3;
   let finalDraft=draft;
   if(locale==="en"){
     mode="malformed";

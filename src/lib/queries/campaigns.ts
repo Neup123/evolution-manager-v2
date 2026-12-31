@@ -152,7 +152,9 @@ export async function confirmCampaignTemplates(id:string,draft:CampaignDefinitio
   if(data?.id!==id||!data.templates||typeof data.templates!=="object")return false;
   if(draft.hourlyCap!==undefined&&data.hourlyCap!==draft.hourlyCap)return false;
   if(draft.warmup!==undefined&&(data.warmup?.startedAt!==draft.warmup.startedAt||!Array.isArray(data.warmup?.dailyCaps)||data.warmup.dailyCaps.length!==draft.warmup.dailyCaps.length||draft.warmup.dailyCaps.some((cap,i)=>data.warmup.dailyCaps[i]!==cap)))return false;
-  if(draft.optOutPausePercent!==undefined&&data.optOutPausePercent!==draft.optOutPausePercent)return false;
+  // Blank creation inherits the number/default threshold and must remain unset.
+  // A persisted explicit null or numeric value is not proof of an inherited setting.
+  if(draft.optOutPausePercent===undefined?Object.prototype.hasOwnProperty.call(data,"optOutPausePercent"):data.optOutPausePercent!==draft.optOutPausePercent)return false;
   if(draft.followUpOfCampaignId!==undefined&&data.followUpOfCampaignId!==draft.followUpOfCampaignId)return false;
   if(draft.optOutLines&&Object.entries(draft.optOutLines).some(([lang,line])=>data.optOutLines?.[lang]!==line))return false;
   if(Object.entries(draft.optOutKeywords).some(([lang,words])=>!Array.isArray(data.optOutKeywords?.[lang])||data.optOutKeywords[lang].length!==words.length||words.some((word,index)=>data.optOutKeywords[lang][index]!==word)))return false;
