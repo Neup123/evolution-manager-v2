@@ -304,6 +304,7 @@ test("campaign filter isolates conversations and persists",async({page})=>{
   await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
   await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[{id:"a",name:"Number A"}]}));
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"one",name:"First campaign"},{id:"two",name:"Second campaign"}]}}));
+  await page.route("**/campaigns/two",r=>r.fulfill({json:{id:"two",name:"Second campaign",templates:{en:{text:"Test"}},variableDefaults:{}}}));
   await page.route("**/campaigns/*/replies",r=>{const id=r.request().url().includes("/one/")?"one":"two";return r.fulfill({json:{conversations:[{campaignId:id,phone:id==="one"?"+12025550101":"+12025550102",instanceId:"a",language:"en",name:id==="one"?"Miriam":"David",searchNames:id==="one"?["Miriam Cohen"]:["David Levi"],outcomeStatusId:id==="one"?"needs-follow-up":"successful",optedOut:false,replies:[]}]}});});
   await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");
