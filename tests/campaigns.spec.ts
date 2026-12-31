@@ -1214,7 +1214,7 @@ test("invalid opt-out wording can be corrected after a confirmed rejection",asyn
   await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
   await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Create campaign",exact:true}).click();
-  const draft=page.getByRole("region",{name:"Campaign creation draft"});await draft.getByLabel("Campaign name").fill("Test");await draft.getByLabel("Daily cap per number").fill("10");await draft.getByLabel("Cross-campaign cooldown (days)").fill("14");await draft.getByLabel("Message template").fill("Hello");
+  const draft=page.getByRole("region",{name:"Campaign creation draft"});await draft.getByRole("textbox",{name:"Campaign name",exact:true}).fill("Test");await draft.getByLabel("Daily cap per number").fill("10");await draft.getByLabel("Cross-campaign cooldown (days)").fill("14");await draft.getByLabel("Message template").fill("Hello");
   await expect(draft.getByText("Appended once to every message so recipients can stop future campaigns.",{exact:false})).toBeVisible();
   await draft.getByLabel("Opt-out keywords (en)").fill("LEAVE");
   await draft.getByLabel("Opt-out line (en)").fill("Reply {{name}}LEAVE.");await draft.getByRole("button",{name:"Save campaign"}).click();

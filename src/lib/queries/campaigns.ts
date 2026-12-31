@@ -104,7 +104,7 @@ export async function discoverVariableFields():Promise<VariableCatalogResponse> 
   const policy=data.customNamePolicy;
   if(policy!==undefined){
     if(!policy||typeof policy.pattern!=="string"||!Array.isArray(policy.reservedParts)||!policy.reservedParts.every((part:unknown)=>typeof part==="string"))throw new Error("Invalid custom variable policy");
-    new RegExp(policy.pattern);
+    RegExp(policy.pattern);
   }
   return {fields:data.fields,customNamePolicy:policy};
 }
