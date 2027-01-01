@@ -76,12 +76,22 @@ function record(value: unknown): Record<string, unknown> | null {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : null;
 }
 
-export async function verifyScopedBaileysIdentity(identity: ScopedInstanceIdentity, signal: AbortSignal, isCurrent: () => boolean): Promise<boolean> {
+// Integration settings use the same exact account/instance proof, without
+// pretending all existing instance integrations are Baileys.
+export async function verifyScopedInstanceIdentity(identity: ScopedInstanceIdentity, integration: string, signal: AbortSignal, isCurrent: () => boolean): Promise<boolean> {
   if (!isCurrent() || signal.aborted) return false;
   const result = await getScopedJson(identity.baseURL, "instance/fetchInstances", identity.accountToken, signal, { instanceId: identity.instanceId });
   if (!isCurrent() || signal.aborted) return false;
   const rows = Array.isArray(result) ? result : [result];
   const verified = rows.length === 1 ? record(rows[0]) : null;
   return !!verified && verified.id === identity.instanceId && verified.name === identity.instanceName &&
-    verified.token === identity.instanceToken && verified.integration === "WHATSAPP-BAILEYS";
+    verified.token === identity.instanceToken && verified.integration === integration && !!integration;
+}
+
+export async function verifyScopedBaileysIdentity(identity: ScopedInstanceIdentity, signal: AbortSignal, isCurrent: () => boolean): Promise<boolean> {
+  return await verifyScopedInstanceIdentity(identity, "WHATSAPP-BAILEYS", signal, isCurrent);
+}
+
+export async function postScopedConfigurationJson(baseURL: string, path: string, apikey: string, signal: AbortSignal, body: string): Promise<{ status: number; body: unknown }> {
+  return await requestJson({ baseURL, path, apikey, signal, body });
 }

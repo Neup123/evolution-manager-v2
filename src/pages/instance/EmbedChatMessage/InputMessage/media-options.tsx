@@ -116,7 +116,7 @@ const MediaOptions = ({ setSelectedMedia, structured, triggerRef }: MediaOptions
             <span className="sr-only">{t("chat.media.attach")}</span>
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" dir={structured?.dir} lang={structured?.lang} onCloseAutoFocus={(event) => {
+        <DropdownMenuContent align="end" lang={structured?.lang} onCloseAutoFocus={(event) => {
           if (openingStructured.current) { event.preventDefault(); openingStructured.current = false; }
         }}>
           <input ref={documentInputRef} type="file" accept={allowedDocumentTypes.join(", ")} onChange={handleMediaChange} className="hidden" />
