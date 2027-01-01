@@ -27,6 +27,9 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [ "$GITHUB_HEAD_REF" = "dot-evo-baileys-740-readiness" ]; then
             echo "Owner-requested focused instance readiness and safe connection dialog evidence (not the full campaign matrix)"
             /tmp/campaign-playwright/node_modules/.bin/playwright test tests/campaigns.spec.ts --workers=1 --reporter=list --trace=retain-on-failure --grep 'Baileys 7\.4 instance readiness: scoped status and connection dialog evidence'
+          elif [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [ "$GITHUB_HEAD_REF" = "dot-evo-192-media-draft" ]; then
+            echo "Owner-requested minimal media planning readiness smoke (no full matrix)"
+            /tmp/campaign-playwright/node_modules/.bin/playwright test tests/campaigns.spec.ts --workers=1 --reporter=list --trace=retain-on-failure --grep 'campaign media planning readiness:'
           elif [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [ "$GITHUB_HEAD_REF" = "dot-evo-5610-optout" ]; then
             echo "Owner-requested focused 5.6.10 opt-out advisory and internal tag screenshots (not the full campaign matrix)"
             /tmp/campaign-playwright/node_modules/.bin/playwright test tests/campaigns.spec.ts --workers=1 --reporter=list --trace=retain-on-failure --grep 'Evolution 5\.6\.10 opt-out: focused advisory and internal tag evidence'
@@ -50,14 +53,14 @@ jobs:
           path: screenshots/
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
-        if: failure() && (github.head_ref == 'fix/replies-settings-edit-3112' || github.head_ref == 'fix/reply-send-active-content-3112' || github.head_ref == 'fix/sender-protection-569-3112' || github.head_ref == 'dot-evo-5610-optout' || github.head_ref == 'dot-evo-baileys-740-readiness')
+        if: failure() && (github.head_ref == 'fix/replies-settings-edit-3112' || github.head_ref == 'fix/reply-send-active-content-3112' || github.head_ref == 'fix/sender-protection-569-3112' || github.head_ref == 'dot-evo-5610-optout' || github.head_ref == 'dot-evo-baileys-740-readiness' || github.head_ref == 'dot-evo-192-media-draft')
         with:
           name: campaign-manager-focused-failure-diagnostics
           path: test-results/
           if-no-files-found: warn
   docker-build:
-    # Owner-requested no extra container build for this focused draft only.
-    if: github.event_name != 'pull_request' || github.head_ref != 'dot-evo-baileys-740-readiness'
+    # Both original focused draft branches skip the extra container build.
+    if: github.event_name != 'pull_request' || (github.head_ref != 'dot-evo-baileys-740-readiness' && github.head_ref != 'dot-evo-192-media-draft')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
