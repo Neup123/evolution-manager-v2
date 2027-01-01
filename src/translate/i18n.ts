@@ -8,6 +8,14 @@ import esES from "./languages/es-ES.json";
 import frFR from "./languages/fr-FR.json";
 import ptBR from "./languages/pt-BR.json";
 
+function storedLanguage(): string {
+  try {
+    return localStorage.getItem("i18nextLng") || "en-US";
+  } catch {
+    return "en-US";
+  }
+}
+
 i18n.use(initReactI18next).init({
   resources: {
     el: { translation: el },
@@ -27,8 +35,9 @@ i18n.use(initReactI18next).init({
       translation: frFR,
     },
   },
-  lng: localStorage.getItem("i18nextLng") || "en-US",
+  lng: storedLanguage(),
   fallbackLng: "en-US",
+  returnEmptyString: false,
   interpolation: {
     escapeValue: false,
   },
