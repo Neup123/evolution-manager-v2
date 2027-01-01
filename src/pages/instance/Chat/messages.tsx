@@ -5,10 +5,12 @@ import { useParams } from "react-router-dom";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@evoapi/design-system/avatar";
 import { Button } from "@evoapi/design-system/button";
+import { StructuredMessageCard } from "@/components/structured-message-card";
 import { Textarea } from "@/components/ui/textarea";
 
 import { useInstance } from "@/contexts/InstanceContext";
 
+import { projectLegacyConversationText } from "@/lib/messages/structured-message-display";
 import { useFindChat } from "@/lib/queries/chat/findChat";
 import { useFindMessages } from "@/lib/queries/chat/findMessages";
 import { useSendMessage, useSendMedia } from "@/lib/queries/chat/sendMessage";
@@ -127,35 +129,13 @@ const getSenderColor = (key: string): string => {
   return SENDER_COLORS[Math.abs(hash) % SENDER_COLORS.length];
 };
 
-// Helper function to extract text content from message
-const getMessageText = (messageObj: any): string => {
-  if (!messageObj) return "";
-
-  // Try to parse if it's a string
-  if (typeof messageObj === "string") {
-    try {
-      const parsed = JSON.parse(messageObj);
-      return parsed.conversation || parsed.text || messageObj;
-    } catch {
-      return messageObj;
-    }
-  }
-
-  // If it's already an object, extract conversation or text
-  if (typeof messageObj === "object") {
-    return messageObj.conversation || messageObj.text || "";
-  }
-
-  return String(messageObj);
-};
-
 // Component to render different message types based on messageType
-const MessageContent = ({ message }: { message: Message }) => {
+const MessageContent = ({ message, language }: { message: Message; language: string }) => {
   const messageType = message.messageType as string;
 
   switch (messageType) {
     case "conversation":
-      if (message.message.contactMessage) {
+      if (message.message?.contactMessage) {
         const contactMsg = message.message.contactMessage;
         return (
           <div className="p-3 bg-muted rounded-lg max-w-xs">
@@ -169,7 +149,7 @@ const MessageContent = ({ message }: { message: Message }) => {
         );
       }
 
-      if (message.message.locationMessage) {
+      if (message.message?.locationMessage) {
         const locationMsg = message.message.locationMessage;
         return (
           <div className="p-3 bg-muted rounded-lg max-w-xs">
@@ -192,7 +172,10 @@ const MessageContent = ({ message }: { message: Message }) => {
         );
       }
 
-      return <span>{getMessageText(message.message)}</span>;
+      const conversationText = projectLegacyConversationText(message.message);
+      return conversationText === null
+        ? <StructuredMessageCard messageType={messageType} payload={message.message} language={language} />
+        : <span>{conversationText}</span>;
 
     case "extendedTextMessage":
       return <span>{message.message.conversation ?? message.message.extendedTextMessage?.text}</span>;
@@ -288,15 +271,7 @@ const MessageContent = ({ message }: { message: Message }) => {
       return <img src={message.message.mediaUrl} alt="Sticker" className="max-w-32 max-h-32 object-contain" />;
 
     default:
-      // Fallback for unknown message types
-      return (
-        <div className="text-xs text-muted-foreground bg-muted p-2 rounded max-w-xs">
-          <details>
-            <summary>Unknown message type: {messageType}</summary>
-            <pre className="mt-2 whitespace-pre-wrap break-all text-xs">{JSON.stringify(message.message, null, 2)}</pre>
-          </details>
-        </div>
-      );
+      return <StructuredMessageCard messageType={messageType} payload={message.message} language={language} />;
   }
 };
 
@@ -579,7 +554,7 @@ function Messages({ textareaRef, handleTextareaChange, textareaHeight, lastMessa
     <div key={message.id} className="mb-4 flex justify-end">
       <div className="max-w-[70%]">
         <div className="rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground">
-          <MessageContent message={message} />
+          <MessageContent message={message} language={locale} />
         </div>
         <span className="mt-0.5 block px-1 text-right text-[11px] text-muted-foreground">
           {formatMessageTime(getMessageTimestamp(message), locale)}
@@ -603,7 +578,7 @@ function Messages({ textareaRef, handleTextareaChange, textareaHeight, lastMessa
             </div>
           )}
           <div className="rounded-lg border bg-muted px-3 py-2 text-sm text-foreground">
-            <MessageContent message={message} />
+            <MessageContent message={message} language={locale} />
           </div>
           <span className="mt-0.5 block px-1 text-[11px] text-muted-foreground">
             {formatMessageTime(getMessageTimestamp(message), locale)}
