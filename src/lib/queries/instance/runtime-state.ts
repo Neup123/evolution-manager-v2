@@ -1,7 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useRef } from "react";
 
+import { parsePublicationCapabilities, type PublicationCapabilities } from "../../messages/structured-message-compose";
+
 import { getProvider, getToken, newDraftCredentialScope, TOKEN_ID } from "../token";
+import { getScopedJson, safeApiBase, verifyScopedBaileysIdentity } from "./scoped-request";
 
 export type NativeSocketStatus = "idle" | "connecting" | "open" | "closing" | "reconnecting" | "closed" | "destroyed";
 export type RuntimeAuthStore = "provider-files" | "redis" | "database";
@@ -25,7 +28,7 @@ export type BaileysRuntime = {
   loginFailure: RuntimeLoginFailure | null;
   passkeyRequired: true | null;
 };
-export type InstanceRuntime = { state: NativeSocketStatus | null; baileys: BaileysRuntime | null };
+export type InstanceRuntime = { state: NativeSocketStatus | null; baileys: BaileysRuntime | null; publications?: PublicationCapabilities };
 type ScopedRuntimeRead = { snapshot: InstanceRuntime; identityVerified: true };
 
 const socketStatuses: readonly NativeSocketStatus[] = ["idle", "connecting", "open", "closing", "reconnecting", "closed", "destroyed"];
@@ -58,8 +61,9 @@ export function parseInstanceRuntime(value: unknown, expectedName: string): Inst
   const instance = record(record(value)?.instance);
   if (!instance || instance.instanceName !== expectedName) return null;
   const state = reportedState(instance.state);
+  const publications = parsePublicationCapabilities(instance.baileysPublications);
   const payload = record(instance.baileys);
-  if (!payload) return { state, baileys: null };
+  if (!payload) return { state, baileys: null, ...(publications ? { publications } : {}) };
   const nativeSocketStatus = known(payload.nativeSocketStatus, socketStatuses);
   const version = typeof payload.version === "string" && payload.version.length <= 32 && /^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$/.test(payload.version)
     ? payload.version : null;
@@ -70,6 +74,7 @@ export function parseInstanceRuntime(value: unknown, expectedName: string): Inst
     (payload.nativeLifecycleEnabled === null || typeof payload.nativeLifecycleEnabled === "boolean") ? true : null;
   return {
     state,
+    ...(publications ? { publications } : {}),
     baileys: {
       version,
       nativeSocketStatus,
@@ -80,41 +85,6 @@ export function parseInstanceRuntime(value: unknown, expectedName: string): Inst
       passkeyRequired: payload.passkeyRequired === true ? true : null,
     },
   };
-}
-
-// The existing shared api interceptor reads a mutable baseURL at request time.
-// Use a fixed-base, redirect-rejecting read so a credential is never forwarded
-// to a different host; preserve the existing 30-second bounded request time.
-function safeApiBase(value: string | null): string | null {
-  if (!value) return null;
-  try {
-    const url = new URL(value);
-    if ((url.protocol !== "http:" && url.protocol !== "https:") || url.username || url.password || url.search || url.hash) return null;
-    if (!url.pathname.endsWith("/")) url.pathname += "/";
-    return url.href;
-  } catch {
-    return null;
-  }
-}
-
-async function getRuntimeJson(baseURL: string, path: string, apikey: string, signal: AbortSignal, instanceId?: string): Promise<unknown> {
-  const url = new URL(path, baseURL);
-  if (instanceId !== undefined) url.searchParams.set("instanceId", instanceId);
-  const controller = new AbortController();
-  const cancel = () => controller.abort();
-  const timer = setTimeout(cancel, 30000);
-  signal.addEventListener("abort", cancel, { once: true });
-  if (signal.aborted) cancel();
-  try {
-    const response = await fetch(url, {
-      method: "GET", headers: { apikey }, credentials: "omit", redirect: "error", cache: "no-store", signal: controller.signal,
-    });
-    if (!response.ok) throw new Error("Instance connection read rejected");
-    return await response.json() as unknown;
-  } finally {
-    clearTimeout(timer);
-    signal.removeEventListener("abort", cancel);
-  }
 }
 
 type RuntimeArgs = { instanceId?: string; instanceName?: string; instanceToken?: string; enabled: boolean };
@@ -152,15 +122,10 @@ export function useInstanceRuntime({ instanceId, instanceName, instanceToken, en
         // Existing InstanceContext may briefly contain cached metadata from
         // another login. Resolve this exact instance once with the captured
         // account/base before using any instance credential.
-        const identity = await getRuntimeJson(baseURL, "instance/fetchInstances", accountToken, signal, instanceId);
-        if (!isCurrent()) return null;
-        const rows = Array.isArray(identity) ? identity : [identity];
-        const verified = rows.length === 1 ? record(rows[0]) : null;
-        if (!verified || verified.id !== instanceId || verified.name !== instanceName ||
-            verified.token !== instanceToken || verified.integration !== "WHATSAPP-BAILEYS") return null;
+        if (!await verifyScopedBaileysIdentity({ baseURL, accountToken, instanceId, instanceName, instanceToken }, signal, isCurrent)) return null;
         if (!isCurrent()) return null;
         if (instanceName === "." || instanceName === "..") return null;
-        const response = await getRuntimeJson(baseURL, `instance/connectionState/${encodeURIComponent(instanceName)}`, instanceToken, signal);
+        const response = await getScopedJson(baseURL, `instance/connectionState/${encodeURIComponent(instanceName)}`, instanceToken, signal);
         const snapshot = isCurrent() ? parseInstanceRuntime(response, instanceName) : null;
         return snapshot ? { snapshot, identityVerified: true } : null;
       } catch {

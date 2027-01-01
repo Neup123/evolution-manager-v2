@@ -245,6 +245,7 @@ function Chat() {
               </div>
             )}
             <Messages
+              allowStructuredCompose
               textareaRef={textareaRef}
               handleTextareaChange={handleTextareaChange}
               textareaHeight={textareaHeight}

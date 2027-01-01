@@ -1,6 +1,6 @@
 import React from "react";
 
-import { formatStructuredEventTime, projectStructuredMessage, structuredMessageCopy } from "../lib/messages/structured-message-display";
+import { formatStructuredEventTime, projectStructuredMessage, structuredMessageCopy, type StructuredMessageView } from "../lib/messages/structured-message-display";
 
 interface StructuredMessageCardProps {
   messageType: unknown;
@@ -11,7 +11,12 @@ interface StructuredMessageCardProps {
 // These are inert read-only cards, not the existing interactive button or
 // Markdown renderer. All displayed native message text is escaped by React.
 export function StructuredMessageCard({ messageType, payload, language }: StructuredMessageCardProps) {
-  const view = projectStructuredMessage(messageType, payload);
+  return <StructuredMessageViewCard view={projectStructuredMessage(messageType, payload)} language={language} />;
+}
+
+// The composer can render a reviewed draft projection directly without
+// manufacturing an archived/provider message or pretending it was sent.
+export function StructuredMessageViewCard({ view, language, timeZone }: { view: StructuredMessageView; language: unknown; timeZone?: string }) {
   const copy = structuredMessageCopy(language);
   const frame = (title: string, content: React.ReactNode, kind: string = view.kind) => (
     <div
@@ -43,8 +48,8 @@ export function StructuredMessageCard({ messageType, payload, language }: Struct
   }
 
   if (view.kind === "event") {
-    const start = formatStructuredEventTime(view.startMs, language);
-    const end = view.endMs === null ? null : formatStructuredEventTime(view.endMs, language);
+    const start = formatStructuredEventTime(view.startMs, language, timeZone);
+    const end = view.endMs === null ? null : formatStructuredEventTime(view.endMs, language, timeZone);
     if (!start || (view.endMs !== null && !end))
       return frame(copy.event, <p className="text-xs">{copy.eventUnavailable}</p>, "event-unavailable");
 
@@ -63,7 +68,7 @@ export function StructuredMessageCard({ messageType, payload, language }: Struct
             </React.Fragment>
           )}
         </dl>
-        <p className="mt-2 text-xs">{copy.deviceTime}</p>
+        {!timeZone && <p className="mt-2 text-xs">{copy.deviceTime}</p>}
       </>
     ));
   }

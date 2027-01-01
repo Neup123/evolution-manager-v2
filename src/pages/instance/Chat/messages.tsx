@@ -1,7 +1,7 @@
 import { Send, User } from "lucide-react";
-import { RefObject, useEffect, useMemo, useState } from "react";
+import { RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@evoapi/design-system/avatar";
 import { Button } from "@evoapi/design-system/button";
@@ -11,8 +11,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { useInstance } from "@/contexts/InstanceContext";
 
 import { projectLegacyConversationText } from "@/lib/messages/structured-message-display";
+import type { PublicationKind } from "@/lib/messages/structured-message-compose";
 import { useFindChat } from "@/lib/queries/chat/findChat";
 import { useFindMessages } from "@/lib/queries/chat/findMessages";
+import { getPublicationOwner, publicationRouteEligible, type PublicationRoute } from "@/lib/queries/chat/structured-publication";
+import { useInstanceRuntime } from "@/lib/queries/instance/runtime-state";
 import { useSendMessage, useSendMedia } from "@/lib/queries/chat/sendMessage";
 import { getToken, TOKEN_ID } from "@/lib/queries/token";
 
@@ -23,6 +26,8 @@ import { connectSocket, disconnectSocket } from "@/services/websocket/socket";
 // Import components from EmbedChatMessage for attachment functionality
 import { MediaOptions } from "../EmbedChatMessage/InputMessage/media-options";
 import { SelectedMedia } from "../EmbedChatMessage/InputMessage/selected-media";
+import { StructuredMessageComposer } from "./StructuredMessageComposer";
+import { structuredComposeCopy } from "./structured-compose-copy";
 
 type MessagesProps = {
   textareaRef: RefObject<HTMLTextAreaElement>;
@@ -30,6 +35,7 @@ type MessagesProps = {
   textareaHeight: string;
   lastMessageRef: RefObject<HTMLDivElement>;
   scrollToBottom: () => void;
+  allowStructuredCompose?: boolean;
 };
 
 // Utility function to format dates like WhatsApp
@@ -275,7 +281,7 @@ const MessageContent = ({ message, language }: { message: Message; language: str
   }
 };
 
-function Messages({ textareaRef, handleTextareaChange, textareaHeight, lastMessageRef, scrollToBottom }: MessagesProps) {
+function Messages({ textareaRef, handleTextareaChange, textareaHeight, lastMessageRef, scrollToBottom, allowStructuredCompose = false }: MessagesProps) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
   const { instance } = useInstance();
@@ -286,7 +292,42 @@ function Messages({ textareaRef, handleTextareaChange, textareaHeight, lastMessa
   const { sendText: sendTextMutation } = useSendMessage();
   const { sendMedia: sendMediaMutation } = useSendMedia();
 
-  const { remoteJid } = useParams<{ remoteJid: string }>();
+  const { instanceId, remoteJid } = useParams<{ instanceId: string; remoteJid: string }>();
+  const location = useLocation();
+  const [structuredKind, setStructuredKind] = useState<PublicationKind | null>(null);
+  const [, refreshStructuredAccount] = useState(0);
+  const attachmentRef = useRef<HTMLButtonElement>(null);
+  const initialRoute: PublicationRoute = {
+    instance: allowStructuredCompose ? instance : null, routeInstanceId: instanceId, remoteJid,
+    pathname: location.pathname, runtimeScope: "",
+  };
+  const eligible = allowStructuredCompose && publicationRouteEligible(initialRoute);
+  const publicationRuntime = useInstanceRuntime({
+    instanceId: eligible ? instance?.id : undefined, instanceName: eligible ? instance?.name : undefined,
+    instanceToken: eligible ? instance?.token : undefined, enabled: eligible,
+  });
+  const publicationRoute: PublicationRoute = { ...initialRoute, runtimeScope: publicationRuntime.scope };
+  const publicationOwner = getPublicationOwner(allowStructuredCompose);
+  const capabilities = eligible && publicationOwner && publicationRuntime.identityVerified ? publicationRuntime.data?.snapshot.publications : undefined;
+  const publicationReady = publicationRuntime.data?.snapshot.baileys?.sendReady === true;
+  const composeCopy = structuredComposeCopy(locale);
+  const publicationMenu = capabilities && (capabilities.checkedTextPoll || capabilities.checkedEvent) ? {
+    poll: capabilities.checkedTextPoll, event: capabilities.checkedEvent,
+    disabled: !publicationReady || isSending, disabledLabel: !publicationReady ? composeCopy.notReady : composeCopy.sending,
+    pollLabel: composeCopy.poll, eventLabel: composeCopy.event, dir: composeCopy.dir, lang: composeCopy.lang, onSelect: setStructuredKind,
+  } : undefined;
+  useEffect(() => { setStructuredKind(null); }, [instanceId, remoteJid, publicationOwner?.epoch, publicationRuntime.scope]);
+  useEffect(() => {
+    if (!allowStructuredCompose) return;
+    const onCredentialChange = (event: StorageEvent) => {
+      if (event.key === null || [TOKEN_ID.API_URL, TOKEN_ID.TOKEN, TOKEN_ID.PROVIDER, "campaign.draftCredentialScope"].some((key) => key === event.key)) {
+        setStructuredKind(null);
+        refreshStructuredAccount((revision) => revision + 1);
+      }
+    };
+    window.addEventListener("storage", onCredentialChange);
+    return () => window.removeEventListener("storage", onCredentialChange);
+  }, [allowStructuredCompose]);
 
   // Handle sending text messages
   const sendTextMessage = async () => {
@@ -619,6 +660,8 @@ function Messages({ textareaRef, handleTextareaChange, textareaHeight, lastMessa
         <div ref={lastMessageRef as never} />
       </div>
       <div className="flex-shrink-0 border-t bg-background p-3">
+        {allowStructuredCompose && <StructuredMessageComposer owner={publicationOwner} route={publicationRoute} kind={structuredKind}
+          onKindChange={setStructuredKind} triggerRef={attachmentRef} language={locale} />}
         <div className="rounded-lg border border-border bg-card shadow-sm">
           {selectedMedia && (
             <div className="border-b border-border bg-muted/30 px-3 py-2">
@@ -627,7 +670,8 @@ function Messages({ textareaRef, handleTextareaChange, textareaHeight, lastMessa
           )}
           <div className="flex items-center gap-2 px-2 py-1.5">
             <div className="flex flex-shrink-0 items-center">
-              {instance && <MediaOptions instance={instance} setSelectedMedia={setSelectedMedia} />}
+              {instance && <MediaOptions instance={instance} setSelectedMedia={setSelectedMedia}
+                structured={publicationMenu} triggerRef={allowStructuredCompose ? attachmentRef : undefined} />}
             </div>
             <Textarea
               placeholder={t("chat.input.placeholder", { defaultValue: "Digite uma mensagem..." })}
