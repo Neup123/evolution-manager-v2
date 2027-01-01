@@ -189,7 +189,7 @@ export function CampaignMediaFields({language,template,policy,policyLoading=fals
   const kind=type&&type!=="text"?type:null;
   const storedReference=kind?readCampaignMediaReference(template.media,policy):undefined;
   const locked=readOnly||!onSelection;
-  const hasButtons=(template.buttons?.length??0)>0;
+  const hasButtons=(template.buttons?.length??0)>0||!!template.list;
   const [file,setFile]=useState<File|null>(null);
   const [phase,setPhase]=useState<Phase>("idle");
   const [error,setError]=useState("");
@@ -293,8 +293,8 @@ export function CampaignMediaFields({language,template,policy,policyLoading=fals
       tr("Media uploads are unavailable on this server. Text remains available.",
         "העלאת מדיה אינה זמינה בשרת זה. הודעות טקסט עדיין זמינות.",
         "Οι μεταφορτώσεις πολυμέσων δεν είναι διαθέσιμες στον διακομιστή. Το κείμενο παραμένει διαθέσιμο.")}</p>}
-    {!locked&&hasButtons&&<p className="text-sm">{tr("Remove this language's buttons before choosing a media message.",
-      "הסירו את הכפתורים בשפה זו לפני בחירת הודעת מדיה.","Αφαιρέστε τα κουμπιά αυτής της γλώσσας πριν επιλέξετε μήνυμα πολυμέσων.")}</p>}
+    {!locked&&hasButtons&&<p className="text-sm">{tr("Remove this language's buttons or list before choosing a media message.",
+      "הסירו את הכפתורים או הרשימה בשפה זו לפני בחירת הודעת מדיה.","Αφαιρέστε τα κουμπιά ή τη λίστα αυτής της γλώσσας πριν επιλέξετε μήνυμα πολυμέσων.")}</p>}
     {kind&&<>
       <CampaignMediaPreview template={template} policy={policy}/>
       <MediaAvailability policy={policy} tr={tr}/>

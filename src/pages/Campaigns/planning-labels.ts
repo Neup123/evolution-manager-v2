@@ -6,7 +6,7 @@ const reasons: Record<string, Labels> = {
   cold_opening_cap: ["Limit for new or inactive contacts reached", "מכסת הפניות לאנשי קשר חדשים או לא פעילים נוצלה", "Εξαντλήθηκε το όριο νέων ή ανενεργών επαφών"],
   missing_template: ["No template for the recipient language", "אין תבנית לשפת הנמען", "Δεν υπάρχει πρότυπο για τη γλώσσα του παραλήπτη"],
   invalid_media_reference: ["Media file reference is invalid or unavailable", "ההפניה לקובץ המדיה אינה תקינה או זמינה", "Η αναφορά αρχείου πολυμέσων δεν είναι έγκυρη ή διαθέσιμη"],
-  invalid_quick_replies: ["Quick replies are invalid after replacing variables", "כפתורי התשובה אינם תקינים לאחר החלפת המשתנים", "Οι γρήγορες απαντήσεις δεν είναι έγκυρες μετά την αντικατάσταση μεταβλητών"],
+  invalid_quick_replies: ["Interactive choices are invalid after replacing variables", "אפשרויות הבחירה אינן תקינות לאחר החלפת המשתנים", "Οι διαδραστικές επιλογές δεν είναι έγκυρες μετά την αντικατάσταση μεταβλητών"],
   invalid_media_caption: ["Rendered media caption exceeds 1024 characters", "כיתוב המדיה לאחר החלפת המשתנים חורג מ־1024 תווים", "Η τελική λεζάντα πολυμέσων υπερβαίνει τους 1024 χαρακτήρες"],
   campaign_media_dispatch_unavailable: ["Media campaign sending is not enabled", "שליחת קמפיין מדיה אינה מופעלת", "Η αποστολή καμπάνιας πολυμέσων δεν είναι ενεργή"],
   invalid_opt_out_line: ["Opt-out line is invalid", "שורת ההסרה אינה תקינה", "Η γραμμή εξαίρεσης δεν είναι έγκυρη"],

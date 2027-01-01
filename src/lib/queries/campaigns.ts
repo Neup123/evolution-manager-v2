@@ -1,5 +1,5 @@
 import { apiGlobal } from "./api";
-import { campaignTemplateType, sameCampaignTemplateMedia, type CampaignMessageTemplate } from "@/lib/campaign-media";
+import { campaignTemplateType, sameCampaignList, sameCampaignTemplateMedia, type CampaignMessageTemplate } from "@/lib/campaign-media";
 
 export type CampaignMessage = { id: string; messageId?: string; direction: "inbound" | "outbound" | "unknown"; text: string; createdAt: string; campaignStart?: boolean };
 export type CampaignThread = { campaignId: string; phone: string; instanceId: string; language: string; name?: string | null; searchNames?: string[]; outcomeStatusId?: string | null; outcomeStatusName?: string | null; outcomeStatusSource?: "operator" | "legacy-automatic" | null; outcomeLabelPending?: boolean; optedOut: boolean; optOutTagApplied?: boolean; replied?: boolean; replyEvidence?: "attributed" | "activity" | null; replies: CampaignMessage[]; campaignMessageId?: string; sentAt?: string };
@@ -164,6 +164,7 @@ export async function confirmCampaignTemplates(id:string,draft:CampaignDefinitio
     const buttons=template.buttons??[];
     if(saved?.text!==template.text||!sameCampaignTemplateMedia(template,saved)||!Array.isArray(saved.buttons??[])||
       (campaignTemplateType(template)!=="text"&&saved.linkPreview===true)||(template.linkPreview!==undefined&&saved.linkPreview!==template.linkPreview))return false;
+    if(!sameCampaignList(template.list,saved.list))return false;
     const actual=saved.buttons??[];
     return actual.length===buttons.length&&buttons.every((button,index)=>actual[index]?.id===button.id&&actual[index]?.label===button.label);
   });

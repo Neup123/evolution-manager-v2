@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LinkPreviewOption } from "./LinkPreviewOption";
 import { CampaignButtons } from "./CampaignButtons";
+import { CampaignListFields } from "./CampaignListFields";
 import { CampaignTemplateEditor, type EditableCampaignTemplate } from "./CampaignTemplateEditor";
 import { applyCampaignMediaSelection, campaignTemplateType, type CampaignMediaPolicy } from "@/lib/campaign-media";
 
@@ -39,11 +40,11 @@ export function InboundTriggerEditor({value,onChange,templates,fallback,defaults
         const updateTemplate=(patch:Partial<Template>)=>update({templates:{...value.templates,[lang]:{...t,...patch}}});
         return <div key={lang} className="min-w-0 space-y-3 rounded border p-3">
           <CampaignTemplateEditor language={lang} name={tr("Inbound message","הודעה לפנייה נכנסת","Εισερχόμενο μήνυμα")} template={t} optOutLine={optOutLine(lang)} standardOptOutLine={standardOptOutLine?.(lang)} optOutKeywords={optOutKeywords?.(lang)} defaults={defaults} readOnly={readOnly} mediaPolicy={mediaPolicy} mediaPolicyLoading={mediaPolicyLoading} mediaReviewScope={mediaReviewScope} mediaReviewDisabled={mediaReviewDisabled} onMediaSelection={selection=>update({templates:{...value.templates,[lang]:applyCampaignMediaSelection(t,selection)}})} onMediaPending={pending=>onMediaPending?.(lang,pending)} onText={text=>updateTemplate({text})} onDefault={onDefault}/>
-          <LinkPreviewOption languageCode={lang} value={t.linkPreview} hasButtons={(t.buttons?.length??0)>0} messageType={campaignTemplateType(t)} onChange={linkPreview=>updateTemplate({linkPreview})}/>
-          {campaignTemplateType(t)==="text"&&<CampaignButtons language={lang} buttons={t.buttons??[]} onChange={buttons=>{
+          <LinkPreviewOption languageCode={lang} value={t.linkPreview} hasButtons={(t.buttons?.length??0)>0||!!t.list} messageType={campaignTemplateType(t)} onChange={linkPreview=>updateTemplate({linkPreview})}/>
+          {campaignTemplateType(t)==="text"&&<>{!t.list&&<CampaignButtons language={lang} buttons={t.buttons??[]} onChange={buttons=>{
             const next={...t,buttons};if(buttons.length&&next.linkPreview===true)delete next.linkPreview;
             update({templates:{...value.templates,[lang]:next}});
-          }}/>}
+          }}/>}<CampaignListFields language={lang} value={t.list} disabled={readOnly||(t.buttons?.length??0)>0} onChange={list=>{const next={...t};if(list){next.list=list;next.linkPreview=false;}else delete next.list;update({templates:{...value.templates,[lang]:next}});}}/></>}
           {!readOnly&&lang!==fallback&&<button type="button" className={button} onClick={()=>update({templates:Object.fromEntries(Object.entries(value.templates??{}).filter(([key])=>key!==lang))})}>
             {tr("Remove inbound language","הסרת שפה להודעה נכנסת","Αφαίρεση γλώσσας εισερχόμενου")} {lang}
           </button>}

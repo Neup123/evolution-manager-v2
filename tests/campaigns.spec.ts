@@ -1327,9 +1327,9 @@ import "./instance.baileys-740";
 
 test("quick reply planning blocker is localized", async () => {
   const { planningReason } = await import("../src/pages/Campaigns/planning-labels");
-  expect(planningReason("invalid_quick_replies", "en")).toBe("Quick replies are invalid after replacing variables");
-  expect(planningReason("invalid_quick_replies", "he")).toBe("כפתורי התשובה אינם תקינים לאחר החלפת המשתנים");
-  expect(planningReason("invalid_quick_replies", "el")).toBe("Οι γρήγορες απαντήσεις δεν είναι έγκυρες μετά την αντικατάσταση μεταβλητών");
+  expect(planningReason("invalid_quick_replies", "en")).toBe("Interactive choices are invalid after replacing variables");
+  expect(planningReason("invalid_quick_replies", "he")).toBe("אפשרויות הבחירה אינן תקינות לאחר החלפת המשתנים");
+  expect(planningReason("invalid_quick_replies", "el")).toBe("Οι διαδραστικές επιλογές δεν είναι έγκυρες μετά την αντικατάσταση μεταβλητών");
 });
 
 test("duplicate stored campaign buttons remain visible until individually removed",async({page})=>{
@@ -1344,4 +1344,19 @@ test("duplicate stored campaign buttons remain visible until individually remove
   await expect(buttons.getByRole("alert")).toContainText("duplicated");
   await buttons.getByRole("button",{name:"Remove button same"}).first().click();
   await expect(buttons.getByText("First",{exact:true})).toHaveCount(0);await expect(buttons.getByText("Second",{exact:true})).toBeVisible();await expect(buttons.getByRole("alert")).toHaveCount(0);
+});
+
+test("campaign list draft preserves authored choices and blocks incomplete options",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  await page.route("**/campaigns/**",r=>r.fulfill({status:404,json:{}}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[]}}));
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Create campaign",exact:true}).click();
+  const draft=page.getByRole("region",{name:"Campaign creation draft"});
+  await draft.getByLabel("Campaign name").fill("List draft");await draft.getByLabel("Daily cap per number").fill("5");await draft.getByLabel("Cross-campaign cooldown (days)").fill("0");await draft.getByLabel("Message template").fill("Hello");
+  const list=draft.getByRole("group",{name:"Optional choice list (en)"});await list.getByRole("button",{name:"Add list",exact:true}).click();
+  await expect(draft.getByRole("button",{name:"Save campaign"})).toBeDisabled();
+  await list.getByLabel("List title").fill("Choose a class");await list.getByLabel("Section title").fill("This week");await list.getByLabel("Choice ID").fill("study");await list.getByLabel("Choice label").fill("Study session");
+  await expect(draft.getByRole("complementary",{name:"Message preview"})).toContainText("Study session");await expect(draft.getByLabel("Request link preview (en)")).toBeDisabled();await expect(draft.getByRole("button",{name:"Save campaign"})).toBeEnabled();
+  await page.getByRole("button",{name:"Replies",exact:true}).click();await page.getByRole("button",{name:"Create campaign",exact:true}).click();await expect(list.getByLabel("Choice ID")).toHaveValue("study");
 });

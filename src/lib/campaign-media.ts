@@ -10,12 +10,42 @@ export type CampaignMediaReference = {
   sizeBytes: number;
   sha256: string;
 };
+export type CampaignList = {title:string;buttonText:string;sections:{title:string;rows:{id:string;title:string;description?:string}[]}[]};
+export function isCampaignListShape(value:unknown):value is CampaignList {
+  if(!value||typeof value!=="object"||Array.isArray(value))return false;
+  const list=value as CampaignList;
+  return typeof list.title==="string"&&typeof list.buttonText==="string"&&Array.isArray(list.sections)&&list.sections.every(section=>
+    !!section&&typeof section.title==="string"&&Array.isArray(section.rows)&&section.rows.every(row=>
+      !!row&&typeof row.id==="string"&&typeof row.title==="string"&&(row.description===undefined||typeof row.description==="string")));
+}
+export function validCampaignList(value:CampaignList):boolean {
+  if(!value||typeof value.title!=="string"||!value.title.trim()||typeof value.buttonText!=="string"||!value.buttonText.trim()||!Array.isArray(value.sections)||!value.sections.length)return false;
+  const ids:string[]=[];
+  for(const section of value.sections){
+    if(!section||typeof section.title!=="string"||!section.title.trim()||!Array.isArray(section.rows)||!section.rows.length)return false;
+    for(const row of section.rows){
+      if(!row||typeof row.id!=="string"||!row.id.trim()||typeof row.title!=="string"||!row.title.trim()||(row.description!==undefined&&(typeof row.description!=="string"||!row.description.trim())))return false;
+      ids.push(row.id);
+    }
+  }
+  return new Set(ids).size===ids.length;
+}
+export function sameCampaignList(expected:CampaignList|undefined,actual:unknown):boolean {
+  if(expected===undefined)return actual===undefined;
+  const value=actual as CampaignList;
+  return !!value&&typeof value==="object"&&value.title===expected.title&&value.buttonText===expected.buttonText&&
+    Array.isArray(value.sections)&&value.sections.length===expected.sections.length&&expected.sections.every((section,i)=>{
+      const saved=value.sections[i];return !!saved&&saved.title===section.title&&Array.isArray(saved.rows)&&saved.rows.length===section.rows.length&&
+        section.rows.every((row,j)=>saved.rows[j]?.id===row.id&&saved.rows[j]?.title===row.title&&saved.rows[j]?.description===row.description);
+    });
+}
 export type CampaignMessageTemplate = {
   text: string;
   type?: CampaignMessageType;
   media?: CampaignMediaReference;
   linkPreview?: boolean;
   buttons?: {id: string; label: string}[];
+  list?: CampaignList;
 };
 export type CampaignMediaSelection = {
   type?: CampaignMessageType;
@@ -147,9 +177,9 @@ export function validCampaignTemplateContent(template:CampaignMessageTemplate,po
   if(!type||typeof template.text!=="string"||!template.text.trim()||
     (template.linkPreview!==undefined&&typeof template.linkPreview!=="boolean")||
     (template.buttons!==undefined&&!Array.isArray(template.buttons)))return false;
-  if(type==="text")return !template.media&&!(template.linkPreview===true&&(template.buttons?.length??0)>0);
+  if(type==="text")return !template.media&&!(template.linkPreview===true&&((template.buttons?.length??0)>0||!!template.list))&&(!template.list||(validCampaignList(template.list)&&!(template.buttons?.length)));
   const reference=readCampaignMediaReference(template.media,policy);
-  return reference?.type===type&&template.text.length<=campaignMediaCaptionLimit&&template.linkPreview!==true&&!(template.buttons?.length);
+  return reference?.type===type&&template.text.length<=campaignMediaCaptionLimit&&template.linkPreview!==true&&!(template.buttons?.length)&&!template.list;
 }
 export function validCampaignMessageTemplate(template:CampaignMessageTemplate,policy?:CampaignMediaPolicy):boolean {
   return validCampaignTemplateContent(template,policy)&&(campaignTemplateType(template)==="text"||!!policy);
@@ -161,7 +191,7 @@ export function hasCampaignMediaTemplate(templates:Record<string,CampaignMessage
  * unrelated template metadata. Never silently remove existing authored buttons.
  */
 export function applyCampaignMediaSelection<T extends CampaignMessageTemplate>(template:T,selection:CampaignMediaSelection):T {
-  if(selection.type!=="text"&&selection.type!==undefined&&(template.buttons?.length??0)>0)return template;
+  if(selection.type!=="text"&&selection.type!==undefined&&((template.buttons?.length??0)>0||!!template.list))return template;
   const next={...template};
   if(selection.type===undefined||selection.type==="text"){
     delete next.type;delete next.media;

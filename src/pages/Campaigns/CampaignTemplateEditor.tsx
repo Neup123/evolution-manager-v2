@@ -1,3 +1,4 @@
+import { CampaignListPreview } from "./CampaignListFields";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { CampaignVariablePicker, type VariableCatalog } from "./CampaignVariablePicker";
@@ -64,6 +65,7 @@ export function CampaignTemplateEditor({language, name, template, optOutLine, st
           <p className="whitespace-pre-wrap break-words">{body || tr("Your message will appear here.", "ההודעה תופיע כאן.", "Το μήνυμά σας θα εμφανιστεί εδώ.")}</p>
           {renderedLine && <p className="whitespace-pre-wrap break-words">{renderedLine}</p>}
           {messageType==="text"&&(template.buttons ?? []).map(button => <p key={button.id} className="mt-2 break-words border-t border-emerald-300 pt-2 text-center">{render(button.label)}</p>)}
+          {messageType==="text"&&template.list&&<CampaignListPreview value={template.list} render={render}/>}
         </div>
         <p className="text-xs text-muted-foreground">{tr("Sample preview. The server resolves actual recipient and sender values.",
           "תצוגה לדוגמה. השרת קובע את ערכי הנמען והשולח בפועל.",
