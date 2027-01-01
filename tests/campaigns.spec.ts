@@ -1324,3 +1324,10 @@ import "./campaigns.569-threshold";
 import "./campaigns.569-evidence";
 import "./campaigns.5610-optout";
 import "./instance.baileys-740";
+
+test("quick reply planning blocker is localized", async () => {
+  const { planningReason } = await import("../src/pages/Campaigns/planning-labels");
+  expect(planningReason("invalid_quick_replies", "en")).toBe("Quick replies are invalid after replacing variables");
+  expect(planningReason("invalid_quick_replies", "he")).toBe("כפתורי התשובה אינם תקינים לאחר החלפת המשתנים");
+  expect(planningReason("invalid_quick_replies", "el")).toBe("Οι γρήγορες απαντήσεις δεν είναι έγκυρες μετά την αντικατάσταση μεταβλητών");
+});
