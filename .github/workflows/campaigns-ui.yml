@@ -26,7 +26,7 @@ jobs:
           export PLAYWRIGHT_TEST_BASE_URL=http://127.0.0.1:4173
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [ "$GITHUB_HEAD_REF" = "codex-evolution-campaign-buttons" ]; then
             echo "Focused quick-reply blocker localization; integrated baseline documented separately"
-            /tmp/campaign-playwright/node_modules/.bin/playwright test tests/campaigns.spec.ts --workers=1 --reporter=list --grep 'quick reply planning blocker is localized|campaign media preparation: bounded upload, localized draft and held delivery'
+            /tmp/campaign-playwright/node_modules/.bin/playwright test tests/campaigns.spec.ts --workers=1 --reporter=list --grep 'duplicate stored campaign buttons remain visible until individually removed|quick reply planning blocker is localized|campaign media preparation: bounded upload, localized draft and held delivery'
           elif [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [ "$GITHUB_HEAD_REF" = "codex-evolution-740-campaign-integration" ]; then
             echo "Targeted follow-up to the recorded integrated 80-pass / 7-fail full run; includes current media and readiness evidence"
             /tmp/campaign-playwright/node_modules/.bin/playwright test tests/campaigns.spec.ts --workers=1 --reporter=list --trace=retain-on-failure --grep 'campaign handoff populated screens: he|number template create/edit routing parity and preserved settings: (en|el)|Baileys 7\.4 instance readiness|operator verifies an unattributed observation|operator records one independently verified false positive|operator attaches verified references|campaign media planning readiness:'

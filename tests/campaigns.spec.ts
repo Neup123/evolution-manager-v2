@@ -1331,3 +1331,17 @@ test("quick reply planning blocker is localized", async () => {
   expect(planningReason("invalid_quick_replies", "he")).toBe("כפתורי התשובה אינם תקינים לאחר החלפת המשתנים");
   expect(planningReason("invalid_quick_replies", "el")).toBe("Οι γρήγορες απαντήσεις δεν είναι έγκυρες μετά την αντικατάσταση μεταβλητών");
 });
+
+test("duplicate stored campaign buttons remain visible until individually removed",async({page})=>{
+  await page.addInitScript(()=>{localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");});
+  await page.route("**/instance/fetchInstances",r=>r.fulfill({json:[]}));
+  await page.route("**/campaigns/",r=>r.fulfill({json:{campaigns:[{id:"duplicates",name:"Draft",state:"draft"}]}}));
+  await page.route("**/campaigns/duplicates",r=>r.fulfill({json:{id:"duplicates",name:"Draft",editability:{editable:true,reason:null,lockedOutcomeStatusIds:[]},defaultDailyCap:10,cooldownDays:14,fallbackLanguage:"en",templates:{en:{text:"Hello",buttons:[{id:"same",label:"First"},{id:"same",label:"Second"}]}},variableDefaults:{},audience:{sources:["imported"],combine:"OR"},participatingInstances:"all",routingRules:[],optOutKeywords:{}}}));
+  await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Manage campaigns"}).click();
+  const view=page.getByRole("region",{name:"Manage campaigns"});await view.getByRole("combobox",{name:"Campaign",exact:true}).selectOption("duplicates");await view.getByRole("button",{name:"Edit draft"}).click();
+  const buttons=view.getByRole("group",{name:"Optional buttons (en)"});
+  await expect(buttons.getByText("First",{exact:true})).toBeVisible();await expect(buttons.getByText("Second",{exact:true})).toBeVisible();
+  await expect(buttons.getByRole("alert")).toContainText("duplicated");
+  await buttons.getByRole("button",{name:"Remove button same"}).first().click();
+  await expect(buttons.getByText("First",{exact:true})).toHaveCount(0);await expect(buttons.getByText("Second",{exact:true})).toBeVisible();await expect(buttons.getByRole("alert")).toHaveCount(0);
+});
