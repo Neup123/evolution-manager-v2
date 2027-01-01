@@ -1168,7 +1168,7 @@ test("operator verifies an unattributed observation against recorded archive evi
     if(path.endsWith("/reconcile")){submitted=r.request().postDataJSON();held=false;return r.fulfill({json:{outcome:"reconciled"}});}
     if(path.endsWith("/unattributed-observations"))return r.fulfill({json:[{id:"observation",messageId:"message",jid:"123@lid",observedAt:"2026-12-29T12:00:00Z",candidates:[{id:"archive-record",instanceName:"Sender A"}]}]});
     if(path.endsWith("/follow-ups")||path.endsWith("/audit"))return r.fulfill({json:[]});
-    return r.fulfill({json:{...(held?{globalHold:{generation:"version-1",observedAt:"2026-12-29T12:00:00Z"}}:{}),numbers:[]}});
+    return r.fulfill({json:{...(held?{globalHold:{active:true,generation:"version-1",observedAt:"2026-12-29T12:00:00Z"}}:{}),numbers:[]}});
   });
   await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Manage campaigns"}).click();
@@ -1190,7 +1190,7 @@ test("operator records one independently verified false positive",async({page})=
     if(path.endsWith("/reconcile")){submitted=r.request().postDataJSON();return r.fulfill({json:{outcome:"reconciled",reason:"false_positive_recorded"}});}
     if(path.endsWith("/unattributed-observations"))return r.fulfill({json:[{id:"observation",messageId:"message",jid:"123@lid",messageText:"Please stop by",observedAt:"2026-12-29T12:00:00Z",candidates:[{id:"archive-record",instanceName:"Sender A"}]}]});
     if(path.endsWith("/follow-ups")||path.endsWith("/audit"))return r.fulfill({json:[]});
-    return r.fulfill({json:{globalHold:{generation:"version-1",observedAt:"2026-12-29T12:00:00Z"},numbers:[]}});
+    return r.fulfill({json:{globalHold:{active:true,generation:"version-1",observedAt:"2026-12-29T12:00:00Z"},numbers:[]}});
   });
   await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Manage campaigns"}).click();
@@ -1214,7 +1214,7 @@ test("operator attaches verified references while preserving an unresolved legac
     if(path.endsWith("/evidence")){writes.push(r.request().postDataJSON());generation="version-2";return r.fulfill({json:{outcome:"attached"}});}
     if(path.endsWith("/unattributed-observations"))return r.fulfill({json:[{id:"observation",jid:"123@lid",messageText:"STOP",observedAt:"2026-12-29T12:00:00Z",candidates:[]}]});
     if(path.endsWith("/follow-ups")||path.endsWith("/audit"))return r.fulfill({json:[]});
-    return r.fulfill({json:{globalHold:{generation,legacyUntracked:true,observedAt:"2026-12-29T12:00:00Z"},numbers:[]}});
+    return r.fulfill({json:{globalHold:{active:true,generation,legacyUntracked:true,observedAt:"2026-12-29T12:00:00Z"},numbers:[]}});
   });
   await page.route("**/campaigns/*/replies/initialize-outcomes", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({status:204}); });
   await page.goto("/manager/campaigns");await page.getByRole("button",{name:"Manage campaigns"}).click();
@@ -1222,7 +1222,7 @@ test("operator attaches verified references while preserving an unresolved legac
   await section.getByLabel("Operator").fill("Reviewer");await section.getByLabel("Evidence and reason").fill("Reviewed supporting case records");await section.getByLabel("Evidence reference").fill("case:42");
   const attach=section.getByRole("button",{name:"Attach evidence to legacy hold"});await expect(attach).toBeDisabled();
   await section.getByRole("checkbox",{name:/I independently checked this reference/}).check();await attach.click();
-  await expect(section.getByRole("status")).toContainText("hold remains in force");await expect(section.getByText("Unattributed sender: all numbers held")).toBeVisible();
+  await expect(section.getByRole("status")).toContainText("hold remains in force");await expect(section.getByText("Unresolved opt-out identity: number-wide hold")).toBeVisible();
   expect(writes[0]).toMatchObject({instanceId:"",generation:"version-1",reference:"case:42",independentlyVerified:true});expect(writes[0]).not.toHaveProperty("phone");
   await section.getByRole("button",{name:"Review keep",exact:true}).click();await section.getByLabel("Operator").fill("Reviewer");await section.getByLabel("Evidence and reason").fill("Keep until source evidence is available");
   await section.getByRole("button",{name:"Keep this observation held"}).click();await expect(section.getByRole("status")).toContainText("Observation kept");

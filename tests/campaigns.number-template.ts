@@ -74,6 +74,8 @@ for (const locale of locales) test("number template create/edit routing parity a
   for (const width of widths) {
     await page.setViewportSize({width,height:900});
     await test.step(`Create number template routing at ${width}px`, async () => {
+    // Wait for the previous save notification to clear the top-right action.
+    await expect(page.locator(".Toastify__toast")).toHaveCount(0, { timeout: 15000 });
     await openNew.click();
     const createDialog = page.getByRole("dialog",{name:locale.new});
     await expect(createDialog).toHaveAttribute("dir",locale.dir);

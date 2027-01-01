@@ -172,7 +172,7 @@ for(const locale of ["en","he","el"] as const)test("campaign handoff populated s
     await expect(quick.getByRole("button",{name:t("Remove quick reply: ")+"Synthetic quick reply",exact:true})).toBeVisible();
     if(locale!=="en")await expect(quick).not.toContainText(/Quick replies|New quick reply|Add quick reply|Saved in this browser/);
     await capture("reply-quick-replies",newQuick);await quick.getByRole("button",{name:t("Remove quick reply: ")+"Synthetic quick reply",exact:true}).click();await quick.locator("summary").click();
-    const composer=label("Write a reply"), send=page.getByRole("button",{name:t("Send from")+" Sender A",exact:true});
+    const composer=page.getByRole("textbox",{name:t("Write a reply"),exact:true}), send=page.getByRole("button",{name:t("Send from")+" Sender A",exact:true});
     await composer.fill("Synthetic unsent draft");await capture("reply-composer",composer);
     // Regression: 768 used a 320px list beside the already narrow sidebar. The composer
     // collapsed to ~18px while Send clipped offscreen. Each action must be usable in every locale.

@@ -145,7 +145,7 @@ export function InstanceConnectionSetup({ instanceName, showSetup, canConnect, c
           <DialogDescription>{copy.noRetry}</DialogDescription>
         </DialogHeader>
         <DialogClose asChild>
-          <Button type="button" variant="outline" size="icon" className="min-h-11 min-w-11 shrink-0" aria-label={copy.close} data-connection-close>
+          <Button type="button" variant="outline" size="icon" className="min-h-12 min-w-12 shrink-0" aria-label={copy.close} data-connection-close>
             <X className="h-4 w-4" />
           </Button>
         </DialogClose>
