@@ -1359,4 +1359,12 @@ test("campaign list draft preserves authored choices and blocks incomplete optio
   await list.getByLabel("List title").fill("Choose a class");await list.getByLabel("Section title").fill("This week");await list.getByLabel("Choice ID").fill("study");await list.getByLabel("Choice label").fill("Study session");
   await expect(draft.getByRole("complementary",{name:"Message preview"})).toContainText("Study session");await expect(draft.getByLabel("Request link preview (en)")).toBeDisabled();await expect(draft.getByRole("button",{name:"Save campaign"})).toBeEnabled();
   await page.getByRole("button",{name:"Replies",exact:true}).click();await page.getByRole("button",{name:"Create campaign",exact:true}).click();await expect(list.getByLabel("Choice ID")).toHaveValue("study");
+  await page.screenshot({path:"/tmp/evo-list-en.png",fullPage:true});
+  for(const [locale,create,heading,width] of [["he","יצירת קמפיין","רשימת בחירה אופציונלית (en)",390],["el","Δημιουργία καμπάνιας","Προαιρετική λίστα επιλογών (en)",1280]] as const){
+    await page.setViewportSize({width,height:900});
+    await page.evaluate(lang=>localStorage.setItem("i18nextLng",lang),locale);
+    await page.reload();await page.getByRole("button",{name:create,exact:true}).click();
+    await expect(page.getByRole("group",{name:heading})).toBeVisible();
+    await page.screenshot({path:`/tmp/evo-list-${locale}.png`,fullPage:true});
+  }
 });

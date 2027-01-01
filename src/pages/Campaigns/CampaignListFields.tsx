@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Button } from "@evoapi/design-system/button";
-import { isCampaignListShape, type CampaignList } from "@/lib/campaign-media";
+import { isCampaignListShape, validCampaignList, type CampaignList } from "@/lib/campaign-media";
 
 const field="min-h-11 min-w-0 rounded border bg-background p-2";
 export function CampaignListFields({language,value,onChange,disabled=false}:{language:string;value?:CampaignList;onChange:(value:CampaignList|undefined)=>void;disabled?:boolean}){
@@ -19,6 +19,7 @@ export function CampaignListFields({language,value,onChange,disabled=false}:{lan
         {section.rows.map((row,rowIndex)=><div key={rowIndex} className="grid gap-2 rounded border p-2 sm:grid-cols-2"><label className="grid gap-1 text-sm">{tr("Choice ID","מזהה אפשרות","Αναγνωριστικό επιλογής")}<input className={field} dir="ltr" value={row.id} onChange={e=>updateSection(index,{...section,rows:section.rows.map((old,i)=>i===rowIndex?{...old,id:e.target.value}:old)})}/></label><label className="grid gap-1 text-sm">{tr("Choice label","תווית האפשרות","Ετικέτα επιλογής")}<input className={field} value={row.title} onChange={e=>updateSection(index,{...section,rows:section.rows.map((old,i)=>i===rowIndex?{...old,title:e.target.value}:old)})}/></label><label className="grid gap-1 text-sm">{tr("Choice description (optional)","תיאור האפשרות (רשות)","Περιγραφή επιλογής (προαιρετική)")}<input className={field} value={row.description??""} onChange={e=>updateSection(index,{...section,rows:section.rows.map((old,i)=>{if(i!==rowIndex)return old;const next={...old};if(e.target.value)next.description=e.target.value;else delete next.description;return next;})})}/></label><Button type="button" variant="outline" onClick={()=>updateSection(index,{...section,rows:section.rows.filter((_,i)=>i!==rowIndex)})}>{tr("Remove choice","הסרת אפשרות","Αφαίρεση επιλογής")} {rowIndex+1}</Button></div>)}
         <Button type="button" variant="outline" onClick={()=>updateSection(index,{...section,rows:[...section.rows,{id:"",title:""}]})}>{tr("Add choice","הוספת אפשרות","Προσθήκη επιλογής")}</Button>{" "}<Button type="button" variant="outline" onClick={()=>onChange({...value,sections:value.sections.filter((_,i)=>i!==index)})}>{tr("Remove section","הסרת קבוצה","Αφαίρεση ενότητας")}</Button>
       </fieldset>)}
+      {!validCampaignList(value)&&<p role="alert" className="text-sm">{tr("Complete the list and use a unique ID for each choice.","יש להשלים את הרשימה ולהשתמש במזהה ייחודי לכל אפשרות.","Συμπληρώστε τη λίστα και χρησιμοποιήστε μοναδικό αναγνωριστικό για κάθε επιλογή.")}</p>}
       <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={()=>onChange({...value,sections:[...value.sections,{title:"",rows:[{id:"",title:""}]}]})}>{tr("Add section","הוספת קבוצה","Προσθήκη ενότητας")}</Button><Button type="button" variant="outline" onClick={()=>onChange(undefined)}>{tr("Remove list","הסרת הרשימה","Αφαίρεση λίστας")}</Button></div>
     </>}
   </fieldset>;

@@ -177,7 +177,7 @@ export function validCampaignTemplateContent(template:CampaignMessageTemplate,po
   if(!type||typeof template.text!=="string"||!template.text.trim()||
     (template.linkPreview!==undefined&&typeof template.linkPreview!=="boolean")||
     (template.buttons!==undefined&&!Array.isArray(template.buttons)))return false;
-  if(type==="text")return !template.media&&!(template.linkPreview===true&&((template.buttons?.length??0)>0||!!template.list))&&(!template.list||(validCampaignList(template.list)&&!(template.buttons?.length)));
+  if(type==="text")return !template.media&&!(template.linkPreview===true&&((template.buttons?.length??0)>0||!!template.list))&&(template.list===undefined||(validCampaignList(template.list)&&!(template.buttons?.length)));
   const reference=readCampaignMediaReference(template.media,policy);
   return reference?.type===type&&template.text.length<=campaignMediaCaptionLimit&&template.linkPreview!==true&&!(template.buttons?.length)&&!template.list;
 }
