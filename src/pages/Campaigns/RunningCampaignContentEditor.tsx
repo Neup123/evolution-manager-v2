@@ -5,6 +5,7 @@ import { apiGlobal } from "@/lib/queries/api";
 import { CampaignTemplateEditor, type EditableCampaignTemplate } from "./CampaignTemplateEditor";
 import { displayedOptOutKeywords, displayedOptOutLine, optOutDefault, type OptOutDefaults } from "./CampaignOptOutFields";
 import { containsLiteralOptOutPhrase, likelyManualOptOutFooter } from "./campaign-opt-out-preview";
+import { campaignMediaCaptionLimit, campaignTemplateType, hasCampaignMediaTemplate, sameCampaignTemplateMedia, validCampaignTemplateContent, type CampaignMediaPolicy } from "@/lib/campaign-media";
 
 type Templates = Record<string, EditableCampaignTemplate>;
 type Texts = Record<string, string>;
@@ -33,7 +34,7 @@ const nonblank = (value: unknown): value is string => typeof value === "string" 
 const isTemplates = (value: unknown): value is Templates =>
   !!value && typeof value === "object" && !Array.isArray(value) &&
   Object.keys(value).length > 0 && Object.values(value as Record<string, unknown>).every(item =>
-    !!item && typeof item === "object" && "text" in item && nonblank(item.text));
+    !!item && typeof item === "object" && "text" in item && validCampaignTemplateContent(item as EditableCampaignTemplate));
 
 function readContent(source: ContentSource | undefined, editable: boolean): Content | null {
   if (!source || (editable && source.editability?.contentEditable !== true) ||
@@ -61,12 +62,21 @@ const textsOf = (items: Templates | undefined): Texts =>
 const sameTexts = (left: Texts, right: Texts) =>
   Object.keys(left).length === Object.keys(right).length &&
   Object.entries(left).every(([language, text]) => Object.prototype.hasOwnProperty.call(right, language) && right[language] === text);
+const sameSealedMedia = (left:Templates|undefined,right:Templates|undefined) => {
+  const a=left??{};
+  const b=right??{};
+  return Object.keys(a).length===Object.keys(b).length&&Object.entries(a).every(([language,template])=>
+    Object.prototype.hasOwnProperty.call(b,language)&&sameCampaignTemplateMedia(template,b[language]));
+};
+const validFutureBodies=(original:Templates|undefined,values:Texts)=>Object.entries(values).every(([lang,text])=>
+  nonblank(text)&&!!original?.[lang]&&(campaignTemplateType(original[lang])==="text"||text.length<=campaignMediaCaptionLimit));
 
-export function RunningCampaignContentEditor({initial, available, currentRevision, optOutDefaults, readback, setParentBusy, onChanged, onClose}: {
+export function RunningCampaignContentEditor({initial, available, currentRevision, optOutDefaults, mediaPolicy, readback, setParentBusy, onChanged, onClose}: {
   initial: Content;
   available: boolean;
   currentRevision?: string | null;
   optOutDefaults: OptOutDefaults | undefined;
+  mediaPolicy?:CampaignMediaPolicy;
   readback: () => Promise<ContentSource | undefined>;
   setParentBusy: (busy: boolean) => void;
   onChanged: () => void;
@@ -94,7 +104,7 @@ export function RunningCampaignContentEditor({initial, available, currentRevisio
   const validOptOut = Object.entries(optOutEdits).every(([language, line]) =>
     nonblank(line) && !/[\r\n\u2028\u2029]/.test(line) &&
     keywordList(language, {...base.optOutLines, ...optOutEdits}).some(keyword => containsLiteralOptOutPhrase(line, keyword)));
-  const valid = Object.values(primary).every(nonblank) && Object.values(inbound).every(nonblank) && validOptOut;
+  const valid = validFutureBodies(base.templates,primary) && validFutureBodies(base.inbound,inbound) && validOptOut;
   const canEdit = available && currentRevision === base.revision && !needsReadback;
   const locked = !canEdit || busy;
 
@@ -124,6 +134,7 @@ export function RunningCampaignContentEditor({initial, available, currentRevisio
       if (!saved || saved.id !== base.id || !nonblank(data?.contentRevision) ||
         data.contentRevision === base.revision || saved.revision !== data.contentRevision ||
         !sameTexts(primary, textsOf(saved.templates)) || !sameTexts(inbound, textsOf(saved.inbound)) ||
+        !sameSealedMedia(base.templates,saved.templates)||!sameSealedMedia(base.inbound,saved.inbound)||
         Object.entries(optOutEdits).some(([language, line]) => saved.optOutLines[language] !== line)) {
         throw Error("Campaign message readback did not match");
       }
@@ -211,7 +222,8 @@ export function RunningCampaignContentEditor({initial, available, currentRevisio
         {languages.map(lang => <option key={lang} value={lang}>{lang}</option>)}
       </select></label>}
       <CampaignTemplateEditor key={chosen} language={chosen} name={title} template={{...originals[chosen],text:values[chosen]}}
-        optOutLine={line} standardOptOutLine={standard?.text} optOutKeywords={words} defaults={base.variableDefaults} readOnly={locked} allowDefaultEdit={false}
+        optOutLine={line} standardOptOutLine={standard?.text} optOutKeywords={words} defaults={base.variableDefaults} readOnly={locked} allowDefaultEdit={false} mediaPolicy={mediaPolicy}
+        mediaReviewScope={JSON.stringify([base.id,base.revision,currentRevision,kind])} mediaReviewDisabled={locked}
         onText={text => update(chosen, text)} onDefault={() => undefined}/>
       {manualFooter && <div className="space-y-2 rounded border p-2 text-sm">
         <p role="status">{tr(
@@ -252,9 +264,13 @@ export function RunningCampaignContentEditor({initial, available, currentRevisio
       "מכאן והלאה: הנוסח החדש יחול רק על הודעות שטרם שוריינו לשליחה בעת השמירה. הודעות שכבר שוריינו, נמצאות בתור, בתהליך שליחה או נשלחו לא ישתנו, גם אם המסירה אינה ודאית.",
       "Από εδώ και στο εξής: το νέο κείμενο ισχύει μόνο για μηνύματα που δεν έχουν ακόμη δεσμευτεί για αποστολή κατά την αποθήκευση. Μηνύματα που έχουν ήδη δεσμευτεί, βρίσκονται στην ουρά, αποστέλλονται ή έχουν αποσταλεί δεν αλλάζουν, ακόμη κι αν η παράδοση είναι αβέβαιη.")}</p>
     <p className="text-sm text-muted-foreground">{tr(
-      "Only message text and opt-out wording can change here. Response words, opt-out protection, languages, buttons, default variable values, schedule, numbers and safety limits stay locked.",
-      "כאן ניתן לשנות רק את נוסח ההודעות ואת נוסח שורת ההסרה. מילות התגובה, הגנות ההסרה, השפות, הכפתורים, ערכי ברירת המחדל, שעות השליחה, המספרים ומגבלות הבטיחות נשארים נעולים.",
-      "Εδώ αλλάζει μόνο το κείμενο του μηνύματος και της γραμμής εξαίρεσης. Οι λέξεις απάντησης, οι προστασίες εξαίρεσης, οι γλώσσες, τα κουμπιά, οι προεπιλογές, το πρόγραμμα, οι αριθμοί και τα όρια ασφαλείας παραμένουν κλειδωμένα.")}</p>
+      "Only message text and opt-out wording can change here. For media templates, only the caption text can change; message types, media files, response words, opt-out protection, languages, buttons, default variable values, schedule, numbers and safety limits stay locked.",
+      "כאן ניתן לשנות רק את נוסח ההודעות ואת נוסח שורת ההסרה. בתבניות מדיה ניתן לשנות רק את הכיתוב; סוגי ההודעות, קובצי המדיה, מילות התגובה, הגנות ההסרה, השפות, הכפתורים, ערכי ברירת המחדל, שעות השליחה, המספרים ומגבלות הבטיחות נשארים נעולים.",
+      "Εδώ αλλάζει μόνο το κείμενο του μηνύματος και της γραμμής εξαίρεσης. Για πρότυπα πολυμέσων αλλάζει μόνο η λεζάντα· οι τύποι μηνυμάτων, τα αρχεία πολυμέσων, οι λέξεις απάντησης, οι προστασίες εξαίρεσης, οι γλώσσες, τα κουμπιά, οι προεπιλογές, το πρόγραμμα, οι αριθμοί και τα όρια ασφαλείας παραμένουν κλειδωμένα.")}</p>
+    {(hasCampaignMediaTemplate(base.templates)||hasCampaignMediaTemplate(base.inbound??{}))&&<p className="text-sm">{tr(
+      "The media file is immutable after start. Already reserved messages are bound to their original file; replacement is not supported in this editor.",
+      "קובץ המדיה אינו ניתן לשינוי לאחר ההפעלה. הודעות שכבר שוריינו קשורות לקובץ המקורי שלהן; החלפה אינה נתמכת בעורך זה.",
+      "Το αρχείο πολυμέσων είναι αμετάβλητο μετά την έναρξη. Τα ήδη δεσμευμένα μηνύματα συνδέονται με το αρχικό τους αρχείο· δεν υποστηρίζεται αντικατάσταση σε αυτόν τον επεξεργαστή.")}</p>}
     {renderGroup("primary", base.templates, primary, primaryLanguage, setPrimaryLanguage,
       (language, text) => setPrimary(current => ({...current, [language]: text})))}
     {base.inbound && renderGroup("inbound", base.inbound, inbound, inboundLanguage, setInboundLanguage,

@@ -3,11 +3,10 @@ import { Alert, AlertTitle } from "@evoapi/design-system/alert";
 import { Avatar, AvatarImage } from "@evoapi/design-system/avatar";
 import { Button } from "@evoapi/design-system/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@evoapi/design-system/card";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTrigger } from "@/components/ui/dialog";
 import { CircleUser, LogOut, MessageCircle, Power, QrCode, RefreshCw, Send, UsersRound } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import QRCode from "react-qr-code";
+import { useParams } from "react-router-dom";
 import { toast } from "react-toastify";
 
 import { BaseHeader } from "@/components/base-header";
@@ -19,39 +18,67 @@ import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { useInstance } from "@/contexts/InstanceContext";
 
 import { useManageInstance } from "@/lib/queries/instance/manageInstance";
+import { useInstanceRuntime } from "@/lib/queries/instance/runtime-state";
 import { getProvider, getToken, TOKEN_ID } from "@/lib/queries/token";
 
 import { GoQrCodeModal } from "./GoQrCodeModal";
 import { GoSendMessageModal } from "./GoSendMessageModal";
+import { InstanceConnectionSetup } from "./InstanceConnectionSetup";
 import { InstanceProvisioning } from "./InstanceProvisioning";
+import { InstanceRuntimeStatus } from "./InstanceRuntimeStatus";
+import { instanceRuntimeCopy } from "./instance-runtime-copy";
 
 function DashboardInstance() {
   const { t, i18n } = useTranslation();
   const numberFormatter = new Intl.NumberFormat(i18n.language);
-  const [qrCode, setQRCode] = useState<string | null>(null);
-  const [pairingCode, setPairingCode] = useState("");
   const [goQrOpen, setGoQrOpen] = useState(false);
   const [goSendOpen, setGoSendOpen] = useState(false);
   const [activeAction, setActiveAction] = useState<"refresh" | "restart" | "disconnect" | null>(null);
   const token = getToken(TOKEN_ID.TOKEN);
+  const apiUrl = getToken(TOKEN_ID.API_URL);
   const isGo = getProvider() === "go";
   const { theme } = useTheme();
 
   const { connect, logout, restart } = useManageInstance();
   const { instance, reloadInstance } = useInstance();
+  const { instanceId } = useParams<{ instanceId: string }>();
+  const currentInstance = !!instance && instance.id === instanceId;
+  const isBaileys = !isGo && instance?.integration === "WHATSAPP-BAILEYS";
+  const runtimeRequested = currentInstance && isBaileys && !!instance?.token;
+  const runtime = useInstanceRuntime({
+    instanceId: currentInstance ? instance?.id : undefined,
+    instanceName: currentInstance ? instance?.name : undefined,
+    instanceToken: currentInstance ? instance?.token : undefined,
+    enabled: runtimeRequested,
+  });
+  const canReadRuntime = runtime.canRead;
+  // Last verified active socket also keeps the setup action closed while a
+  // refresh is pending; a stale stored "closed" must not start another setup.
+  const nativeStatus = runtime.data?.snapshot.baileys?.nativeSocketStatus;
+  const setupBlocked = isBaileys && canReadRuntime && !!nativeStatus &&
+    ["open", "connecting", "reconnecting", "closing"].includes(nativeStatus);
+  const runtimeSnapshot = runtime.identityVerified ? runtime.data?.snapshot ?? null : null;
+  const runtimeCopy = instanceRuntimeCopy(i18n.language);
+
+  const refreshConnection = async () => {
+    const reads: Promise<unknown>[] = [reloadInstance()];
+    if (canReadRuntime) reads.push(runtime.refetch());
+    const [instanceRead] = await Promise.allSettled(reads);
+    if (instanceRead.status === "rejected") throw instanceRead.reason;
+  };
 
   useEffect(() => {
-    if (instance) {
+    if (instance && currentInstance) {
       localStorage.setItem(TOKEN_ID.INSTANCE_ID, instance.id);
       localStorage.setItem(TOKEN_ID.INSTANCE_NAME, instance.name);
       localStorage.setItem(TOKEN_ID.INSTANCE_TOKEN, instance.token);
     }
-  }, [instance]);
+  }, [instance, currentInstance]);
 
   const handleReload = async () => {
     try {
       setActiveAction("refresh");
-      await reloadInstance();
+      await refreshConnection();
       toast.success("Instance status refreshed");
     } catch {
       toast.error("Could not refresh the instance status");
@@ -64,7 +91,7 @@ function DashboardInstance() {
     try {
       setActiveAction("restart");
       await restart(instanceName);
-      await reloadInstance();
+      await refreshConnection();
       toast.success("Instance restart completed");
     } catch (error) {
       console.error("Error:", error);
@@ -78,7 +105,7 @@ function DashboardInstance() {
     try {
       setActiveAction("disconnect");
       await logout(instanceName);
-      await reloadInstance();
+      await refreshConnection();
       toast.success("Instance disconnected");
     } catch (error) {
       console.error("Error:", error);
@@ -88,27 +115,12 @@ function DashboardInstance() {
     }
   };
 
-  const handleConnect = async (instanceName: string, wantPairing: boolean) => {
-    try {
-      setQRCode(null);
-      if (!token) return console.error("Token not found.");
-
-      if (wantPairing) {
-        const data = await connect({ instanceName, token, number: instance?.number });
-        setPairingCode(data.pairingCode);
-      } else {
-        const data = await connect({ instanceName, token });
-        setQRCode(data.code);
-      }
-    } catch (error) {
-      console.error("Error:", error);
-    }
-  };
-
-  const closeQRCodePopup = async () => {
-    setQRCode(null);
-    setPairingCode("");
-    await reloadInstance();
+  const connectExisting = async (mode: "qr" | "pairing") => {
+    if (!instance || !currentInstance || !runtime.scope || !token || !apiUrl || setupBlocked ||
+        (isBaileys && !runtime.identityVerified) ||
+        instance.connectionStatus === "open" || getToken(TOKEN_ID.API_URL) !== apiUrl ||
+        getToken(TOKEN_ID.TOKEN) !== token || getProvider() !== "api") throw new Error("Connection setup unavailable");
+    return connect({ instanceName: instance.name, token, ...(mode === "pairing" ? { number: instance.number } : {}) });
   };
 
   const stats = useMemo(
@@ -122,7 +134,7 @@ function DashboardInstance() {
 
   const qrCodeColor = useMemo(() => (theme === "dark" ? "#fff" : theme === "light" ? "#000" : "#189d68"), [theme]);
 
-  if (!instance) return <LoadingSpinner />;
+  if (!instance || !currentInstance) return <LoadingSpinner />;
 
   const connected = instance.connectionStatus === "open";
 
@@ -185,7 +197,12 @@ function DashboardInstance() {
                   )}
                 </div>
               </div>
-              <InstanceStatus status={instance.connectionStatus} />
+              <div className="shrink-0 space-y-1">
+                {isBaileys && <p className="text-xs text-muted-foreground">{runtimeCopy.storedState}</p>}
+                {isBaileys && !["open", "connecting", "close", "closed"].includes(instance.connectionStatus)
+                  ? <span className="text-sm">{runtimeCopy.unknown}</span>
+                  : <InstanceStatus status={instance.connectionStatus} />}
+              </div>
             </div>
           </CardHeader>
           <CardContent className="flex flex-col items-start space-y-4">
@@ -194,70 +211,31 @@ function DashboardInstance() {
             </div>
             <InstanceProvisioning instance={instance} hasToken={!!instance.token} isGo={isGo} />
 
-            {!connected && (
+            {isBaileys && currentInstance && <InstanceRuntimeStatus snapshot={runtimeSnapshot}
+              reading={canReadRuntime && runtime.isFetching} canRead={canReadRuntime}
+              readAt={runtimeSnapshot ? runtime.dataUpdatedAt : null}
+              onRefresh={() => { runtime.refetch().catch(() => undefined); }} />}
+
+            {isGo && !connected && (
               <Alert variant="warning" className="flex flex-wrap items-center justify-between gap-3">
-                <AlertTitle className="text-lg font-bold tracking-wide">
-                  {t("instance.dashboard.alert")}
-                </AlertTitle>
-
-                {isGo ? (
-                  <>
-                    <Button onClick={() => setGoQrOpen(true)}>
-                      <QrCode className="mr-2 h-4 w-4" />
-                      {t("instance.dashboard.button.qrcode.label")}
-                    </Button>
-                    <GoQrCodeModal open={goQrOpen} onOpenChange={setGoQrOpen} />
-                  </>
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    <Dialog>
-                      <DialogTrigger onClick={() => handleConnect(instance.name, false)} asChild>
-                        <Button>
-                          <QrCode className="mr-2 h-4 w-4" />
-                          {t("instance.dashboard.button.qrcode.label")}
-                        </Button>
-                      </DialogTrigger>
-                      <DialogContent onCloseAutoFocus={closeQRCodePopup}>
-                        <DialogHeader>{t("instance.dashboard.button.qrcode.title")}</DialogHeader>
-                        <div className="flex items-center justify-center py-4">
-                          {qrCode ? (
-                            <QRCode value={qrCode} size={256} bgColor="transparent" fgColor={qrCodeColor} className="rounded-sm" />
-                          ) : (
-                            <LoadingSpinner />
-                          )}
-                        </div>
-                      </DialogContent>
-                    </Dialog>
-
-                    {instance.number && (
-                      <Dialog>
-                        <DialogTrigger asChild>
-                          <Button variant="outline" onClick={() => handleConnect(instance.name, true)}>
-                            {t("instance.dashboard.button.pairingCode.label")}
-                          </Button>
-                        </DialogTrigger>
-                        <DialogContent onCloseAutoFocus={closeQRCodePopup}>
-                          <DialogHeader>
-                            <DialogDescription>
-                              {pairingCode ? (
-                                <div className="py-3">
-                                  <p className="text-center font-semibold">{t("instance.dashboard.button.pairingCode.title")}</p>
-                                  <p className="mt-2 text-center font-mono text-2xl tracking-widest">
-                                    {pairingCode.substring(0, 4)}-{pairingCode.substring(4, 8)}
-                                  </p>
-                                </div>
-                              ) : (
-                                <LoadingSpinner />
-                              )}
-                            </DialogDescription>
-                          </DialogHeader>
-                        </DialogContent>
-                      </Dialog>
-                    )}
-                  </div>
-                )}
+                <AlertTitle className="text-lg font-bold tracking-wide">{t("instance.dashboard.alert")}</AlertTitle>
+                <Button onClick={() => setGoQrOpen(true)}>
+                  <QrCode className="mr-2 h-4 w-4" />
+                  {t("instance.dashboard.button.qrcode.label")}
+                </Button>
+                <GoQrCodeModal open={goQrOpen} onOpenChange={setGoQrOpen} />
               </Alert>
             )}
+            {!isGo && !connected && currentInstance && (setupBlocked || !runtime.scope || (isBaileys && !runtime.identityVerified)) &&
+              <p className="w-full rounded-md border p-3 text-sm text-foreground" role="status" data-runtime-setup-blocked>
+                {setupBlocked ? runtimeCopy.setupBlocked : !runtime.scope ? runtimeCopy.setupUnavailable : runtimeCopy.setupIdentityUnknown}
+              </p>}
+            {!isGo && currentInstance && <InstanceConnectionSetup key={instance.id + ":" + instance.name + ":" + runtime.scope}
+              instanceName={instance.name} showSetup={!connected}
+              canConnect={!connected && !setupBlocked && !!runtime.scope && (!isBaileys || runtime.identityVerified)}
+              canPair={!!instance.number} isBaileys={isBaileys}
+              qrColor={qrCodeColor} evidence={runtimeSnapshot?.baileys ?? null}
+              onConnect={connectExisting} onRefresh={refreshConnection} />}
           </CardContent>
           <CardFooter />
         </Card>

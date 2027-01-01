@@ -1,7 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ImageIcon, VideoIcon, MicIcon, FileIcon, UserIcon, MapPinIcon } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { useEmbedColors } from "@/contexts/EmbedColorsContext";
+
+import { projectQuotedMessageText, structuredMessageSummary } from "@/lib/messages/structured-message-display";
 
 import { Chat, Message } from "@/types/evolution.types";
 
@@ -97,6 +100,7 @@ const QuotedTextMessage = ({ conversation }: { conversation: string }) => {
 
 const QuotedMessage = ({ message, quotedMessage, chat, onQuoteClick }: { message: Message; quotedMessage: Message; chat?: Chat; onQuoteClick?: () => void }) => {
   const { fromMeQuotedBubbleColor, fromOtherQuotedBubbleColor } = useEmbedColors();
+  const { i18n } = useTranslation();
 
   const mediaUrl = quotedMessage.message?.mediaUrl;
 
@@ -152,9 +156,13 @@ const QuotedMessage = ({ message, quotedMessage, chat, onQuoteClick }: { message
       return <QuotedContactMessage contactMessage={quotedMessage.message.contactMessage} />;
     } else if (quotedMessage.messageType === "locationMessage" && quotedMessage.message.locationMessage) {
       return <QuoteLocationMessage locationMessage={quotedMessage.message.locationMessage} />;
-    } else if ((quotedMessage.messageType === "conversation" && quotedMessage.message.conversation) || quotedMessage.message.viewOnceMessage.message.interactiveMessage.body.text) {
-      return <QuotedTextMessage conversation={quotedMessage.message.conversation || quotedMessage.message.viewOnceMessage.message.interactiveMessage.body.text} />;
     }
+
+    const quotedText = projectQuotedMessageText(quotedMessage.messageType, quotedMessage.message);
+    if (quotedText !== null) return <QuotedTextMessage conversation={quotedText} />;
+
+    const summary = structuredMessageSummary(quotedMessage.messageType, i18n.language);
+    return <span dir={summary.dir} lang={summary.lang} className="text-sm text-muted-foreground">{summary.label}</span>;
   };
 
   return (

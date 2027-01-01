@@ -1,4 +1,5 @@
 import { apiGlobal } from "./api";
+import { campaignTemplateType, sameCampaignTemplateMedia, type CampaignMessageTemplate } from "@/lib/campaign-media";
 
 export type CampaignMessage = { id: string; messageId?: string; direction: "inbound" | "outbound" | "unknown"; text: string; createdAt: string; campaignStart?: boolean };
 export type CampaignThread = { campaignId: string; phone: string; instanceId: string; language: string; name?: string | null; searchNames?: string[]; outcomeStatusId?: string | null; outcomeStatusName?: string | null; outcomeStatusSource?: "operator" | "legacy-automatic" | null; outcomeLabelPending?: boolean; optedOut: boolean; optOutTagApplied?: boolean; replied?: boolean; replyEvidence?: "attributed" | "activity" | null; replies: CampaignMessage[]; campaignMessageId?: string; sentAt?: string };
@@ -137,7 +138,7 @@ export async function campaignContactFields(instanceName:string,phone:string):Pr
 
 export type CampaignDefinitionDraft = {
   name:string; startDate?:string; endDate?:string; sendingWindow?:{startHour:number;endHour:number}; audience:{sources:("imported"|"contacts")[];combine:"AND"|"OR"};
-  templates:Record<string,{text:string;linkPreview?:boolean;buttons?:{id:string;label:string}[]}>;
+  templates:Record<string,CampaignMessageTemplate>;
   variableDefaults:Record<string,string>; fallbackLanguage:string; participatingInstances:"all";
   defaultDailyCap:number; hourlyCap?:number; warmup?:{startedAt:string;dailyCaps:number[]}; optOutPausePercent?:number; followUpOfCampaignId?:string; routingRules:{dimension:"language"|"region";recipientValue:string;senderValue:string;enforcement:"prefer"|"mandatory"}[];
   cooldownDays:number; optOutKeywords:Record<string,string[]>; optOutLines?:Record<string,string>;
@@ -149,7 +150,7 @@ export async function createCampaign(draft:CampaignDefinitionDraft):Promise<stri
 }
 export async function confirmCampaignTemplates(id:string,draft:CampaignDefinitionDraft):Promise<boolean> {
   const {data}=await apiGlobal.get("/campaigns/"+encodeURIComponent(id));
-  if(data?.id!==id||!data.templates||typeof data.templates!=="object")return false;
+  if(data?.id!==id||!data.templates||typeof data.templates!=="object"||Array.isArray(data.templates)||Object.keys(data.templates).length!==Object.keys(draft.templates).length)return false;
   if(draft.hourlyCap!==undefined&&data.hourlyCap!==draft.hourlyCap)return false;
   if(draft.warmup!==undefined&&(data.warmup?.startedAt!==draft.warmup.startedAt||!Array.isArray(data.warmup?.dailyCaps)||data.warmup.dailyCaps.length!==draft.warmup.dailyCaps.length||draft.warmup.dailyCaps.some((cap,i)=>data.warmup.dailyCaps[i]!==cap)))return false;
   // Blank creation inherits the number/default threshold and must remain unset.
@@ -161,7 +162,8 @@ export async function confirmCampaignTemplates(id:string,draft:CampaignDefinitio
   return Object.entries(draft.templates).every(([language,template])=>{
     const saved=data.templates[language];
     const buttons=template.buttons??[];
-    if(saved?.text!==template.text||!Array.isArray(saved.buttons??[])||(template.linkPreview!==undefined&&saved.linkPreview!==template.linkPreview))return false;
+    if(saved?.text!==template.text||!sameCampaignTemplateMedia(template,saved)||!Array.isArray(saved.buttons??[])||
+      (campaignTemplateType(template)!=="text"&&saved.linkPreview===true)||(template.linkPreview!==undefined&&saved.linkPreview!==template.linkPreview))return false;
     const actual=saved.buttons??[];
     return actual.length===buttons.length&&buttons.every((button,index)=>actual[index]?.id===button.id&&actual[index]?.label===button.label);
   });

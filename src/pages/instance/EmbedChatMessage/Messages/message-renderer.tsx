@@ -1,6 +1,8 @@
 import { FileIcon } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "@evoapi/design-system/button";
+import { StructuredMessageCard } from "@/components/structured-message-card";
 
 import { Message } from "@/types/evolution.types";
 
@@ -16,17 +18,25 @@ interface MessageRendererProps {
 }
 
 export function MessageRenderer({ message, fromMe }: MessageRendererProps) {
+  const { i18n } = useTranslation();
   switch (message.messageType as string) {
     case "conversation": {
-      if (message.message.contactMessage) {
+      if (message.message?.contactMessage) {
         return <ContactMessage contactMessage={message.message.contactMessage} fromMe={fromMe} />;
       }
 
-      if (message.message.locationMessage) {
+      if (message.message?.locationMessage) {
         return <LocationMessage locationMessage={message.message.locationMessage} fromMe={fromMe} />;
       }
 
-      return <ConversationMessage message={message} />;
+      if (typeof message.message?.conversation === "string" ||
+          message.message?.buttonsResponseMessage ||
+          message.message?.templateButtonReplyMessage ||
+          message.message?.viewOnceMessage?.message?.interactiveMessage?.InteractiveMessage) {
+        return <ConversationMessage message={message} />;
+      }
+
+      return <StructuredMessageCard messageType={message.messageType} payload={message.message} language={i18n.language} />;
     }
     case "extendedTextMessage":
       return <MarkdownWrapper>{message.message.conversation ?? message.message.extendedTextMessage?.text}</MarkdownWrapper>;
@@ -144,6 +154,6 @@ export function MessageRenderer({ message, fromMe }: MessageRendererProps) {
       return <LocationMessage locationMessage={message.message.locationMessage} fromMe={fromMe} />;
 
     default:
-      return <>{JSON.stringify(message.message)}</>;
+      return <StructuredMessageCard messageType={message.messageType} payload={message.message} language={i18n.language} />;
   }
 }
