@@ -25,8 +25,8 @@ jobs:
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:4173/manager/campaigns >/dev/null && break; sleep 1; done
           export PLAYWRIGHT_TEST_BASE_URL=http://127.0.0.1:4173
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [ "$GITHUB_HEAD_REF" = "dot-evo-192-media-draft" ]; then
-            echo "Owner-requested minimal original media review and capacity smoke (no full matrix)"
-            /tmp/campaign-playwright/node_modules/.bin/playwright test tests/campaigns.spec.ts --workers=1 --reporter=list --trace=retain-on-failure --grep 'campaign media original review:'
+            echo "Owner-requested minimal media planning readiness smoke (no full matrix)"
+            /tmp/campaign-playwright/node_modules/.bin/playwright test tests/campaigns.spec.ts --workers=1 --reporter=list --trace=retain-on-failure --grep 'campaign media planning readiness:'
           elif [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [ "$GITHUB_HEAD_REF" = "dot-evo-5610-optout" ]; then
             echo "Owner-requested focused 5.6.10 opt-out advisory and internal tag screenshots (not the full campaign matrix)"
             /tmp/campaign-playwright/node_modules/.bin/playwright test tests/campaigns.spec.ts --workers=1 --reporter=list --trace=retain-on-failure --grep 'Evolution 5\.6\.10 opt-out: focused advisory and internal tag evidence'

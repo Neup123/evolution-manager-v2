@@ -272,3 +272,67 @@ test("campaign media original review: immutable stored file and capacity",async(
   await expect(draft.locator("[data-campaign-local-file-preview]")).toHaveCount(0);
   expect(unexpected).toEqual([]);
 });
+
+
+// Intentional hypothetical available marker tests presentation only. The real
+// source remains default-off; no activation action or provider call is present.
+test("campaign media planning readiness: explicit gate and no rendered captions",async({page})=>{
+  test.setTimeout(30_000);
+  const policy={uploadAvailable:true,dispatchAvailable:true,storageCapacity:{
+    maxBytes:1048576,maxAssets:10,usedBytes:100,assetCount:1,newAssetsAvailable:true,
+  },types:{
+    image:{maxBytes:8388608,mimeTypes:["image/jpeg","image/png"],extensions:[".jpg",".jpeg",".png"]},
+    video:{maxBytes:16777216,mimeTypes:["video/mp4"],extensions:[".mp4"]},
+    document:{maxBytes:16777216,mimeTypes:["application/pdf"],extensions:[".pdf"]},
+  }};
+  const campaigns=[
+    {id:"synthetic-media-available",name:"Synthetic available marker",state:"draft"},
+    {id:"synthetic-media-held",name:"Synthetic held marker",state:"draft"},
+    {id:"synthetic-media-invalid",name:"Synthetic invalid reference",state:"draft"},
+  ];
+  const unexpected:string[]=[];
+  const origin=new URL(process.env.PLAYWRIGHT_TEST_BASE_URL??"http://127.0.0.1:4173").origin;
+  await page.addInitScript(()=>{
+    localStorage.setItem("apiUrl",location.origin);localStorage.setItem("token","test-only");
+    localStorage.setItem("version","2.4.0");localStorage.setItem("provider","api");localStorage.setItem("i18nextLng","en-US");
+  });
+  await page.route("**/*",async route=>{
+    const url=new URL(route.request().url());
+    const method=route.request().method();
+    const path=url.pathname;
+    if(url.origin!==origin){unexpected.push("external "+method);return route.abort();}
+    if(!["GET","HEAD"].includes(method)){unexpected.push(method+" "+path);return route.fulfill({status:405,json:{message:"No synthetic effect"}});}
+    if(path==="/instance/fetchInstances")return route.fulfill({json:[]});
+    if(path==="/campaigns/")return route.fulfill({json:{campaigns}});
+    if(path==="/campaigns/media/policy")return route.fulfill({json:policy});
+    if(path==="/campaigns/variable-fields")return route.fulfill({json:{fields:[]}});
+    if(path==="/campaigns/synthetic-media-invalid/preview")return route.fulfill({status:409,json:{reason:"invalid_media_reference",message:"Raw server detail is not user copy"}});
+    if(path==="/campaigns/synthetic-media-available/preview"||path==="/campaigns/synthetic-media-held/preview")
+      return route.fulfill({json:{asOf:"2027-01-01T10:00:00Z",recipientCount:0,assignedCount:0,assignments:[],
+        mediaDispatchAvailable:path.includes("available"),mediaPreviewIssues:[],variableSources:{}}});
+    if(campaigns.some(c=>path==="/campaigns/"+c.id))return route.fulfill({json:{sendingWindow:{startHour:9,endHour:22}}});
+    if(path.endsWith("/replies"))return route.fulfill({json:{conversations:[]}});
+    if(path.startsWith("/campaigns/"))return route.fulfill({json:[]});
+    return route.fallback();
+  });
+  await page.goto("/manager/campaigns");
+  await page.getByRole("button",{name:"Planning preview",exact:true}).click();
+  const planning=page.getByRole("region",{name:"Planning preview",exact:true});
+  const picker=planning.getByRole("combobox",{name:"Preview campaign",exact:true});
+  const available=planning.locator("[data-media-planning-policy-available]");
+  const held=planning.locator("[data-media-planning-held]");
+  const untested=planning.locator("[data-media-planning-no-rendered-captions]");
+  await expect(available).toContainText("Planning is not permission to start or resume.");
+  await expect(untested).toContainText("recipient-specific captions have not been verified here.");
+  await expect(held).toHaveCount(0);
+  await expect(planning.getByRole("button",{name:/^(Start|Resume)/})).toHaveCount(0);
+  await picker.selectOption("synthetic-media-held");
+  await expect(held).toContainText("Media campaign sending is not enabled or verified.");
+  await expect(untested).toBeVisible();
+  await expect(available).toHaveCount(0);
+  await picker.selectOption("synthetic-media-invalid");
+  await expect(planning.getByRole("alert")).toContainText("A saved media file reference is invalid or unavailable.");
+  await expect(planning).not.toContainText("Raw server detail is not user copy");
+  await expect(available).toHaveCount(0);await expect(held).toHaveCount(0);
+  expect(unexpected).toEqual([]);
+});

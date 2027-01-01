@@ -41,9 +41,23 @@ export function PlanningSnapshot({snapshot,mediaPolicy}:{snapshot:Preview;mediaP
     languages.set(row.language,(languages.get(row.language)??0)+1);
     groups.set(row.instanceId,languages);
   }
-  const hasMedia=snapshot.mediaDispatchAvailable===false||snapshot.assignments.some(row=>row.template&&campaignTemplateType(row.template)!=="text");
+  const hasMedia=typeof snapshot.mediaDispatchAvailable==="boolean"||!!snapshot.mediaPreviewIssues?.length||
+    snapshot.assignments.some(row=>row.template&&campaignTemplateType(row.template)!=="text");
+  const mediaPolicyReportedAvailable=snapshot.mediaDispatchAvailable===true&&mediaPolicy?.dispatchAvailable===true;
+  const hasRenderedMediaCaption=snapshot.assignments.some(row=>{
+    const type=campaignTemplateType(row.template);
+    return (type==="image"||type==="video"||type==="document")&&typeof row.template?.text==="string"&&!!row.template.text.trim();
+  });
   return <>
-        {hasMedia&&(snapshot.mediaDispatchAvailable!==true||mediaPolicy?.dispatchAvailable!==true)&&<p role="status" className="rounded border p-3 text-sm text-foreground" data-media-planning-held>{tr("Media campaign sending is not enabled or verified. This is a theoretical planning preview, not permission to start or resume.","שליחת קמפיין מדיה אינה מופעלת או מאומתת. זו תצוגת תכנון תיאורטית, לא אישור להפעיל או לחדש שליחה.","Η αποστολή καμπάνιας πολυμέσων δεν είναι ενεργή ή επαληθευμένη. Αυτή είναι θεωρητική προεπισκόπηση, όχι άδεια έναρξης ή συνέχισης.")}</p>}
+        {hasMedia&&!mediaPolicyReportedAvailable&&<p role="status" className="rounded border p-3 text-sm text-foreground" data-media-planning-held>{tr("Media campaign sending is not enabled or verified. This is a theoretical planning preview, not permission to start or resume.","שליחת קמפיין מדיה אינה מופעלת או מאומתת. זו תצוגת תכנון תיאורטית, לא אישור להפעיל או לחדש שליחה.","Η αποστολή καμπάνιας πολυμέσων δεν είναι ενεργή ή επαληθευμένη. Αυτή είναι θεωρητική προεπισκόπηση, όχι άδεια έναρξης ή συνέχισης.")}</p>}
+        {hasMedia&&mediaPolicyReportedAvailable&&<p role="status" className="rounded border p-3 text-sm text-foreground" data-media-planning-policy-available>{tr(
+          "The server reports media sending available for this snapshot. Planning is not permission to start or resume. The actual file, caption and all number and recipient safety checks still apply.",
+          "השרת מדווח ששליחת מדיה זמינה בתמונת מצב זו. תכנון אינו אישור להפעלה או לחידוש. הקובץ והכיתוב בפועל וכל בדיקות הבטיחות של המספר והנמען עדיין נדרשים.",
+          "Ο διακομιστής αναφέρει διαθέσιμη αποστολή πολυμέσων για αυτό το στιγμιότυπο. Ο προγραμματισμός δεν αποτελεί άδεια έναρξης ή συνέχισης. Εξακολουθούν να ισχύουν το πραγματικό αρχείο, η λεζάντα και όλοι οι έλεγχοι ασφαλείας αριθμού και παραλήπτη.")}</p>}
+        {hasMedia&&!hasRenderedMediaCaption&&<p role="status" className="text-sm" data-media-planning-no-rendered-captions>{tr(
+          "No media caption was rendered for a recipient in this snapshot. Saved template previews are samples; recipient-specific captions have not been verified here.",
+          "לא הופק כיתוב מדיה לנמען בתמונת מצב זו. תצוגות התבניות השמורות הן דוגמאות; כיתובים לפי נמען לא אומתו כאן.",
+          "Δεν δημιουργήθηκε λεζάντα πολυμέσων για παραλήπτη σε αυτό το στιγμιότυπο. Οι προεπισκοπήσεις προτύπων είναι δείγματα· οι λεζάντες ανά παραλήπτη δεν έχουν επαληθευτεί εδώ.")}</p>}
         {!!snapshot.mediaPreviewIssues?.length&&<section aria-label={tr("Media caption issues","בעיות בכיתובי מדיה","Προβλήματα λεζάντας πολυμέσων")} className="space-y-2 rounded border p-3"><h3 className="font-semibold">{tr("Media caption issues for these recipients","בעיות בכיתובי המדיה לנמענים אלה","Προβλήματα λεζάντας πολυμέσων για αυτούς τους παραλήπτες")}</h3><ul>{snapshot.mediaPreviewIssues.map((issue,index)=><li key={JSON.stringify([issue.phone,issue.language,index])} className="flex flex-wrap gap-2 text-sm"><bdi dir="ltr">{issue.phone}</bdi><bdi dir="ltr">{issue.language}</bdi>{planningReason(issue.reason,i18n.language)}</li>)}</ul></section>}
         <p>{tr("Snapshot", "תמונת מצב", "Στιγμιότυπο")}: <time dateTime={snapshot.asOf}><bdi>{formatCampaignDateTime(snapshot.asOf,i18n.language)}</bdi></time></p>
         <dl className="flex flex-wrap gap-4"><div><dt>{tr("Recipients", "נמענים", "Παραλήπτες")}</dt><dd>{snapshot.recipientCount}</dd></div><div><dt>{tr("Assigned", "שויכו", "Ανατέθηκαν")}</dt><dd>{snapshot.assignedCount}</dd></div></dl>
