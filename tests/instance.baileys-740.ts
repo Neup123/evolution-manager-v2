@@ -50,6 +50,7 @@ test("Baileys 7.4 instance readiness: scoped status and connection dialog eviden
           loginFailure: state === "login-failed" ? { kind: "temporarily-banned", reason: 403, expiresAt: "2027-01-02T10:00:00.000Z" } : null,
           passkeyRequired: state === "passkey" ? true : null,
         } } };
+      };
       try {
         await page.addInitScript(locale => {
           for (const [k,v] of Object.entries({apiUrl:location.origin,token:"synthetic-global-key",version:"2.4.0",provider:"api",i18nextLng:locale})) localStorage.setItem(k,v);
