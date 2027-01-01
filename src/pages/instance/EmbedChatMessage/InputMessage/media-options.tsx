@@ -1,4 +1,4 @@
-import { PlusIcon, ImagesIcon, FilePlus } from "lucide-react";
+import { PlusIcon, ImagesIcon, FilePlus, BarChart3, CalendarDays } from "lucide-react";
 import React, { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
@@ -8,20 +8,30 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 
 import { useEmbedColors } from "@/contexts/EmbedColorsContext";
 
+import type { PublicationKind } from "@/lib/messages/structured-message-compose";
 import { Instance } from "@/types/evolution.types";
 
 interface MediaOptionsProps {
   instance: Instance;
   setSelectedMedia: React.Dispatch<React.SetStateAction<File | null>>;
+  triggerRef?: React.RefObject<HTMLButtonElement>;
+  structured?: { poll: boolean; event: boolean; disabled: boolean; disabledLabel: string; pollLabel: string; eventLabel: string; dir: "ltr" | "rtl"; lang: string; onSelect: (kind: PublicationKind) => void };
 }
 
-const MediaOptions = ({ setSelectedMedia }: MediaOptionsProps) => {
+const MediaOptions = ({ setSelectedMedia, structured, triggerRef }: MediaOptionsProps) => {
   const { t } = useTranslation();
   const { inputIconsMainColor } = useEmbedColors();
   const MediaInputRef = useRef<HTMLInputElement | null>(null);
   const documentInputRef = useRef<HTMLInputElement | null>(null);
 
   const [openDropdown, setOpenDropdown] = useState(false);
+  const openingStructured = useRef(false);
+  const selectStructured = (kind: PublicationKind) => {
+    if (!structured || structured.disabled) return;
+    openingStructured.current = true;
+    setOpenDropdown(false);
+    structured.onSelect(kind);
+  };
 
   const handleMediaChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -99,14 +109,16 @@ const MediaOptions = ({ setSelectedMedia }: MediaOptionsProps) => {
 
   return (
     <>
-      <DropdownMenu open={openDropdown} onOpenChange={setOpenDropdown}>
+      <DropdownMenu open={openDropdown} onOpenChange={setOpenDropdown} dir={structured?.dir}>
         <DropdownMenuTrigger asChild>
-          <Button type="button" variant="ghost" size="icon" className="rounded-full p-2">
+          <Button ref={triggerRef} type="button" variant="ghost" size="icon" className={triggerRef ? "min-h-11 min-w-11 rounded-full p-2" : "rounded-full p-2"}>
             <PlusIcon className="h-6 w-6" style={{ color: inputIconsMainColor }} />
             <span className="sr-only">{t("chat.media.attach")}</span>
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent align="end" dir={structured?.dir} lang={structured?.lang} onCloseAutoFocus={(event) => {
+          if (openingStructured.current) { event.preventDefault(); openingStructured.current = false; }
+        }}>
           <input ref={documentInputRef} type="file" accept={allowedDocumentTypes.join(", ")} onChange={handleMediaChange} className="hidden" />
           <DropdownMenuItem onClick={triggerDocumentInput}>
             <FilePlus className="mr-2 h-4 w-4" />
@@ -117,6 +129,16 @@ const MediaOptions = ({ setSelectedMedia }: MediaOptionsProps) => {
             <ImagesIcon className="mr-2 h-4 w-4" />
             {t("chat.media.photosAndVideos")}
           </DropdownMenuItem>
+          {structured?.poll && (
+            <DropdownMenuItem className="min-h-11" disabled={structured.disabled} onSelect={() => selectStructured("poll")}>
+              <BarChart3 className="me-2 h-4 w-4" />{structured.pollLabel}{structured.disabled && <span className="ms-1 text-xs">({structured.disabledLabel})</span>}
+            </DropdownMenuItem>
+          )}
+          {structured?.event && (
+            <DropdownMenuItem className="min-h-11" disabled={structured.disabled} onSelect={() => selectStructured("event")}>
+              <CalendarDays className="me-2 h-4 w-4" />{structured.eventLabel}{structured.disabled && <span className="ms-1 text-xs">({structured.disabledLabel})</span>}
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </>
