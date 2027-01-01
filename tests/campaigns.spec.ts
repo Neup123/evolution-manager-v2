@@ -1322,3 +1322,4 @@ test("replies default to anyone who replied and phone search filters live",async
 import "./campaigns.569-threshold";
 import "./campaigns.569-evidence";
 import "./campaigns.5610-optout";
+import "./instance.baileys-740";
